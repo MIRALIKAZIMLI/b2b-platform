@@ -154,7 +154,8 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
       ready: true,
       path: 'incoming-requests',
     },
-    soon('products', ['catalog.browse']),
+    // F3.12b: perakendecinin ürün listesi ve süzgeçler (US-032); mobil F3.12c.
+    { key: 'products', anyOf: ['catalog.browse'], ready: true, path: 'products' },
     soon('cart', ['cart.edit']),
     soon('approvals', ['cart.approve']),
     soon('orders', ['orders.view']),

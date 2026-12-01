@@ -221,6 +221,27 @@ describe('F3.12a perakendeci ürün listesi kiracı izolasyonu', () => {
     ]);
   });
 
+  it('F3.12b-ISO seçenekler yalnız kendi şubelerini ve aktif bağlantılı toptancıları döndürür', async () => {
+    const res = await h
+      .http()
+      .get('/api/v1/browse/options')
+      .set(await headers(buyer.businessId, buyer.admin.userId));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const body = res.body as { branches: { id: string }[]; sellers: { id: string }[] };
+    expect(body.branches.map((branch) => branch.id)).toEqual([branchId]);
+    expect(body.sellers.map((seller) => seller.id)).toEqual([connected.seller.businessId]);
+    const other = await h
+      .http()
+      .get('/api/v1/browse/options')
+      .set(await headers(otherBuyer.businessId, otherBuyer.admin.userId));
+    expect(other.status, JSON.stringify(other.body)).toBe(200);
+    const otherBody = other.body as { branches: { id: string }[]; sellers: { id: string }[] };
+    expect(otherBody.branches).toEqual([]);
+    expect(new Set(otherBody.sellers.map((seller) => seller.id))).toEqual(
+      new Set([connected.seller.businessId, stranger.seller.businessId]),
+    );
+  });
+
   it('F3.12a-ISO DEFINER fonksiyonları yalnız çağıranın bağlantılarını ve kendi müşteri fiyatını döndürür', async () => {
     const visible = await as(buyer.businessId, async (tx) =>
       tx.execute<{ seller_id: string }>(

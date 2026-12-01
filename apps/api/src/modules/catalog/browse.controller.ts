@@ -1,5 +1,5 @@
 import { Controller, Get, Headers, Inject, Query } from '@nestjs/common';
-import { type BrowseProductPage, browseProductsQuerySchema } from '@b2b/shared';
+import { type BrowseOptions, type BrowseProductPage, browseProductsQuerySchema } from '@b2b/shared';
 import { RequirePermission } from '../../core/auth/access-decorators';
 import { CurrentTenant, type TenantContext } from '../../core/tenant-context';
 import { BrowseService } from './browse.service';
@@ -20,5 +20,12 @@ export class BrowseController {
     @Headers('accept-language') acceptLanguage: string | undefined,
   ): Promise<BrowseProductPage> {
     return await this.browse.list(tenant, browseProductsQuerySchema.parse(query), acceptLanguage);
+  }
+
+  /** F3.12b: şube ve bağlı toptancı seçenekleri (openapi `GET /api/v1/browse/options`). */
+  @Get('options')
+  @RequirePermission('catalog.browse')
+  async options(@CurrentTenant() tenant: TenantContext): Promise<BrowseOptions> {
+    return await this.browse.options(tenant);
   }
 }

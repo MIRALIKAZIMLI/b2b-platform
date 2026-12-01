@@ -109,7 +109,8 @@ describe('F3.3b ürün formu', () => {
     expect(result.body.description).toBeNull();
     expect(result.body.brandId).toBeNull();
     expect(result.body.shelfLifeMonths).toBeNull();
-    expect(result.body.visibility).toEqual({ regionIds: [] });
+    // F3.12b: PATCH görünürlüğü bütün yazdığı için fiyat listesi alanı da (boş) gönderilir.
+    expect(result.body.visibility).toEqual({ regionIds: [], priceListIds: [] });
     expect(result.body.variants[0]).not.toHaveProperty('id');
     expect(productCreateSchema.safeParse(result.body).success).toBe(true);
   });
@@ -274,6 +275,28 @@ describe('F3.3b ürün formu', () => {
     const result = productFormBody({ ...validForm(), regionMode: 'selected' }, 'create');
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors['visibility.regionIds']).toBe('regions_required');
+  });
+
+  it('F3.12b-VIS fiyat listesi kuralı formda korunur; yalnız fiyat listesi seçiliyse bölge şartı yok', () => {
+    const LIST = '0195f3b2-0000-7000-8000-0000000000f1';
+    const form = productToForm({ ...view, visibility: { regionIds: [], priceListIds: [LIST] } });
+    expect(form.regionMode).toBe('selected');
+    expect(form.priceListIds).toEqual([LIST]);
+    const result = productFormBody(form, 'update');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.body.visibility).toEqual({ regionIds: [], priceListIds: [LIST] });
+    expect(productUpdateSchema.safeParse(result.body).success).toBe(true);
+
+    // "Hamısı" seçilince iki kural da boşalır.
+    const all = productFormBody({ ...form, regionMode: 'all' }, 'update');
+    expect(all.ok && all.body.visibility).toEqual({ regionIds: [], priceListIds: [] });
+    // Eski yanıt (alan yok) boş liste sayılır.
+    expect(productToForm({ ...view, visibility: { regionIds: [] } }).priceListIds).toEqual([]);
+    // API hatası fiyat listesi alanına iner.
+    expect(productFieldErrors({ 'visibility.priceListIds.0': ['not_found'] })).toEqual({
+      'visibility.priceListIds': 'not_found',
+    });
   });
 
   it('F3.3b-AC9 izinler: catalog.view görür, catalog.manage yazar; yazamayan salt okunur', () => {

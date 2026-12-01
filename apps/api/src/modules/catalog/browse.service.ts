@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  type BrowseOptions,
   type BrowseProductPage,
   type BrowseProductsQuery,
   type BrowseProductView,
@@ -165,6 +166,26 @@ export class BrowseService {
       items.push(await this.view(entry, seller, lang));
     }
     return { items, nextCursor: page.nextCursor };
+  }
+
+  /**
+   * F3.12b ekran seçenekleri: bakılabilecek aktif şubeler (`branch` kapsamlı üye yalnız kendi şubesi)
+   * ve aktif bağlantılı toptancılar (DEFINER, R26), ada göre.
+   */
+  async options(tenant: TenantContext): Promise<BrowseOptions> {
+    const branchScoped = tenant.permissions.get('catalog.browse') === 'branch';
+    if (branchScoped && tenant.branchId === null) return { branches: [], sellers: [] };
+    return await withTenantTx(tenant, async (tx) => {
+      const branches = await this.repository.activeBranchesTx(
+        tx,
+        tenant.businessId,
+        branchScoped ? (tenant.branchId ?? undefined) : undefined,
+      );
+      const sellers = (await this.repository.sellersTx(tx))
+        .map((seller) => ({ id: seller.sellerId, name: seller.legalName }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      return { branches, sellers };
+    });
   }
 
   /** Kendi işletmesinin aktif şubesi (aksi 404); `branch` kapsamlı üye yalnız kendi şubesi (403). */

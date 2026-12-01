@@ -93,3 +93,14 @@ export interface BrowseProductPage {
   readonly items: readonly BrowseProductView[];
   readonly nextCursor: string | null;
 }
+
+/** openapi `BrowseOptions` (F3.12b): ürün ekranının şube ve toptancı seçenekleri. */
+export interface BrowseOption {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface BrowseOptions {
+  readonly branches: readonly BrowseOption[];
+  readonly sellers: readonly BrowseOption[];
+}

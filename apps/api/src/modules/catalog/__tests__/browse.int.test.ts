@@ -634,6 +634,42 @@ describe('F3.12a perakendecinin ürün listesi (entegrasyon)', () => {
     expect(asSeller.status).toBe(403);
   });
 
+  it('F3.12b-OPT seçenekler: aktif şubeler ada göre, şube kapsamlı üye yalnız kendi şubesi; yalnız bağlı toptancılar; toptancı 403', async () => {
+    const { seller } = await sellerWithProduct('20');
+    const unrelated = await newSeller(region);
+    const who = await buyerWithBranch();
+    await activeConnection(seller, who.buyer, NOW);
+    const inactive = await newBranch(who.buyer, 'inactive');
+    const second = await newBranch(who.buyer);
+    const options = async (userId: string) => {
+      const res = await (await as(who.buyer.businessId, userId)).get('/api/v1/browse/options');
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return res.body as { branches: { id: string; name: string }[]; sellers: { id: string }[] };
+    };
+
+    const all = await options(who.buyer.admin.userId);
+    const ids = all.branches.map((branch) => branch.id);
+    expect(new Set(ids)).toEqual(new Set([who.branchId, second]));
+    expect(ids).not.toContain(inactive);
+    const names = all.branches.map((branch) => branch.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(all.sellers.map((item) => item.id)).toEqual([seller.businessId]);
+    expect(all.sellers.map((item) => item.id)).not.toContain(unrelated.businessId);
+    expect(Object.keys(all.sellers[0] ?? {}).sort()).toEqual(['id', 'name']);
+
+    const purchaser = await addMember(who.buyer.businessId, 'buyer_purchaser');
+    await platformRows('update memberships set branch_id = $2 where id = $1', [
+      purchaser.membershipId,
+      second,
+    ]);
+    const own = await options(purchaser.userId);
+    expect(own.branches.map((branch) => branch.id)).toEqual([second]);
+    expect(own.sellers.map((item) => item.id)).toEqual([seller.businessId]);
+
+    const asSeller = await (await seller$(seller)).get('/api/v1/browse/options');
+    expect(asSeller.status).toBe(403);
+  });
+
   it('F3.12a-VIS ürün formu fiyat listesi kuralı: yalnız satıcının aktif listesi; GET kuralı döner', async () => {
     const { seller, defaultList } = await sellerWithProduct('20');
     const other = await sellerWithProduct('20');
