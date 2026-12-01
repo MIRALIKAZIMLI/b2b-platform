@@ -237,7 +237,8 @@ export class BrowseService {
       query.sellerId === undefined ? [...allowed] : query.sellerId.filter((id) => allowed.has(id));
     const currencyBySeller = currencyMap(sellers);
     const items: PricedRow[] = [];
-    if (sellerIds.length === 0) return { items, nextCursor: null };
+    // Yalnız ь/ъ gibi düşen harflerden oluşan sorgu boş kalır: boş sorgu her belgeyi getirir (N1).
+    if (sellerIds.length === 0 || search.q.trim() === '') return { items, nextCursor: null };
     const cursorAt = (offset: number): string | null =>
       offset < search.maxHits ? encodeSearchCursor(search.q, offset) : null;
     let offset = search.offset;
@@ -251,9 +252,11 @@ export class BrowseService {
         limit: Math.min(query.limit, search.maxHits - offset),
       });
       if (hits.ids.length === 0) break;
+      // DB'ye yalnız istemcinin süzgeci (en çok 50; Müfettiş #97 B1): görünürlük fonksiyonu
+      // zaten yalnız bağlı satıcıları döndürür, tam küme yalnız indeks süzgecinde.
       const rows = await this.repository.productsTx(
         tx,
-        { ...filter, sellerIds, variantIds: hits.ids },
+        { ...filter, variantIds: hits.ids },
         undefined,
         hits.ids.length,
       );

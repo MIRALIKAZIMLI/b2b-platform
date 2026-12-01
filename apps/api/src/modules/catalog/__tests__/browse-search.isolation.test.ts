@@ -243,6 +243,41 @@ describe('F3.12a2 ürün araması kiracı izolasyonu', () => {
     expect(index.calls).toEqual([]);
   });
 
+  it('F3.12a2-ISO 50den fazla bağlı toptancı: arama 500 vermez, indekse tam küme gider (Müfettiş #97 B1)', async () => {
+    const many = await newBuyer(region);
+    const manyBranch = randomUUID();
+    await businessRows(
+      many.businessId,
+      `insert into branches (id, business_id, name, address_line) values ($1, $2, 'Merkez', 'Ünvan')`,
+      [manyBranch, many.businessId],
+    );
+    const now = new Date();
+    await activeConnection(connected.seller, many, now);
+    for (let index = 0; index < 50; index += 1) {
+      await activeConnection(await newSeller(region), many, now);
+    }
+    index.calls.length = 0;
+    index.ids = [connected.variantId];
+    const res = await h
+      .http()
+      .get(`/api/v1/browse/products?branchId=${manyBranch}&q=${encodeURIComponent('şampun')}`)
+      .set(await headers(many.businessId, many.admin.userId));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((res.body as { items: { variantId: string }[] }).items.map((i) => i.variantId)).toEqual([
+      connected.variantId,
+    ]);
+    expect(index.calls[0]?.sellerIds).toHaveLength(51);
+  }, 60_000);
+
+  it('F3.12a2-ISO katlanınca boş kalan sorgu (yalnız ь/ъ) boş sonuç verir, indekse gitmez (N1)', async () => {
+    index.calls.length = 0;
+    index.ids = [connected.variantId];
+    const res = await browse({ q: 'ьъ' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ items: [], nextCursor: null });
+    expect(index.calls).toEqual([]);
+  });
+
   it('F3.12a2-503 indeks erişilemezse SEARCH_UNAVAILABLE; aramasız liste çalışır', async () => {
     index.fail = true;
     try {
