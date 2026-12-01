@@ -224,7 +224,7 @@ describe('F3.12a perakendeci ürün listesi kiracı izolasyonu', () => {
   it('F3.12a-ISO DEFINER fonksiyonları yalnız çağıranın bağlantılarını ve kendi müşteri fiyatını döndürür', async () => {
     const visible = await as(buyer.businessId, async (tx) =>
       tx.execute<{ seller_id: string }>(
-        sql`select seller_id from buyer_visible_products(null, null, null, null, null, null, null, null, 101)`,
+        sql`select seller_id from buyer_visible_products(null, null, null, null, null, null, null, null, 101, null)`,
       ),
     );
     expect(new Set(visible.rows.map((row) => row.seller_id))).toEqual(
@@ -282,7 +282,7 @@ describe('F3.12a perakendeci ürün listesi kiracı izolasyonu', () => {
       );
       expect(rows.rows, table).toEqual([]);
     }
-    const call = sql`select * from buyer_visible_products(null, null, null, null, null, null, null, null, 10)`;
+    const call = sql`select * from buyer_visible_products(null, null, null, null, null, null, null, null, 10, null)`;
     expect(await errorCode(() => as(connected.seller.businessId, (tx) => tx.execute(call)))).toBe(
       '42501',
     );

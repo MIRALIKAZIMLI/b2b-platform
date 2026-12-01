@@ -101,6 +101,12 @@ export const SETTING_DEFINITIONS = {
   'catalog.image_retry_delays_minutes': increasingIntListSetting([1, 5, 15], 1, 1440),
   // F3.12a (V9): perakendeci listesinde "yeni eklenenler" süzgecinin gün sayısı (yayın tarihinden).
   'catalog.new_product_days': intSetting(30, 1, 365),
+  // F3.12a2 (ADR-0011): ürün arama indeksi. Bir aramada indeksten en çok sayfalanan aday; gece tam
+  // yeniden indeksleme saati (UTC, worker açılışında okunur), parti boyu ve kilit ömrü.
+  'catalog.search_max_hits': intSetting(1000, 100, 1000),
+  'catalog.search_reindex_hour_utc': intSetting(2, 0, 23),
+  'catalog.search_reindex_batch_size': intSetting(500, 50, 1000),
+  'catalog.search_reindex_lock_seconds': intSetting(1800, 60, 7200),
   'connection.request_ttl_days': intSetting(14, 1, 90),
   'connection.cooldown_after_reject_days': layered(intSetting(30, 7, 365)),
   'connection.cooldown_after_buyer_cancel_days': layered(intSetting(30, 7, 365)),

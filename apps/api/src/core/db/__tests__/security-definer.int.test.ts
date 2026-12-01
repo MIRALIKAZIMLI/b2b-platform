@@ -61,6 +61,9 @@ const EXPECTED_FUNCTIONS = [
   'outbox_mark_processed',
   'platform_staff_role',
   'product_brand_rejected_clear',
+  // F3.12a2: ürün arama indeksi belgeleri (yalnız bağlamsız sistem işlemi; R27).
+  'product_search_documents',
+  'product_search_page',
   'push_token_register',
   'seller_application_submit',
   'settings_admin_list',

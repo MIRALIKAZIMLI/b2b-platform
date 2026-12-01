@@ -80,6 +80,11 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, ErrorMessageText>> = {
     ru: 'Сейчас невозможно отправить SMS. Повторите попытку позже.',
     tr: 'SMS şu anda gönderilemiyor. Biraz sonra tekrar deneyin.',
   },
+  SEARCH_UNAVAILABLE: {
+    az: 'Axtarış hazırda işləmir. Bir az sonra yenidən cəhd edin.',
+    ru: 'Поиск сейчас недоступен. Повторите попытку позже.',
+    tr: 'Arama şu anda çalışmıyor. Biraz sonra tekrar deneyin.',
+  },
   TOTP_REQUIRED: {
     az: 'İki addımlı təsdiq kodu tələb olunur.',
     ru: 'Требуется код двухэтапной проверки.',

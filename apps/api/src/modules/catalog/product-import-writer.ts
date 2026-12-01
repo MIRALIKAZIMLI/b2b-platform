@@ -8,6 +8,7 @@ import type { PackagingLevel } from '@b2b/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
 import { IdGenerator } from '../../core/id-generator';
+import { OutboxModule, OutboxWriter } from '../../core/outbox';
 import { type PackagingShape, packagingProblems, type UnitFacts } from './packaging-rules';
 import {
   isProductSkuTaken,
@@ -17,6 +18,7 @@ import {
   ProductsRepository,
 } from './products.repository';
 import { productVariants } from './products.schema';
+import { writeProductSearchChanged } from './search/product-search-events';
 
 /** Koli ambalajının birimi (UN/ECE Rec. 20 "carton"; ürün formuyla aynı). */
 const CASE_UNIT_CODE = 'XCT';
@@ -81,6 +83,7 @@ export class ProductImportWriter {
   constructor(
     @Inject(ProductsRepository) private readonly repository: ProductsRepository,
     @Inject(IdGenerator) private readonly ids: IdGenerator,
+    @Inject(OutboxWriter) private readonly outbox: Pick<OutboxWriter, 'write'>,
   ) {}
 
   async writeTx(
@@ -222,6 +225,10 @@ export class ProductImportWriter {
         now,
       );
     }
+    // F3.12a2: ad/kategori/marka arama belgesini değiştirir (yeni satır `draft`, indekslenmez).
+    if (names || write.categoryId !== undefined || write.brandId !== undefined) {
+      await writeProductSearchChanged(this.outbox, tx, sellerId, product.id);
+    }
     if (write.gtin !== undefined) {
       await tx
         .update(productVariants)
@@ -258,6 +265,7 @@ export class ProductImportWriter {
 
 /** İçe aktarma uygulaması (worker) için katalog yazma kapısı (F3.5c). */
 @Module({
+  imports: [OutboxModule],
   providers: [ProductsRepository, ProductImportWriter],
   exports: [ProductImportWriter],
 })

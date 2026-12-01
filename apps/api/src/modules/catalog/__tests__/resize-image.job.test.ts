@@ -128,7 +128,12 @@ describe('F3.4b görsel işi yeniden deneme (birim)', () => {
   it('F3.4b-CONC catalog worker aynı anda tek iş; yeniden deneme işi işlenir', async () => {
     expect(CATALOG_WORKER_CONCURRENCY).toBe(1);
     const run = vi.fn(() => Promise.resolve('ready' as const));
-    const processor = new CatalogProcessor({ run }, { info: vi.fn(), warn: vi.fn() });
+    const processor = new CatalogProcessor(
+      { run },
+      { info: vi.fn(), warn: vi.fn() },
+      { refresh: vi.fn() },
+      { run: vi.fn() },
+    );
     await processor.process({
       name: RESIZE_RETRY_JOB,
       data: { businessId: BUSINESS, imageId: IMAGE, attempt: 2 },

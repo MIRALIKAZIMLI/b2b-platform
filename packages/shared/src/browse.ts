@@ -9,6 +9,9 @@ export const BROWSE_PAGE_MAX = 100;
 export const BROWSE_PAGE_DEFAULT = 20;
 /** `sellerId` süzgecinde en fazla satıcı. */
 export const BROWSE_SELLER_FILTER_MAX = 50;
+/** Arama metni sınırları (kırpıldıktan sonra). */
+export const BROWSE_QUERY_MIN = 2;
+export const BROWSE_QUERY_MAX = 100;
 /** GTIN-8/12/13/14. */
 export const BROWSE_GTIN_PATTERN = /^[0-9]{8,14}$/;
 
@@ -30,8 +33,13 @@ const price = z.string().regex(UNIT_PRICE_PATTERN).optional();
 export const browseProductsQuerySchema = z
   .strictObject({
     branchId: uuid,
-    /** Metin arama F3.12a2'de; o zamana kadar verilirse doğrulama hatası (`not_supported_yet`). */
-    q: z.string().max(100).optional(),
+    /** Metin arama (F3.12a2, US-032 AC3): kırpılır; boşsa yok sayılır; en az 2 karakter. */
+    q: z
+      .string()
+      .max(BROWSE_QUERY_MAX)
+      .transform((value) => value.trim())
+      .transform((value) => (value === '' ? undefined : value))
+      .optional(),
     gtin: z.string().regex(BROWSE_GTIN_PATTERN).optional(),
     sellerId: sellerIds,
     categoryId: uuid.optional(),
@@ -46,8 +54,8 @@ export const browseProductsQuerySchema = z
     limit: z.coerce.number().int().min(1).max(BROWSE_PAGE_MAX).default(BROWSE_PAGE_DEFAULT),
   })
   .superRefine((query, ctx) => {
-    if (query.q !== undefined && query.q.trim() !== '') {
-      ctx.addIssue({ code: 'custom', path: ['q'], message: 'not_supported_yet' });
+    if (query.q !== undefined && query.q.length < BROWSE_QUERY_MIN) {
+      ctx.addIssue({ code: 'custom', path: ['q'], message: 'too_short' });
     }
     if (
       query.priceMin !== undefined &&

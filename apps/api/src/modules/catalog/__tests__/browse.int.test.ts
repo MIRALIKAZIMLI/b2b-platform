@@ -598,7 +598,7 @@ describe('F3.12a perakendecinin ürün listesi (entegrasyon)', () => {
     );
   });
 
-  it('F3.12a-BR şube: başka işletmenin veya pasif şube 404; şube kapsamlı üye başka şube 403; q 422; toptancı 403', async () => {
+  it('F3.12a-BR şube: başka işletmenin veya pasif şube 404; şube kapsamlı üye başka şube 403; kısa q 422; toptancı 403', async () => {
     const { seller } = await sellerWithProduct('20');
     const who = await buyerWithBranch();
     await activeConnection(seller, who.buyer, NOW);
@@ -621,9 +621,10 @@ describe('F3.12a perakendecinin ürün listesi (entegrasyon)', () => {
         .status,
     ).toBe(403);
 
-    const q = await browse(who, { q: 'şampun' });
+    // F3.12a2: `q` artık destekleniyor; 2 karakterden kısa sorgu 422.
+    const q = await browse(who, { q: 'ş' });
     expect(q.status).toBe(422);
-    expect(q.body).toMatchObject({ details: { q: ['not_supported_yet'] } });
+    expect(q.body).toMatchObject({ details: { q: ['too_short'] } });
     expect((await browse(who, { priceMin: '10', priceMax: '5' })).status).toBe(422);
     expect((await browse(who, { cursor: 'bozuk' })).status).toBe(422);
 
@@ -725,7 +726,7 @@ describe('F3.12a perakendecinin ürün listesi (entegrasyon)', () => {
       `select has_function_privilege('app_user', 'browse_visible_variants(uuid)', 'EXECUTE') as helper,
               has_function_privilege('app_user', 'buyer_browse_sellers()', 'EXECUTE') as sellers,
               has_function_privilege('app_user',
-                'buyer_visible_products(uuid[], uuid, uuid, text, timestamptz, boolean, timestamptz, uuid, int)',
+                'buyer_visible_products(uuid[], uuid, uuid, text, timestamptz, boolean, timestamptz, uuid, int, uuid[])',
                 'EXECUTE') as products,
               has_function_privilege('app_user', 'buyer_price_inputs(uuid[], timestamptz)', 'EXECUTE')
                 as prices`,

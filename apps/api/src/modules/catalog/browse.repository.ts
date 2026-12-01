@@ -42,6 +42,8 @@ export interface BrowseFilter {
   readonly gtin: string | undefined;
   readonly newSince: Date | undefined;
   readonly inStock: boolean | undefined;
+  /** F3.12a2: arama adayları (en çok 101); verilirse yalnız bunlardan görünür olanlar döner. */
+  readonly variantIds?: readonly string[];
 }
 
 export interface BrowseCursor {
@@ -119,7 +121,8 @@ export class BrowseRepository {
                ${filter.inStock ?? null}::boolean,
                ${cursor?.at ?? null}::timestamptz,
                ${cursor?.variantId ?? null}::uuid,
-               ${limit}::int
+               ${limit}::int,
+               ${filter.variantIds === undefined ? sql`null::uuid[]` : uuidArray(filter.variantIds)}
              ) f`);
     return result.rows.map((row) => ({
       productId: row.product_id,

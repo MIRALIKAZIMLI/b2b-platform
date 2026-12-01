@@ -115,7 +115,7 @@ Her senaryo aynı biçimdedir: **Belirti → İlk 5 dakika → Adımlar → Doğ
 
 **Adımlar**
 
-1. `docker compose exec worker node dist/cli.js search:reindex --index=products` (ve `--index=buyer_directory`).
+1. `docker compose exec worker node dist/cli.js search:reindex` (F3.12a2: tek komut `buyer_directory` ve `products` indekslerini sırayla kurar; çıktıda iki indeksin belge sayısı yazar; başka bir yeniden indeksleme sürüyorsa o indeks "atlandı" der, sonra tekrar çalıştırın). `products` indeksi ilk dağıtımdan sonra bir kez bu komutla doldurulur.
 2. İş, yeni bir geçici indekse yazar ve bitince indeksleri yer değiştirir (arama kesintisiz).
 
 **Hedef süre:** ≤ 15 dk (100.000 varyant).
