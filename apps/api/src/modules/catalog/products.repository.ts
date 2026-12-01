@@ -354,15 +354,23 @@ export class ProductsRepository {
       .orderBy(asc(productPackaging.variantId), asc(LEVEL_RANK));
   }
 
-  async regionIdsOf(tx: Tx, sellerId: string, productId: string): Promise<string[]> {
+  /** Görünürlük kuralları (F3.12a: bölge veya fiyat listesi; satırda tam biri dolu). */
+  async visibilityOf(
+    tx: Tx,
+    sellerId: string,
+    productId: string,
+  ): Promise<{ regionIds: string[]; priceListIds: string[] }> {
     const rows = await tx
-      .select({ regionId: productVisibility.regionId })
+      .select({ regionId: productVisibility.regionId, priceListId: productVisibility.priceListId })
       .from(productVisibility)
       .where(
         and(eq(productVisibility.productId, productId), eq(productVisibility.sellerId, sellerId)),
       )
-      .orderBy(asc(productVisibility.regionId));
-    return rows.map((row) => row.regionId);
+      .orderBy(asc(productVisibility.regionId), asc(productVisibility.priceListId));
+    return {
+      regionIds: rows.flatMap((row) => (row.regionId === null ? [] : [row.regionId])),
+      priceListIds: rows.flatMap((row) => (row.priceListId === null ? [] : [row.priceListId])),
+    };
   }
 
   async insertVariant(
@@ -458,7 +466,7 @@ export class ProductsRepository {
     tx: Tx,
     sellerId: string,
     productId: string,
-    rows: readonly { id: string; regionId: string }[],
+    rows: readonly { id: string; regionId: string | null; priceListId: string | null }[],
     now: Date,
   ): Promise<void> {
     await tx
@@ -473,6 +481,7 @@ export class ProductsRepository {
         productId,
         sellerId,
         regionId: row.regionId,
+        priceListId: row.priceListId,
         createdAt: now,
       })),
     );

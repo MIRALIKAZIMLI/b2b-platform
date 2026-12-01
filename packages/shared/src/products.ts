@@ -116,7 +116,10 @@ export type VariantInput = z.infer<typeof variantInputSchema>;
 /** K5: yalnız bölge kuralı; fiyat listesi kuralı F3.6a. */
 export const productVisibilityInputSchema = z.strictObject({
   regionIds: z.array(z.uuid()).max(PRODUCT_REGIONS_MAX).default([]),
+  /** F3.12a: satıcının aktif fiyat listeleri; bölge kuralıyla VEYA (S2 = A etkin liste). */
+  priceListIds: z.array(z.uuid()).max(PRODUCT_REGIONS_MAX).default([]),
 });
+export type ProductVisibilityInput = z.infer<typeof productVisibilityInputSchema>;
 
 const variantsSchema = z
   .array(variantInputSchema)

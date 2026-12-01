@@ -1,12 +1,19 @@
 // Bir perakendeci için `PriceResolver` girdilerini veritabanından yükler (F3.7a K7; ADR-0019). Hesap
 // yalnız saf çekirdekte (`resolvePrice`); bu sınıf yalnız okur. Kaynaklar: müşteri fiyatı (F3.7a),
 // bağlantıya atanmış aktif liste, varsayılan liste ve kademeli indirim (F3.9). Şube fiyatı/indirimi
-// (F3.8) eklendikçe buraya bağlanır; F3.12a perakendeci ürün listesi de bu yükleyiciyi kullanır.
+// (F3.8) eklendikçe `resolvePackagingPrice`'a bağlanır; F3.12a perakendeci listesi aynı fonksiyonu
+// DEFINER girdileriyle kullanır (`browse-price.adapter.ts`).
 import { Inject, Injectable } from '@nestjs/common';
 import type { Tx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import { type CustomerPriceRow, CustomerPricesRepository } from './customer-prices.repository';
-import { type PriceListSource, type ResolvedPrice, resolvePrice } from './price-resolver';
+import {
+  type PriceCandidate,
+  type PriceListSource,
+  type ResolvedPrice,
+  resolvePrice,
+  type TierRule,
+} from './price-resolver';
 import { type PriceListRow, PriceListsRepository, type PriceRow } from './price-lists.repository';
 import { type TierPriceRow, TierPricesRepository } from './tier-prices.repository';
 
@@ -26,6 +33,38 @@ export interface BuyerPriceQuery {
   readonly now: Date;
   /** Satış birimi cinsinden miktar (F3.9 kademe); verilmezse 1. */
   readonly qty?: string;
+}
+
+/** Bir ambalajın `PriceResolver` girdileri (satıcı ekranı ve perakendeci listesi ortak, F3.12a). */
+export interface PackagingPriceInputs {
+  readonly now: Date;
+  /** Satıcının para birimi. */
+  readonly currency: string;
+  /** Satış birimi cinsinden miktar (kademe). */
+  readonly qty: string;
+  readonly customerPrice: PriceCandidate | undefined;
+  readonly assignedList: PriceListSource | null;
+  readonly defaultList: PriceListSource | null;
+  readonly tiers: readonly TierRule[];
+}
+
+/**
+ * Tek ambalajın fiyatı. Şube fiyatı ve şube indirimi F3.8'de bağlanır; o zamana kadar kapalı.
+ * Varsayılan liste bağlantıya açıkça atanmışsa kaynak `price_list` (ADR-0019 sırası).
+ */
+export function resolvePackagingPrice(input: PackagingPriceInputs): ResolvedPrice {
+  return resolvePrice({
+    now: input.now,
+    currency: input.currency,
+    qty: input.qty,
+    branchPricingEnabled: false,
+    branchPrices: [],
+    customerPrices: input.customerPrice === undefined ? [] : [input.customerPrice],
+    assignedList: input.assignedList,
+    defaultList: input.defaultList,
+    tiers: input.tiers,
+    branchDiscountPercent: null,
+  });
 }
 
 @Injectable()
@@ -89,24 +128,20 @@ export class BuyerPriceLoader {
 
     for (const packagingId of new Set(packagingIds)) {
       const customerPrice = customer.get(packagingId);
-      const resolved = resolvePrice({
+      const resolved = resolvePackagingPrice({
         now,
         currency: seller.currencyCode,
         qty: query.qty ?? '1',
-        branchPricingEnabled: false,
-        branchPrices: [],
-        customerPrices:
+        customerPrice:
           customerPrice === undefined
-            ? []
-            : [{ unitPrice: customerPrice.unitPrice, validFrom: customerPrice.validFrom }],
-        // Varsayılan liste bağlantıya açıkça atanmışsa kaynak `price_list` (ADR-0019 sırası).
+            ? undefined
+            : { unitPrice: customerPrice.unitPrice, validFrom: customerPrice.validFrom },
         assignedList: source(assignedList, packagingId),
         defaultList: source(defaultList, packagingId),
         tiers: (tiersByPackaging.get(packagingId) ?? []).map((row) => ({
           minQty: row.minQty,
           discountPercent: row.discountPercent,
         })),
-        branchDiscountPercent: null,
       });
       result.set(packagingId, { resolved, customerPrice });
     }

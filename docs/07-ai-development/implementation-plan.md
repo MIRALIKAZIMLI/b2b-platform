@@ -445,6 +445,7 @@ Onayımı bekle.
 - **Dosyalar:** Meilisearch `products` indeksi (tüm dillerde ad, eş anlamlılar Kiril/Latin), outbox tüketicisi, `buyer_visible_products` fonksiyonu (aktif bağlantı kontrolü), `GET /api/v1/browse/products`, perakendeci ürün listesi ve filtreler (mobil + web).
 - **Kabul:** US-032 AC1–AC4; bağlantısı olmayan satıcının ürünü hiçbir yolla dönmez (izolasyon testi).
 - **Test:** Entegrasyon + izolasyon + E2E-05.
+- **Durum:** Bölündü (boyut). **F3.12a** (`docs/tasks/F3.12a.md`): migration 0044, `buyer_visible_products` / `buyer_price_inputs` / `buyer_browse_sellers` DEFINER, `GET /browse/products` (`q` hariç), `product_visibility.price_list_id` (kullanıcı kararları S1 = A en küçük satış birimi, S2 = A etkin liste). **F3.12a2**: Meilisearch `products` indeksi, outbox tüketicisi, `search:reindex`, `q` (US-032 AC3). F3.12b web liste + E2E-05 (+ ürün formunda fiyat listesi görünürlük alanı), F3.12c mobil.
 
 ### F3.13 — Barkod tarama
 

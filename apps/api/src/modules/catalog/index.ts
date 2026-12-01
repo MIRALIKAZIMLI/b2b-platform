@@ -42,3 +42,10 @@ export { CategoriesService, type CategoryView, visibleCategories } from './categ
 export { brands, categories, unitConversions, units } from './catalog.schema';
 export { ProductStateMachine } from './product.state-machine';
 export { checkOrderQuantity, toBaseQty } from './packaging-rules';
+export {
+  BROWSE_PRICE_PORT,
+  type BrowsePricePort,
+  type BrowsePriceRequest,
+  PRODUCT_PRICE_LIST_PORT,
+  type ProductPriceListPort,
+} from './browse-price.port';
