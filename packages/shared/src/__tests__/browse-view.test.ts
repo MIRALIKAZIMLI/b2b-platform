@@ -18,7 +18,7 @@ const CATEGORY = '0195f3b2-0000-7000-8000-000000000003';
 
 const price = (unit: string | null, final: string | null): ResolvedPriceView => ({
   unitPrice: unit === null ? null : { amount: unit, currency: 'AZN' },
-  source: unit === null ? 'none' : 'default',
+  source: unit === null ? 'none' : 'default_list',
   tierDiscountPercent: null,
   branchDiscountPercent: null,
   finalUnitPrice: final === null ? null : { amount: final, currency: 'AZN' },
