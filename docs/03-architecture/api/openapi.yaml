@@ -1628,16 +1628,38 @@ paths:
     get:
       tags: [catalog]
       summary: Perakendecinin ürün listesi — yalnızca aktif bağlantılar (US-032, US-033)
+      description: |
+        F3.12a. İzin `catalog.browse` (yetenek `buyer`). Ürünler yalnız `buyer_visible_products` DEFINER
+        fonksiyonundan gelir (R26): aktif bağlantılı, aktif satıcının `active` ürününün `active` varyantı;
+        ürünün kategorisi ve bütün üst kategorileri aktif (Müfettiş N5); görünürlük kuralı (bölge VEYA etkin
+        fiyat listesi, `ProductVisibilityInput`). Her varyant tek satır, en küçük satış birimiyle (S1 = A;
+        diğer satış birimleri sepette, F4.1). Fiyat `PriceResolver` ile, miktar 1 satış birimi; liste adı
+        dönmez (V10). Fiyatsız varyant `price.source = none` ile listelenir (V7).
+
+        `branchId`: çağıranın aktif şubesi olmalı; `branch` kapsamlı üye yalnız kendi şubesi (aksi `403`),
+        bilinmeyen şube `404`. `sellerId` (tekrarlı, en çok 50) yalnız bağlantı kümesini daraltır; bağlantısız
+        satıcı boş sonuç verir. `categoryId` alt kategorileri kapsar. `isNew`: son `catalog.new_product_days`
+        günde yayınlanan (V9). `inStock`: `none` modunda her ürün, `availability` modunda işaretli,
+        `quantity` modunda en az bir satış birimi satılabilir. `priceMin`/`priceMax` (`Decimal`,
+        `finalUnitPrice`) fiyat hesaplandıktan sonra sayfa içinde süzülür; fiyatsız ürün bu süzgeçte
+        düşer; sayfa `limit`'ten kısa dönebilir, devam için `nextCursor` (null değilse) kullanılır.
+        Sıralama: en yeni yayınlanan önce. `q` (metin arama) F3.12a2'de gelir; o zamana kadar verilirse
+        `422 VALIDATION_FAILED` (`q`: `not_supported_yet`). `purchasedBefore` (F4.6, V1) ve `favorites`
+        (F3.14) henüz kayıt olmadığından `true` iken boş liste döner; `isFavorite` her zaman `false`.
       parameters:
         - { $ref: '#/components/parameters/BusinessId' }
         - { name: branchId, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: q, in: query, schema: { type: string } }
-        - { name: gtin, in: query, schema: { type: string } }
-        - { name: sellerId, in: query, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: gtin, in: query, schema: { type: string, maxLength: 14 } }
+        - name: sellerId
+          in: query
+          style: form
+          explode: true
+          schema: { type: array, maxItems: 50, items: { type: string, format: uuid } }
         - { name: categoryId, in: query, schema: { type: string, format: uuid } }
         - { name: brandId, in: query, schema: { type: string, format: uuid } }
-        - { name: priceMin, in: query, schema: { type: string } }
-        - { name: priceMax, in: query, schema: { type: string } }
+        - { name: priceMin, in: query, schema: { $ref: '#/components/schemas/Decimal' } }
+        - { name: priceMax, in: query, schema: { $ref: '#/components/schemas/Decimal' } }
         - { name: inStock, in: query, schema: { type: boolean } }
         - { name: isNew, in: query, schema: { type: boolean } }
         - { name: purchasedBefore, in: query, schema: { type: boolean } }
@@ -1651,9 +1673,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [items, nextCursor]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/BrowseProduct' } }
                   nextCursor: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/favorites/{productId}:
     put:
       tags: [catalog]
@@ -4986,9 +5012,14 @@ components:
       additionalProperties: false
       description: >-
         Bölge kuralı (F3.3a K5): boş liste = bütün bağlı perakendecilere görünür; dolu liste =
-        perakendecinin bölgesi (`businesses.region_id`, V8) listedeyse. Fiyat listesi kuralı F3.6a.
+        perakendecinin bölgesi (`businesses.region_id`, V8) listedeyse. F3.12a: `priceListIds` dolu ise
+        perakendecinin etkin fiyat listesi (bağlantıya atanmış aktif liste, yoksa varsayılan liste; S2 = A)
+        listedeyse. Bölge ve fiyat listesi kuralları VEYA ile değerlendirilir; ikisi de boş = herkese görünür.
+        `priceListIds` yalnız satıcının aktif listeleri (aksi `422`, alan `visibility.priceListIds`).
+        Verilmeyen alan PATCH'te boş sayılır (görünürlük nesnesi bütün olarak yazılır).
       properties:
         regionIds: { type: array, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+        priceListIds: { type: array, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
     ProductInput:
       type: object
       additionalProperties: false
@@ -5048,9 +5079,10 @@ components:
         variants: { type: array, items: { $ref: '#/components/schemas/Variant' } }
         visibility:
           type: object
-          required: [regionIds]
+          required: [regionIds, priceListIds]
           properties:
             regionIds: { type: array, items: { type: string, format: uuid } }
+            priceListIds: { type: array, items: { type: string, format: uuid } }
         images: { type: array, items: { $ref: '#/components/schemas/ProductImage' } }
     ProductImage:
       type: object
@@ -5089,6 +5121,10 @@ components:
         updatedAt: { type: string, format: date-time }
     BrowseProduct:
       type: object
+      description: >-
+        Perakendeci bakışı (F3.12a). Alan listesi sabittir (R26); maliyet, liste adı, başka müşterinin fiyatı,
+        stok miktarı (yalnız "Son X") dönmez. `imageUrl` kapak görselinin 200 px adresi.
+      required: [productId, variantId, packagingId, sellerId, sellerName, name, sku, attributes, brand, imageUrl, salesUnit, baseQtyPerUnit, minOrderQty, orderMultiple, price, stock, isFavorite]
       properties:
         productId: { type: string, format: uuid }
         variantId: { type: string, format: uuid }
@@ -5096,15 +5132,18 @@ components:
         sellerId: { type: string, format: uuid }
         sellerName: { type: string }
         name: { type: string, description: İstek dilinde (geri dönüşlü) }
+        sku: { type: string, description: Varyant SKU }
+        attributes: { type: object, additionalProperties: { type: [string, number, boolean] }, description: Varyant özellikleri }
         brand: { type: [string, 'null'] }
         imageUrl: { type: [string, 'null'] }
-        salesUnit: { type: string }
+        salesUnit: { type: string, description: Birim kodu (`units.code`) }
         baseQtyPerUnit: { $ref: '#/components/schemas/Decimal' }
         minOrderQty: { $ref: '#/components/schemas/Decimal' }
         orderMultiple: { $ref: '#/components/schemas/Decimal' }
         price: { $ref: '#/components/schemas/ResolvedPrice' }
         stock:
           type: object
+          required: [state, lowQty]
           properties:
             state: { type: string, enum: [untracked, in_stock, low, out_of_stock] }
             lowQty: { type: [string, 'null'] }

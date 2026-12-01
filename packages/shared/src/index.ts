@@ -3,6 +3,7 @@ export * from './admin-settings';
 export * from './business-profile';
 export * from './buyer-moderation';
 export * from './connections';
+export * from './browse';
 export * from './buyer-registration';
 export * from './directory';
 export * from './entitlements';

@@ -180,7 +180,9 @@ describe('F3.9 kademeli fiyat kiracı izolasyonu', () => {
       `select policyname, cmd, roles::text[] as roles from pg_policies
         where tablename = 'tier_prices' order by policyname`,
     );
+    // F3.12a: perakendeci fiyat girdileri yalnız migrator sahipli DEFINER ile (buyer_price_inputs).
     expect(policies).toEqual([
+      { policyname: 'tier_prices_definer_select', cmd: 'SELECT', roles: ['migrator'] },
       { policyname: 'tier_prices_platform_select', cmd: 'SELECT', roles: ['public'] },
       { policyname: 'tier_prices_tenant', cmd: 'ALL', roles: ['public'] },
     ]);

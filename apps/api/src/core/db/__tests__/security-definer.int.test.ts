@@ -18,7 +18,11 @@ const EXPECTED_FUNCTIONS = [
   'business_purge',
   // F3.7a (R40): arşivlenen perakendecinin müşteri fiyatlarını silen tetikleyici fonksiyonu.
   'businesses_archived_clear_customer_prices',
+  // F3.12a: perakendecinin ürün listesi (R26, R30).
+  'buyer_browse_sellers',
   'buyer_dormant_touch',
+  'buyer_price_inputs',
+  'buyer_visible_products',
   'connection_buyer_targets',
   'connection_counterpart_admins',
   'connection_request_recipients',

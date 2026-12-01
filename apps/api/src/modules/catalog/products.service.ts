@@ -10,6 +10,7 @@ import {
   type ProductStatus,
   type ProductsQuery,
   type ProductUpdate,
+  type ProductVisibilityInput,
   type VariantInput,
   type VariantStatus,
 } from '@b2b/shared';
@@ -20,6 +21,7 @@ import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import { IdGenerator } from '../../core/id-generator';
 import type { TenantContext } from '../../core/tenant-context';
+import { PRODUCT_PRICE_LIST_PORT, type ProductPriceListPort } from './browse-price.port';
 import { type FieldErrors, packagingProblems, type UnitFacts } from './packaging-rules';
 import type { ProductImageRow } from './product-images.repository';
 import { type ProductImageView, ProductImagesService } from './product-images.service';
@@ -79,7 +81,7 @@ export interface ProductView {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly variants: VariantView[];
-  readonly visibility: { readonly regionIds: string[] };
+  readonly visibility: { readonly regionIds: string[]; readonly priceListIds: string[] };
   /** F3.4a: sırayla; ilk görsel kapak (K6, K10). */
   readonly images: ProductImageView[];
 }
@@ -209,6 +211,8 @@ function brandState(
   return brand.isActive ? 'ok' : 'inactive';
 }
 
+type VisibilityInput = Pick<ProductVisibilityInput, 'regionIds' | 'priceListIds'>;
+
 @Injectable()
 export class ProductsService {
   constructor(
@@ -218,6 +222,7 @@ export class ProductsService {
     @Inject(IdGenerator) private readonly ids: IdGenerator,
     @Inject(ProductImagesService)
     private readonly images: Pick<ProductImagesService, 'rowsOf' | 'views' | 'thumbUrls'>,
+    @Inject(PRODUCT_PRICE_LIST_PORT) private readonly priceLists: ProductPriceListPort,
   ) {}
 
   /** `GET /products`: kendi ürünleri, yeniden eskiye, imleçli. */
@@ -283,8 +288,11 @@ export class ProductsService {
         this.checkShelfLife(bag, input.hasExpiry, input.shelfLifeMonths ?? null);
         await this.checkSkusTx(tx, tenant.businessId, bag, input.sku, input.variants, undefined);
         await this.checkUnitsTx(tx, bag, input.baseUnitCode, input.variants, new Set());
-        const regionIds = input.visibility?.regionIds ?? [];
-        await this.checkRegionsTx(tx, bag, regionIds);
+        const visibility = {
+          regionIds: input.visibility?.regionIds ?? [],
+          priceListIds: input.visibility?.priceListIds ?? [],
+        };
+        await this.checkVisibilityTx(tx, tenant.businessId, bag, visibility);
         bag.throwIfAny();
 
         const id = this.ids.next();
@@ -302,7 +310,7 @@ export class ProductsService {
           now,
         });
         await this.writeVariantsTx(tx, tenant.businessId, id, input.variants, [], [], now);
-        await this.writeVisibilityTx(tx, tenant.businessId, id, regionIds, now);
+        await this.writeVisibilityTx(tx, tenant.businessId, id, visibility, now);
         const product = await this.repository.findProduct(tx, tenant.businessId, id);
         if (product === undefined) throw new Error('ürün okunamadı');
         return await this.viewTx(tx, product);
@@ -388,7 +396,7 @@ export class ProductsService {
           );
         }
         if (input.visibility !== undefined) {
-          await this.checkRegionsTx(tx, bag, input.visibility.regionIds);
+          await this.checkVisibilityTx(tx, tenant.businessId, bag, input.visibility);
         }
         await this.checkSkusTx(tx, tenant.businessId, bag, input.sku, input.variants, id);
         bag.throwIfAny();
@@ -425,7 +433,7 @@ export class ProductsService {
           );
         }
         if (input.visibility !== undefined) {
-          await this.writeVisibilityTx(tx, tenant.businessId, id, input.visibility.regionIds, now);
+          await this.writeVisibilityTx(tx, tenant.businessId, id, input.visibility, now);
         }
         if (statusChanges) {
           await this.audit.record(tx, {
@@ -563,15 +571,27 @@ export class ProductsService {
     });
   }
 
-  private async checkRegionsTx(
+  private async checkVisibilityTx(
     tx: Tx,
+    sellerId: string,
     bag: FieldErrorBag,
-    regionIds: readonly string[],
+    visibility: VisibilityInput,
   ): Promise<void> {
-    const unique = [...new Set(regionIds)];
-    if (unique.length !== regionIds.length) bag.add('visibility.regionIds', 'duplicate');
-    const existing = await this.repository.existingRegionIds(tx, unique);
-    if (unique.some((id) => !existing.has(id))) bag.add('visibility.regionIds', 'not_found');
+    const regions = [...new Set(visibility.regionIds)];
+    if (regions.length !== visibility.regionIds.length) {
+      bag.add('visibility.regionIds', 'duplicate');
+    }
+    const existing = await this.repository.existingRegionIds(tx, regions);
+    if (regions.some((id) => !existing.has(id))) bag.add('visibility.regionIds', 'not_found');
+
+    // F3.12a: yalnız satıcının aktif listesi (FK başka satıcının listesini de reddeder).
+    const lists = [...new Set(visibility.priceListIds)];
+    if (lists.length !== visibility.priceListIds.length) {
+      bag.add('visibility.priceListIds', 'duplicate');
+    }
+    if (lists.length === 0) return;
+    const active = await this.priceLists.activeListIdsTx(tx, sellerId, lists);
+    if (lists.some((id) => !active.has(id))) bag.add('visibility.priceListIds', 'not_found');
   }
 
   private activeVariantsAsInput(
@@ -663,14 +683,25 @@ export class ProductsService {
     tx: Tx,
     sellerId: string,
     productId: string,
-    regionIds: readonly string[],
+    visibility: VisibilityInput,
     now: Date,
   ): Promise<void> {
     await this.repository.replaceVisibility(
       tx,
       sellerId,
       productId,
-      [...new Set(regionIds)].map((regionId) => ({ id: this.ids.next(), regionId })),
+      [
+        ...[...new Set(visibility.regionIds)].map((regionId) => ({
+          id: this.ids.next(),
+          regionId,
+          priceListId: null,
+        })),
+        ...[...new Set(visibility.priceListIds)].map((priceListId) => ({
+          id: this.ids.next(),
+          regionId: null,
+          priceListId,
+        })),
+      ],
       now,
     );
   }
@@ -692,7 +723,7 @@ export class ProductsService {
       product.sellerId,
       variants.map((variant) => variant.id),
     );
-    const regionIds = await this.repository.regionIdsOf(tx, product.sellerId, product.id);
+    const visibility = await this.repository.visibilityOf(tx, product.sellerId, product.id);
     const brand =
       product.brandId === null ? undefined : await this.repository.findBrand(tx, product.brandId);
     const imageRows = await this.images.rowsOf(tx, product.sellerId, [product.id]);
@@ -720,7 +751,7 @@ export class ProductsService {
         status: variant.status,
         packaging: packaging.filter((row) => row.variantId === variant.id).map(packagingView),
       })),
-      visibility: { regionIds },
+      visibility,
       imageRows,
     };
   }

@@ -81,3 +81,4 @@
 - F3.11c: Excel ile stok sayımı (migration 0043; depo seçilerek dolu şablon, sayılan toplam, şablondan sonra değişen stok uygulanmaz, ürün şablonundaki stok sütunu, sihirbazda "Anbar qalığı" ve stok ekranında Excel düğmesi)
 - F3.11d: mobil depo stok ekranı (mal girişi, sayım, hareket geçmişi)
 - F3.11e: depo ekip kuralı (admin olmayan yönetici yalnız kendi deposu/şubesi; bağsız yönetici hepsi), GET /team/scope-options
+- F3.12a: perakendecinin ürün listesi GET /browse/products (migration 0044; buyer_visible_products, buyer_price_inputs, buyer_browse_sellers DEFINER; fiyat listesi görünürlük kuralı; pasif kategori gizlenir; arama kutusu F3.12a2)

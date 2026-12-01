@@ -99,6 +99,8 @@ export const SETTING_DEFINITIONS = {
   'catalog.product_images_max': layered(intSetting(8, 1, 20)),
   // F3.4b (Müfettiş 27 #79): geçici depo hatasında görsel küçültme yeniden deneme beklemeleri.
   'catalog.image_retry_delays_minutes': increasingIntListSetting([1, 5, 15], 1, 1440),
+  // F3.12a (V9): perakendeci listesinde "yeni eklenenler" süzgecinin gün sayısı (yayın tarihinden).
+  'catalog.new_product_days': intSetting(30, 1, 365),
   'connection.request_ttl_days': intSetting(14, 1, 90),
   'connection.cooldown_after_reject_days': layered(intSetting(30, 7, 365)),
   'connection.cooldown_after_buyer_cancel_days': layered(intSetting(30, 7, 365)),

@@ -157,7 +157,10 @@ export const productVisibility = pgTable(
     id: uuid('id').primaryKey(),
     productId: uuid('product_id').notNull(),
     sellerId: uuid('seller_id').notNull(),
-    regionId: uuid('region_id').notNull(),
+    // F3.12a: bölge VEYA fiyat listesi kuralı; satırda ikisinden tam biri dolu. Liste FK'sı
+    // (`(price_list_id, seller_id) → price_lists`) modüller arası olduğundan migration'da elle (0044).
+    regionId: uuid('region_id'),
+    priceListId: uuid('price_list_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -167,6 +170,11 @@ export const productVisibility = pgTable(
       foreignColumns: [products.id, products.sellerId],
     }),
     unique('product_visibility_product_region_uq').on(table.productId, table.regionId),
+    unique('product_visibility_product_price_list_uq').on(table.productId, table.priceListId),
+    check(
+      'product_visibility_target_check',
+      sql`(${table.regionId} is null) <> (${table.priceListId} is null)`,
+    ),
   ],
 );
 

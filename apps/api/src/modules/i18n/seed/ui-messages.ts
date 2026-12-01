@@ -4640,6 +4640,11 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Макс. размер изображения (МБ)',
     tr: 'Görsel için en büyük boyut (MB)',
   },
+  'adminSettings.key.catalog.new_product_days': {
+    az: '"Yeni məhsullar" süzgəci (gün)',
+    ru: 'Фильтр «Новинки» (дней)',
+    tr: '"Yeni eklenenler" süzgeci (gün)',
+  },
   'adminSettings.key.catalog.image_retry_delays_minutes': {
     az: 'Şəkil emalı üçün təkrar cəhd gözləmələri (dəq)',
     ru: 'Задержки повторной обработки изображения (мин)',

@@ -3046,7 +3046,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Perakendecinin ürün listesi — yalnızca aktif bağlantılar (US-032, US-033) */
+        /**
+         * Perakendecinin ürün listesi — yalnızca aktif bağlantılar (US-032, US-033)
+         * @description F3.12a. İzin `catalog.browse` (yetenek `buyer`). Ürünler yalnız `buyer_visible_products` DEFINER
+         *     fonksiyonundan gelir (R26): aktif bağlantılı, aktif satıcının `active` ürününün `active` varyantı;
+         *     ürünün kategorisi ve bütün üst kategorileri aktif (Müfettiş N5); görünürlük kuralı (bölge VEYA etkin
+         *     fiyat listesi, `ProductVisibilityInput`). Her varyant tek satır, en küçük satış birimiyle (S1 = A;
+         *     diğer satış birimleri sepette, F4.1). Fiyat `PriceResolver` ile, miktar 1 satış birimi; liste adı
+         *     dönmez (V10). Fiyatsız varyant `price.source = none` ile listelenir (V7).
+         *
+         *     `branchId`: çağıranın aktif şubesi olmalı; `branch` kapsamlı üye yalnız kendi şubesi (aksi `403`),
+         *     bilinmeyen şube `404`. `sellerId` (tekrarlı, en çok 50) yalnız bağlantı kümesini daraltır; bağlantısız
+         *     satıcı boş sonuç verir. `categoryId` alt kategorileri kapsar. `isNew`: son `catalog.new_product_days`
+         *     günde yayınlanan (V9). `inStock`: `none` modunda her ürün, `availability` modunda işaretli,
+         *     `quantity` modunda en az bir satış birimi satılabilir. `priceMin`/`priceMax` (`Decimal`,
+         *     `finalUnitPrice`) fiyat hesaplandıktan sonra sayfa içinde süzülür; fiyatsız ürün bu süzgeçte
+         *     düşer; sayfa `limit`'ten kısa dönebilir, devam için `nextCursor` (null değilse) kullanılır.
+         *     Sıralama: en yeni yayınlanan önce. `q` (metin arama) F3.12a2'de gelir; o zamana kadar verilirse
+         *     `422 VALIDATION_FAILED` (`q`: `not_supported_yet`). `purchasedBefore` (F4.6, V1) ve `favorites`
+         *     (F3.14) henüz kayıt olmadığından `true` iken boş liste döner; `isFavorite` her zaman `false`.
+         */
         get: {
             parameters: {
                 query: {
@@ -3056,8 +3075,8 @@ export interface paths {
                     sellerId?: string[];
                     categoryId?: string;
                     brandId?: string;
-                    priceMin?: string;
-                    priceMax?: string;
+                    priceMin?: components["schemas"]["Decimal"];
+                    priceMax?: components["schemas"]["Decimal"];
                     inStock?: boolean;
                     isNew?: boolean;
                     purchasedBefore?: boolean;
@@ -3080,11 +3099,14 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            items?: components["schemas"]["BrowseProduct"][];
-                            nextCursor?: string | null;
+                            items: components["schemas"]["BrowseProduct"][];
+                            nextCursor: string | null;
                         };
                     };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -9037,9 +9059,10 @@ export interface components {
             tr?: string;
             en?: string;
         };
-        /** @description Bölge kuralı (F3.3a K5): boş liste = bütün bağlı perakendecilere görünür; dolu liste = perakendecinin bölgesi (`businesses.region_id`, V8) listedeyse. Fiyat listesi kuralı F3.6a. */
+        /** @description Bölge kuralı (F3.3a K5): boş liste = bütün bağlı perakendecilere görünür; dolu liste = perakendecinin bölgesi (`businesses.region_id`, V8) listedeyse. F3.12a: `priceListIds` dolu ise perakendecinin etkin fiyat listesi (bağlantıya atanmış aktif liste, yoksa varsayılan liste; S2 = A) listedeyse. Bölge ve fiyat listesi kuralları VEYA ile değerlendirilir; ikisi de boş = herkese görünür. `priceListIds` yalnız satıcının aktif listeleri (aksi `422`, alan `visibility.priceListIds`). Verilmeyen alan PATCH'te boş sayılır (görünürlük nesnesi bütün olarak yazılır). */
         ProductVisibilityInput: {
             regionIds?: string[];
+            priceListIds?: string[];
         };
         ProductInput: {
             sku: string;
@@ -9104,6 +9127,7 @@ export interface components {
             variants: components["schemas"]["Variant"][];
             visibility: {
                 regionIds: string[];
+                priceListIds: string[];
             };
             images: components["schemas"]["ProductImage"][];
         };
@@ -9140,31 +9164,39 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description Perakendeci bakışı (F3.12a). Alan listesi sabittir (R26); maliyet, liste adı, başka müşterinin fiyatı, stok miktarı (yalnız "Son X") dönmez. `imageUrl` kapak görselinin 200 px adresi. */
         BrowseProduct: {
             /** Format: uuid */
-            productId?: string;
+            productId: string;
             /** Format: uuid */
-            variantId?: string;
+            variantId: string;
             /** Format: uuid */
-            packagingId?: string;
+            packagingId: string;
             /** Format: uuid */
-            sellerId?: string;
-            sellerName?: string;
+            sellerId: string;
+            sellerName: string;
             /** @description İstek dilinde (geri dönüşlü) */
-            name?: string;
-            brand?: string | null;
-            imageUrl?: string | null;
-            salesUnit?: string;
-            baseQtyPerUnit?: components["schemas"]["Decimal"];
-            minOrderQty?: components["schemas"]["Decimal"];
-            orderMultiple?: components["schemas"]["Decimal"];
-            price?: components["schemas"]["ResolvedPrice"];
-            stock?: {
-                /** @enum {string} */
-                state?: "untracked" | "in_stock" | "low" | "out_of_stock";
-                lowQty?: string | null;
+            name: string;
+            /** @description Varyant SKU */
+            sku: string;
+            /** @description Varyant özellikleri */
+            attributes: {
+                [key: string]: string | number | boolean;
             };
-            isFavorite?: boolean;
+            brand: string | null;
+            imageUrl: string | null;
+            /** @description Birim kodu (`units.code`) */
+            salesUnit: string;
+            baseQtyPerUnit: components["schemas"]["Decimal"];
+            minOrderQty: components["schemas"]["Decimal"];
+            orderMultiple: components["schemas"]["Decimal"];
+            price: components["schemas"]["ResolvedPrice"];
+            stock: {
+                /** @enum {string} */
+                state: "untracked" | "in_stock" | "low" | "out_of_stock";
+                lowQty: string | null;
+            };
+            isFavorite: boolean;
         };
         /** @description `PriceResolver` sonucu (ADR-0019). `source: none` iken fiyat alanları `null` (US-034 AC4). */
         ResolvedPrice: {

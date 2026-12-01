@@ -275,7 +275,8 @@ describe('F3.11a miktarlı stok (entegrasyon)', () => {
       movement_insert: true,
       movement_update: false,
       movement_delete: false,
-      policies: 4,
+      // F3.12a: + `stock_definer_select` (yalnız migrator; perakendeci listesi DEFINER okuması).
+      policies: 5,
       foreign_keys: [
         'stock_movements_created_by_users_id_fk',
         'stock_movements_stock_fk',

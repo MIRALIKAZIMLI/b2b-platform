@@ -2,10 +2,14 @@ import { Module } from '@nestjs/common';
 import { AuditModule } from '../../core/audit';
 import { OutboxModule } from '../../core/outbox';
 import { FilesModule } from '../files';
+import { I18nModule } from '../i18n';
 import { SettingsModule } from '../settings';
 import { ActivityTypesAdminService } from './activity-types.service';
 import { BrandsRepository } from './brands.repository';
 import { BrandsService } from './brands.service';
+import { BrowseController } from './browse.controller';
+import { BrowseRepository } from './browse.repository';
+import { BrowseService } from './browse.service';
 import { CategoriesRepository } from './categories.repository';
 import { CatalogProcessor } from './catalog.processor';
 import { CategoriesService } from './categories.service';
@@ -25,12 +29,19 @@ import { UnitsService } from './units.service';
 
 /**
  * Katalog (c4 §2 `catalog`): F3.1 birim kataloğu; F3.2a kategori, marka, faaliyet alanı yönetimi ve
- * toptancının marka talebi. F3.3a toptancının ürün, varyant ve ambalaj uçları; F3.4a ürün görselleri. Admin yazma uçları platform-admin modülünde (`withPlatformTx` yalnız
+ * toptancının marka talebi. F3.3a toptancının ürün, varyant ve ambalaj uçları; F3.4a ürün görselleri; F3.12a perakendecinin ürün listesi
+ * (fiyat `BROWSE_PRICE_PORT` ile pricing'den). Admin yazma uçları platform-admin modülünde (`withPlatformTx` yalnız
  * orada açılır); kurallar ve audit burada.
  */
 @Module({
-  imports: [AuditModule, OutboxModule, FilesModule, SettingsModule],
-  controllers: [UnitsController, TaxonomyController, ProductsController, ProductImagesController],
+  imports: [AuditModule, OutboxModule, FilesModule, SettingsModule, I18nModule],
+  controllers: [
+    UnitsController,
+    TaxonomyController,
+    ProductsController,
+    ProductImagesController,
+    BrowseController,
+  ],
   providers: [
     UnitsRepository,
     UnitsService,
@@ -43,6 +54,8 @@ import { UnitsService } from './units.service';
     ProductsService,
     ProductImagesRepository,
     ProductImagesService,
+    BrowseRepository,
+    BrowseService,
   ],
   exports: [UnitsService, CategoriesService, BrandsService, ActivityTypesAdminService],
 })

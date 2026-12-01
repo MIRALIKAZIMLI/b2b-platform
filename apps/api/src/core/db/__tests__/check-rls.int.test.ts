@@ -28,7 +28,8 @@ const F17_TABLES: Record<string, string> = {
   'public.person_data': 'rls:T,D',
   'public.seller_profiles': 'rls:T,D',
   'public.service_areas': 'rls:T',
-  'public.warehouses': 'rls:T',
+  // F3.12a: perakendeci listesi DEFINER okuması (`warehouses_definer_select`, yalnız migrator).
+  'public.warehouses': 'rls:T,D',
 };
 
 /** Her sorunlu tablo ve gerekçesinin beklenen ifadeyi içerip içermediği. */
