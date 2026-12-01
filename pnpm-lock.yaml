@@ -7,7 +7,7 @@ settings:
 overrides:
   fastify: 5.12.7
   node-forge: 1.4.2
-  cross-spawn: ^7.1.0
+  cross-spawn: 7.1.2
 
 importers:
 
@@ -8845,9 +8845,7 @@ snapshots:
       metro-runtime: 0.87.1
     transitivePeerDependencies:
       - '@babel/core'
-      - bufferutil
       - supports-color
-      - utf-8-validate
 
   '@react-native/normalize-colors@0.88.0': {}
 
