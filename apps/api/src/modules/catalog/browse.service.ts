@@ -1,6 +1,9 @@
 // Perakendecinin ürün listesi (F3.12a; US-032 AC1, AC2, AC4; R26, R30). Akış: şube denetimi →
 // bağlı satıcılar → görünür varyantlar (DEFINER, sabit kolonlar) → fiyat (pricing portu, aynı
 // `PriceResolver` çekirdeği) → fiyat aralığı sayfa içinde → görsel adresi işlem dışında.
+// F3.12a2 (US-032 AC3, R27): `q` verilirse adaylar arama indeksinden gelir (yalnız aktif bağlantılı
+// satıcılar süzgeciyle, uygunluk sırasıyla); her aday yine `buyer_visible_products` ile süzülür.
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type BrowseProductPage,
@@ -14,6 +17,7 @@ import Decimal from 'decimal.js';
 import { Clock } from '../../core/clock';
 import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
+import { ProductSearchIndex } from '../../core/ports/product-search-index';
 import type { TenantContext } from '../../core/tenant-context';
 import { FilesService } from '../files';
 import { I18nService } from '../i18n';
@@ -27,6 +31,7 @@ import {
   type BrowseSellerRow,
 } from './browse.repository';
 import { renditionKey } from './product-image-keys';
+import { foldSearchText } from './search/search-text';
 
 /** Fiyat süzgecinde bir istekte okunan en çok parti (kart K3); sonra `nextCursor` ile devam. */
 export const BROWSE_PRICE_FILTER_BATCHES = 3;
@@ -39,6 +44,32 @@ function invalidCursor(): DomainError {
 
 function encodeCursor(row: BrowseProductRow): string {
   return Buffer.from(`${row.cursorAt}|${row.variantId}`).toString('base64url');
+}
+
+/** Arama imleci aynı sorguya bağlıdır (başka `q` ile kullanılırsa 422). */
+function searchKey(q: string): string {
+  return createHash('sha256').update(q).digest('hex').slice(0, 16);
+}
+
+function encodeSearchCursor(q: string, offset: number): string {
+  return Buffer.from(`s|${String(offset)}|${searchKey(q)}`).toString('base64url');
+}
+
+/** `q` modunda imleç indeksteki konumdur; `q`'suz imleçle karışmaz. */
+function decodeSearchCursor(value: string, q: string): number {
+  const [mark, offset, key] = Buffer.from(value, 'base64url').toString('utf8').split('|');
+  if (mark !== 's' || offset === undefined || !/^\d{1,5}$/.test(offset) || key !== searchKey(q)) {
+    throw invalidCursor();
+  }
+  return Number(offset);
+}
+
+function currencyMap(sellers: readonly BrowseSellerRow[]): Map<string, string> {
+  return new Map(
+    sellers.flatMap((seller) =>
+      seller.currencyCode === null ? [] : [[seller.sellerId, seller.currencyCode] as const],
+    ),
+  );
 }
 
 function decodeCursor(value: string): BrowseCursor {
@@ -82,6 +113,7 @@ export class BrowseService {
     @Inject(I18nService) private readonly i18n: I18nService,
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(ProductSearchIndex) private readonly search: Pick<ProductSearchIndex, 'search'>,
   ) {}
 
   async list(
@@ -89,7 +121,12 @@ export class BrowseService {
     query: BrowseProductsQuery,
     acceptLanguage: string | undefined,
   ): Promise<BrowseProductPage> {
-    const cursor = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
+    const q = query.q === undefined ? undefined : foldSearchText(query.q);
+    const cursor =
+      query.cursor === undefined || q !== undefined ? undefined : decodeCursor(query.cursor);
+    const searchOffset =
+      q === undefined || query.cursor === undefined ? 0 : decodeSearchCursor(query.cursor, q);
+    const maxHits = q === undefined ? 0 : await this.settings.get('catalog.search_max_hits');
     const now = this.clock.now();
     const newDays = query.isNew === true ? await this.settings.get('catalog.new_product_days') : 0;
     const filter: BrowseFilter = {
@@ -108,7 +145,14 @@ export class BrowseService {
         return { sellers: [], items: [], nextCursor: null };
       }
       const sellers = await this.repository.sellersTx(tx);
-      const found = await this.collectTx(tx, query, filter, cursor, sellers, now);
+      const found =
+        q === undefined
+          ? await this.collectTx(tx, query, filter, cursor, sellers, now)
+          : await this.collectSearchTx(tx, query, filter, sellers, now, {
+              q,
+              offset: searchOffset,
+              maxHits,
+            });
       return { sellers, ...found };
     });
 
@@ -144,11 +188,7 @@ export class BrowseService {
     sellers: readonly BrowseSellerRow[],
     now: Date,
   ): Promise<{ items: PricedRow[]; nextCursor: string | null }> {
-    const currencyBySeller = new Map(
-      sellers.flatMap((seller) =>
-        seller.currencyCode === null ? [] : [[seller.sellerId, seller.currencyCode] as const],
-      ),
-    );
+    const currencyBySeller = currencyMap(sellers);
     const items: PricedRow[] = [];
     let cursor = start;
     for (let batch = 1; ; batch += 1) {
@@ -174,6 +214,83 @@ export class BrowseService {
       if (!hasMore || last === undefined) return { items, nextCursor: null };
       if (batch >= BROWSE_PRICE_FILTER_BATCHES) return { items, nextCursor: encodeCursor(last) };
       cursor = { at: last.cursorAt, variantId: last.variantId };
+    }
+  }
+
+  /**
+   * F3.12a2 `q` modu: indeksten uygunluk sırasıyla aday varyantlar (satıcı kümesi sunucuda, aktif
+   * bağlantılardan; istemcinin `sellerId`'si yalnız daraltır, R27). Adaylar `buyer_visible_products`
+   * ile süzülür (bayat belge, bağlantısız satıcı, pasif kategori düşer), indeks sırası korunur.
+   * Fiyat süzgeci ve parti sınırı `collectTx` ile aynı; imleç indeksteki konumdur. Sayfa kısa
+   * dönebilir, `nextCursor` devam eder (Müfettiş #95 notu 4).
+   */
+  private async collectSearchTx(
+    tx: Tx,
+    query: BrowseProductsQuery,
+    filter: BrowseFilter,
+    sellers: readonly BrowseSellerRow[],
+    now: Date,
+    search: { readonly q: string; readonly offset: number; readonly maxHits: number },
+  ): Promise<{ items: PricedRow[]; nextCursor: string | null }> {
+    const allowed = new Set(sellers.map((seller) => seller.sellerId));
+    const sellerIds =
+      query.sellerId === undefined ? [...allowed] : query.sellerId.filter((id) => allowed.has(id));
+    const currencyBySeller = currencyMap(sellers);
+    const items: PricedRow[] = [];
+    if (sellerIds.length === 0) return { items, nextCursor: null };
+    const cursorAt = (offset: number): string | null =>
+      offset < search.maxHits ? encodeSearchCursor(search.q, offset) : null;
+    let offset = search.offset;
+    for (let batch = 1; offset < search.maxHits; batch += 1) {
+      const hits = await this.searchIndex({
+        q: search.q,
+        sellerIds,
+        brandId: query.brandId,
+        categoryId: query.categoryId,
+        offset,
+        limit: Math.min(query.limit, search.maxHits - offset),
+      });
+      if (hits.ids.length === 0) break;
+      const rows = await this.repository.productsTx(
+        tx,
+        { ...filter, sellerIds, variantIds: hits.ids },
+        undefined,
+        hits.ids.length,
+      );
+      const byVariant = new Map(rows.map((row) => [row.variantId, row]));
+      const prices = await this.prices.buyerPricesTx(
+        tx,
+        rows.map((row) => ({ packagingId: row.packagingId, sellerId: row.sellerId })),
+        currencyBySeller,
+        now,
+      );
+      for (const [index, variantId] of hits.ids.entries()) {
+        const row = byVariant.get(variantId);
+        const price = row === undefined ? undefined : prices.get(row.packagingId);
+        if (row === undefined || price === undefined || !inPriceRange(price, query)) continue;
+        items.push({ row, price });
+        if (items.length === query.limit) {
+          const more = hits.hasMore || index < hits.ids.length - 1;
+          return { items, nextCursor: more ? cursorAt(offset + index + 1) : null };
+        }
+      }
+      offset += hits.ids.length;
+      if (!hits.hasMore) break;
+      if (batch >= BROWSE_PRICE_FILTER_BATCHES) return { items, nextCursor: cursorAt(offset) };
+    }
+    return { items, nextCursor: null };
+  }
+
+  /** İndeks erişilemezse `503 SEARCH_UNAVAILABLE` (`q`'suz liste etkilenmez). */
+  private async searchIndex(
+    query: Parameters<ProductSearchIndex['search']>[0],
+  ): Promise<Awaited<ReturnType<ProductSearchIndex['search']>>> {
+    try {
+      return await this.search.search(query);
+    } catch (error) {
+      const failure = new DomainError('SEARCH_UNAVAILABLE');
+      failure.cause = error;
+      throw failure;
     }
   }
 

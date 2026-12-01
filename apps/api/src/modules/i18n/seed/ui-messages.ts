@@ -4645,6 +4645,26 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Фильтр «Новинки» (дней)',
     tr: '"Yeni eklenenler" süzgeci (gün)',
   },
+  'adminSettings.key.catalog.search_max_hits': {
+    az: 'Məhsul axtarışı: maksimum nəticə',
+    ru: 'Поиск товаров: макс. результатов',
+    tr: 'Ürün araması: en çok sonuç',
+  },
+  'adminSettings.key.catalog.search_reindex_hour_utc': {
+    az: 'Məhsul axtarışı: gecə indeksləmə saatı (UTC)',
+    ru: 'Поиск товаров: час ночной индексации (UTC)',
+    tr: 'Ürün araması: gece indeksleme saati (UTC)',
+  },
+  'adminSettings.key.catalog.search_reindex_batch_size': {
+    az: 'Məhsul axtarışı: bir dəfəyə say',
+    ru: 'Поиск товаров: за один проход',
+    tr: 'Ürün araması: tek seferde sayı',
+  },
+  'adminSettings.key.catalog.search_reindex_lock_seconds': {
+    az: 'Məhsul axtarışı: kilid müddəti (san)',
+    ru: 'Поиск товаров: время блокировки (с)',
+    tr: 'Ürün araması: kilit süresi (sn)',
+  },
   'adminSettings.key.catalog.image_retry_delays_minutes': {
     az: 'Şəkil emalı üçün təkrar cəhd gözləmələri (dəq)',
     ru: 'Задержки повторной обработки изображения (мин)',

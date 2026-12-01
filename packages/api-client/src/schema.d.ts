@@ -3048,7 +3048,7 @@ export interface paths {
         };
         /**
          * Perakendecinin ürün listesi — yalnızca aktif bağlantılar (US-032, US-033)
-         * @description F3.12a. İzin `catalog.browse` (yetenek `buyer`). Ürünler yalnız `buyer_visible_products` DEFINER
+         * @description F3.12a, F3.12a2. İzin `catalog.browse` (yetenek `buyer`). Ürünler yalnız `buyer_visible_products` DEFINER
          *     fonksiyonundan gelir (R26): aktif bağlantılı, aktif satıcının `active` ürününün `active` varyantı;
          *     ürünün kategorisi ve bütün üst kategorileri aktif (Müfettiş N5); görünürlük kuralı (bölge VEYA etkin
          *     fiyat listesi, `ProductVisibilityInput`). Her varyant tek satır, en küçük satış birimiyle (S1 = A;
@@ -3062,8 +3062,17 @@ export interface paths {
          *     `quantity` modunda en az bir satış birimi satılabilir. `priceMin`/`priceMax` (`Decimal`,
          *     `finalUnitPrice`) fiyat hesaplandıktan sonra sayfa içinde süzülür; fiyatsız ürün bu süzgeçte
          *     düşer; sayfa `limit`'ten kısa dönebilir, devam için `nextCursor` (null değilse) kullanılır.
-         *     Sıralama: en yeni yayınlanan önce. `q` (metin arama) F3.12a2'de gelir; o zamana kadar verilirse
-         *     `422 VALIDATION_FAILED` (`q`: `not_supported_yet`). `purchasedBefore` (F4.6, V1) ve `favorites`
+         *     Sıralama: en yeni yayınlanan önce.
+         *
+         *     `q` (F3.12a2, US-032 AC3): kırpılır, boşsa yok sayılır, 2–100 karakter (kısa ise `422`, `q`:
+         *     `too_short`). Ad (az/ru/tr), marka, varyant SKU ve özellik değerlerinde arar; Kiril ve Latin yazım
+         *     aynı ürünü bulur ("шампунь" = "şampun"). Adaylar Meilisearch `products` indeksinden, yalnız
+         *     çağıranın aktif bağlantılı satıcılarıyla süzülerek gelir (R27); her aday yine
+         *     `buyer_visible_products` ile doğrulanır, alanlar ve fiyat veritabanındandır. `q` verilince sıra
+         *     uygunluktur (en iyi eşleşme önce); diğer süzgeçler aynen geçerlidir. Bir aramada en çok
+         *     `catalog.search_max_hits` aday sayfalanır. `q` modundaki `nextCursor` yalnız aynı `q` ile
+         *     geçerlidir (aksi `422`, `cursor`: `invalid`); sayfa `limit`'ten kısa dönebilir. İndeks erişilemezse
+         *     `503 SEARCH_UNAVAILABLE` (`q`'suz liste etkilenmez). `purchasedBefore` (F4.6, V1) ve `favorites`
          *     (F3.14) henüz kayıt olmadığından `true` iken boş liste döner; `isFavorite` her zaman `false`.
          */
         get: {
@@ -3107,6 +3116,7 @@ export interface paths {
                 403: components["responses"]["Error"];
                 404: components["responses"]["Error"];
                 422: components["responses"]["Error"];
+                503: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -8254,7 +8264,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "INTERNAL_ERROR";
         /** @example +994501234567 */
         PhoneE164: string;
         Voen: string;

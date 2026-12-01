@@ -22,6 +22,9 @@ import { ProductImagesService } from './product-images.service';
 import { ProductsController } from './products.controller';
 import { ProductsRepository } from './products.repository';
 import { ProductsService } from './products.service';
+import { ProductReindexSchedule, ProductReindexService } from './search/product-reindex.service';
+import { ProductSearchIndexer, ProductSearchRebuildTracker } from './search/product-search-indexer';
+import { ProductSearchRepository } from './search/product-search.repository';
 import { TaxonomyController } from './taxonomy.controller';
 import { UnitsController } from './units.controller';
 import { UnitsRepository } from './units.repository';
@@ -72,14 +75,32 @@ export class CatalogModule {}
 export class CatalogImportModule {}
 
 /**
- * Worker (F3.4a): `catalog` kuyruğu tüketicisi (ürün görseli küçültme). Depo global
- * StorageModule'den, kuyruklar global QueueModule'den (outbox dağıtıcısı) gelir.
+ * Ürün arama indeksi besleme ve yeniden kurma (F3.12a2): worker ve `search:reindex` komutu.
+ * `ProductSearchIndex` global SearchModule'den, Redis global RedisModule'den gelir.
  */
 @Module({
   imports: [SettingsModule],
   providers: [
+    ProductSearchRepository,
+    ProductSearchRebuildTracker,
+    ProductSearchIndexer,
+    ProductReindexService,
+  ],
+  exports: [ProductSearchIndexer, ProductReindexService],
+})
+export class ProductSearchIndexModule {}
+
+/**
+ * Worker (F3.4a): `catalog` kuyruğu tüketicisi (ürün görseli küçültme; F3.12a2 arama indeksi ve gece
+ * yeniden indeksleme zamanlayıcısı). Depo global
+ * StorageModule'den, kuyruklar global QueueModule'den (outbox dağıtıcısı) gelir.
+ */
+@Module({
+  imports: [SettingsModule, ProductSearchIndexModule],
+  providers: [
     ProductImagesRepository,
     ResizeImageJob,
+    ProductReindexSchedule,
     CatalogProcessor,
     { provide: CatalogJobs, useClass: BullCatalogJobs },
   ],

@@ -20,12 +20,14 @@ import { Clock } from '../../core/clock';
 import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import { IdGenerator } from '../../core/id-generator';
+import { OutboxWriter } from '../../core/outbox';
 import type { TenantContext } from '../../core/tenant-context';
 import { PRODUCT_PRICE_LIST_PORT, type ProductPriceListPort } from './browse-price.port';
 import { type FieldErrors, packagingProblems, type UnitFacts } from './packaging-rules';
 import type { ProductImageRow } from './product-images.repository';
 import { type ProductImageView, ProductImagesService } from './product-images.service';
 import { ProductStateMachine } from './product.state-machine';
+import { writeProductSearchChanged } from './search/product-search-events';
 import {
   type BrandRefRow,
   isProductSkuTaken,
@@ -223,6 +225,7 @@ export class ProductsService {
     @Inject(ProductImagesService)
     private readonly images: Pick<ProductImagesService, 'rowsOf' | 'views' | 'thumbUrls'>,
     @Inject(PRODUCT_PRICE_LIST_PORT) private readonly priceLists: ProductPriceListPort,
+    @Inject(OutboxWriter) private readonly outbox: Pick<OutboxWriter, 'write'>,
   ) {}
 
   /** `GET /products`: kendi ürünleri, yeniden eskiye, imleçli. */
@@ -434,6 +437,11 @@ export class ProductsService {
         }
         if (input.visibility !== undefined) {
           await this.writeVisibilityTx(tx, tenant.businessId, id, input.visibility, now);
+        }
+        // F3.12a2: ad, marka, kategori, varyant veya durum arama belgesini değiştirebilir; belge
+        // tüketicide veritabanından yeniden okunur (yalnız taslak kalan ürün için gereksiz iş yok).
+        if (current.status !== 'draft' || nextStatus !== 'draft') {
+          await writeProductSearchChanged(this.outbox, tx, tenant.businessId, id);
         }
         if (statusChanges) {
           await this.audit.record(tx, {

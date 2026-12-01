@@ -1,4 +1,10 @@
-export { CatalogImportModule, CatalogModule, CatalogWorkerModule } from './catalog.module';
+export {
+  CatalogImportModule,
+  CatalogModule,
+  CatalogWorkerModule,
+  ProductSearchIndexModule,
+} from './catalog.module';
+export { ProductReindexService } from './search/product-reindex.service';
 export {
   type ImportBrandRef,
   type ImportCategoryRef,
