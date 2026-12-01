@@ -67,8 +67,11 @@ export interface ProductForm {
   readonly variants: readonly VariantForm[];
   /** Arşivli varyantlar: geri alınınca `variants`'a taşınır (kimliğiyle yeniden etkinleşir). */
   readonly archivedVariants: readonly VariantForm[];
+  /** `selected`: bölge VEYA fiyat listesi kuralı (F3.12a; openapi `ProductVisibilityInput`). */
   readonly regionMode: RegionMode;
   readonly regionIds: readonly string[];
+  /** F3.12b: "yalnız şu fiyat listeleri" (perakendecinin etkin listesi, S2 = A). */
+  readonly priceListIds: readonly string[];
 }
 
 /** API'nin ürün bakışından formun kullandığı kısım (openapi `Product`). */
@@ -81,7 +84,11 @@ export interface ProductViewLike {
   readonly baseUnitCode: string;
   readonly hasExpiry: boolean;
   readonly shelfLifeMonths: number | null;
-  readonly visibility: { readonly regionIds: readonly string[] };
+  readonly visibility: {
+    readonly regionIds: readonly string[];
+    /** Üretilen istemci tipinde isteğe bağlı görünebilir; API her zaman döner (F3.12a). */
+    readonly priceListIds?: readonly string[] | undefined;
+  };
   readonly variants: readonly {
     readonly id: string;
     readonly sku: string;
@@ -146,6 +153,7 @@ export function emptyProductForm(key: string, baseUnitCode = 'H87'): ProductForm
     archivedVariants: [],
     regionMode: 'all',
     regionIds: [],
+    priceListIds: [],
   };
 }
 
@@ -206,8 +214,13 @@ export function productToForm(product: ProductViewLike): ProductForm {
     shelfLifeMonths: product.shelfLifeMonths === null ? '' : String(product.shelfLifeMonths),
     variants: product.variants.filter((v) => v.status === 'active').map(toVariant),
     archivedVariants: product.variants.filter((v) => v.status === 'archived').map(toVariant),
-    regionMode: product.visibility.regionIds.length === 0 ? 'all' : 'selected',
+    regionMode:
+      product.visibility.regionIds.length === 0 &&
+      (product.visibility.priceListIds ?? []).length === 0
+        ? 'all'
+        : 'selected',
     regionIds: [...product.visibility.regionIds],
+    priceListIds: [...(product.visibility.priceListIds ?? [])],
   };
 }
 
@@ -280,7 +293,11 @@ function rawBody(form: ProductForm, withIds: boolean) {
         orderMultiple: item.orderMultiple,
       })),
     })),
-    visibility: { regionIds: form.regionMode === 'all' ? [] : [...form.regionIds] },
+    // PATCH görünürlüğü bütün yazar (verilmeyen alan boş sayılır): iki liste her zaman gönderilir.
+    visibility:
+      form.regionMode === 'all'
+        ? { regionIds: [], priceListIds: [] }
+        : { regionIds: [...form.regionIds], priceListIds: [...form.priceListIds] },
   };
 }
 
@@ -324,6 +341,7 @@ function fieldKey(path: string): string {
   if (path.startsWith('description.')) return 'description';
   if (path === 'variants.sku') return 'variants';
   if (path.startsWith('visibility.regionIds')) return 'visibility.regionIds';
+  if (path.startsWith('visibility.priceListIds')) return 'visibility.priceListIds';
   // `variants.0.attributes.<anahtar>` → varyantın öznitelik alanı.
   const attr = /^(variants\.\d+\.attributes)(\..*)?$/.exec(path);
   if (attr?.[1] !== undefined) return attr[1];
@@ -386,7 +404,11 @@ export function productFormBody(
       add(`variants.${String(i)}.packaging`, 'sales_unit_required');
     }
   });
-  if (form.regionMode === 'selected' && form.regionIds.length === 0) {
+  if (
+    form.regionMode === 'selected' &&
+    form.regionIds.length === 0 &&
+    form.priceListIds.length === 0
+  ) {
     add('visibility.regionIds', 'regions_required');
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };

@@ -1,7 +1,7 @@
 // Perakendecinin ürün listesi okumaları (F3.12a). Satıcının tabloları yalnız 0044 DEFINER
 // fonksiyonlarıyla okunur (R26); perakendecinin kendi şubesi kendi RLS'iyle.
 import { Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
 import type { FileBucket } from '../../core/ports/file-storage';
 import { branches } from '../businesses';
@@ -66,6 +66,25 @@ export class BrowseRepository {
       .from(branches)
       .where(and(eq(branches.id, branchId), eq(branches.businessId, businessId)));
     return rows[0]?.status;
+  }
+
+  /** F3.12b: kendi işletmesinin aktif şubeleri (RLS), ada göre; `onlyId` verilirse yalnız o. */
+  async activeBranchesTx(
+    tx: Tx,
+    businessId: string,
+    onlyId: string | undefined,
+  ): Promise<{ id: string; name: string }[]> {
+    return await tx
+      .select({ id: branches.id, name: branches.name })
+      .from(branches)
+      .where(
+        and(
+          eq(branches.businessId, businessId),
+          eq(branches.status, 'active'),
+          onlyId === undefined ? undefined : eq(branches.id, onlyId),
+        ),
+      )
+      .orderBy(asc(branches.name), asc(branches.id));
   }
 
   async sellersTx(tx: Tx): Promise<BrowseSellerRow[]> {

@@ -6,7 +6,7 @@
 // F2.14b: toptancı müşterileri ve bağlantı koşulları; F2.15b: bağlantı iptali, toptancılarım;
 // F2.5b: şubeler ve onay kuralı; F3.1: birim kataloğu; F3.2b: kategori, marka, faaliyet alanı;
 // F3.3b: toptancı ürün listesi ve formu; F3.6b: fiyat ekranları; F3.5b: Excel içe aktarma sihirbazı;
-// F3.11c: Excel stok sayımı; F3.11d: mobil depo ekranı).
+// F3.11c: Excel stok sayımı; F3.11d: mobil depo ekranı; F3.12b: perakendeci ürün ekranı).
 // Taslak AI tarafından yazıldı; platform sahibi PR'da gözden geçirir (az/ru/tr onayı bekliyor).
 // Yer tutucular next-intl (ICU) biçiminde: {phone}.
 import type { ErrorMessageText } from './error-messages';
@@ -5844,19 +5844,19 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     tr: 'Tüm bağlı perakendeciler',
   },
   'products.visibility.all_hint': {
-    az: 'Bölgə məhdudiyyəti yoxdur.',
-    ru: 'Без ограничения по региону.',
-    tr: 'Bölge kısıtı yok.',
+    az: 'Məhdudiyyət yoxdur.',
+    ru: 'Без ограничений.',
+    tr: 'Kısıt yok.',
   },
   'products.visibility.selected': {
-    az: 'Yalnız seçilən bölgələr',
-    ru: 'Только выбранные регионы',
-    tr: 'Yalnız seçilen bölgeler',
+    az: 'Yalnız seçilənlər',
+    ru: 'Только выбранные',
+    tr: 'Yalnız seçilenler',
   },
   'products.visibility.selected_hint': {
-    az: 'Pərakəndəçinin bölgəsi siyahıda olmalıdır.',
-    ru: 'Регион покупателя должен быть в списке.',
-    tr: 'Perakendecinin bölgesi listede olmalı.',
+    az: 'Bölgəsi və ya qiymət siyahısı uyğun gələn pərakəndəçi görür.',
+    ru: 'Видит покупатель, у которого подходит регион или прайс-лист.',
+    tr: 'Bölgesi veya fiyat listesi uyan perakendeci görür.',
   },
   'products.visibility.selected_list': {
     az: 'Seçilən bölgələr',
@@ -6239,9 +6239,9 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     tr: 'Yine de arşivle',
   },
   'products.error.regions_required': {
-    az: 'Ən azı bir bölgə seçin.',
-    ru: 'Выберите хотя бы один регион.',
-    tr: 'En az bir bölge seçin.',
+    az: 'Ən azı bir bölgə və ya qiymət siyahısı seçin.',
+    ru: 'Выберите хотя бы один регион или прайс-лист.',
+    tr: 'En az bir bölge veya fiyat listesi seçin.',
   },
   // F3.6b: fiyat listeleri sayfası, ürün formundaki fiyat kartı, fiyat kaynağı (taslak, onay bekliyor).
   'prices.eyebrow': {
@@ -7927,5 +7927,280 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Qaytarma',
     ru: 'Возврат',
     tr: 'İade',
+  },
+  'products.visibility.regions_title': {
+    az: 'Bölgələr',
+    ru: 'Регионы',
+    tr: 'Bölgeler',
+  },
+  'products.visibility.regions_hint': {
+    az: 'Pərakəndəçinin bölgəsi bu siyahıdadırsa, məhsulu görür.',
+    ru: 'Покупатель видит товар, если его регион в этом списке.',
+    tr: 'Perakendecinin bölgesi bu listedeyse ürünü görür.',
+  },
+  'products.visibility.price_lists_title': {
+    az: 'Qiymət siyahıları',
+    ru: 'Прайс-листы',
+    tr: 'Fiyat listeleri',
+  },
+  'products.visibility.price_lists_hint': {
+    az: 'Pərakəndəçiyə təyin olunmuş siyahı (yoxdursa, əsas siyahı) seçilənlərdədirsə, məhsulu görür.',
+    ru: 'Покупатель видит товар, если назначенный ему прайс-лист (или основной, если не назначен) среди выбранных.',
+    tr: 'Perakendeciye atanmış liste (yoksa varsayılan liste) seçilenlerdeyse ürünü görür.',
+  },
+  'products.visibility.price_lists_no_access': {
+    az: 'Qiymət siyahılarını görmək icazəniz yoxdur.',
+    ru: 'У вас нет доступа к прайс-листам.',
+    tr: 'Fiyat listelerini görme izniniz yok.',
+  },
+  'products.visibility.price_lists_no_access_count': {
+    az: '{count} qiymət siyahısı seçilib. Dəyişmək üçün qiymət icazəsi lazımdır.',
+    ru: 'Выбрано прайс-листов: {count}. Для изменения нужен доступ к ценам.',
+    tr: '{count} fiyat listesi seçili. Değiştirmek için fiyat izni gerekir.',
+  },
+  'products.visibility.price_lists_failed': {
+    az: 'Qiymət siyahıları yüklənmədi.',
+    ru: 'Не удалось загрузить прайс-листы.',
+    tr: 'Fiyat listeleri yüklenemedi.',
+  },
+  'products.visibility.price_lists_empty': {
+    az: 'Aktiv qiymət siyahısı yoxdur.',
+    ru: 'Нет активных прайс-листов.',
+    tr: 'Aktif fiyat listesi yok.',
+  },
+  'products.visibility.price_list_default': {
+    az: 'Əsas',
+    ru: 'Основной',
+    tr: 'Varsayılan',
+  },
+  'products.visibility.price_list_archived': {
+    az: 'Arxivdə',
+    ru: 'В архиве',
+    tr: 'Arşivde',
+  },
+  'products.visibility.price_list_unknown': {
+    az: 'Naməlum siyahı',
+    ru: 'Неизвестный прайс-лист',
+    tr: 'Bilinmeyen liste',
+  },
+  'products.visibility.price_list_remove': {
+    az: 'Çıxar',
+    ru: 'Убрать',
+    tr: 'Kaldır',
+  },
+  'browse.eyebrow': {
+    az: 'Kataloq',
+    ru: 'Каталог',
+    tr: 'Katalog',
+  },
+  'browse.title': {
+    az: 'Məhsullar',
+    ru: 'Товары',
+    tr: 'Ürünler',
+  },
+  'browse.description': {
+    az: 'Bağlı olduğunuz topdançıların məhsulları sizin qiymətinizlə.',
+    ru: 'Товары подключённых оптовиков по вашим ценам.',
+    tr: 'Bağlı olduğunuz toptancıların ürünleri sizin fiyatınızla.',
+  },
+  'browse.branch': {
+    az: 'Filial',
+    ru: 'Филиал',
+    tr: 'Şube',
+  },
+  'browse.search_label': {
+    az: 'Məhsul axtar',
+    ru: 'Поиск товара',
+    tr: 'Ürün ara',
+  },
+  'browse.search_placeholder': {
+    az: 'Ad, brend və ya SKU ilə axtarın',
+    ru: 'Название, бренд или SKU',
+    tr: 'Ad, marka veya SKU ile arayın',
+  },
+  'browse.search_unavailable': {
+    az: 'Axtarış müvəqqəti işləmir. Süzgəclərlə baxmağa davam edə bilərsiniz.',
+    ru: 'Поиск временно недоступен. Можно пользоваться фильтрами.',
+    tr: 'Arama geçici olarak çalışmıyor. Süzgeçlerle bakmaya devam edebilirsiniz.',
+  },
+  'browse.filters': {
+    az: 'Süzgəclər',
+    ru: 'Фильтры',
+    tr: 'Süzgeçler',
+  },
+  'browse.filters_count': {
+    az: 'Süzgəclər ({count})',
+    ru: 'Фильтры ({count})',
+    tr: 'Süzgeçler ({count})',
+  },
+  'browse.clear': {
+    az: 'Təmizlə',
+    ru: 'Сбросить',
+    tr: 'Temizle',
+  },
+  'browse.clear_all': {
+    az: 'Axtarışı və süzgəcləri təmizlə',
+    ru: 'Сбросить поиск и фильтры',
+    tr: 'Aramayı ve süzgeçleri temizle',
+  },
+  'browse.results': {
+    az: 'Nəticələr',
+    ru: 'Результаты',
+    tr: 'Sonuçlar',
+  },
+  'browse.load_more': {
+    az: 'Daha çox',
+    ru: 'Показать ещё',
+    tr: 'Daha fazla',
+  },
+  'browse.loading_more': {
+    az: 'Yüklənir…',
+    ru: 'Загрузка…',
+    tr: 'Yükleniyor…',
+  },
+  'browse.search_further': {
+    az: 'Davam edib axtar',
+    ru: 'Искать дальше',
+    tr: 'Aramaya devam et',
+  },
+  'browse.empty.no_branch': {
+    az: 'Aktiv filial yoxdur',
+    ru: 'Нет активного филиала',
+    tr: 'Aktif şube yok',
+  },
+  'browse.empty.no_branch_hint': {
+    az: 'Məhsullara baxmaq üçün aktiv filial lazımdır. Admininizə müraciət edin.',
+    ru: 'Для просмотра товаров нужен активный филиал. Обратитесь к администратору.',
+    tr: 'Ürünlere bakmak için aktif şube gerekir. Yöneticinize başvurun.',
+  },
+  'browse.empty.no_sellers': {
+    az: 'Hələ bağlı topdançınız yoxdur',
+    ru: 'Пока нет подключённых оптовиков',
+    tr: 'Henüz bağlı toptancınız yok',
+  },
+  'browse.empty.no_sellers_hint': {
+    az: 'Topdançı sizə bağlantı sorğusu göndərib, siz qəbul etdikdən sonra məhsulları burada görünəcək.',
+    ru: 'Товары появятся здесь, когда оптовик отправит запрос на подключение и вы его примете.',
+    tr: 'Toptancı size bağlantı isteği gönderip siz kabul ettikten sonra ürünleri burada görünür.',
+  },
+  'browse.empty.no_results': {
+    az: 'Məhsul tapılmadı',
+    ru: 'Товары не найдены',
+    tr: 'Ürün bulunamadı',
+  },
+  'browse.empty.no_results_hint': {
+    az: 'Axtarışı və ya süzgəcləri dəyişib yenidən yoxlayın.',
+    ru: 'Измените поиск или фильтры и попробуйте снова.',
+    tr: 'Aramayı veya süzgeçleri değiştirip yeniden deneyin.',
+  },
+  'browse.filter.sellers': {
+    az: 'Topdançı',
+    ru: 'Оптовик',
+    tr: 'Toptancı',
+  },
+  'browse.filter.category': {
+    az: 'Kateqoriya',
+    ru: 'Категория',
+    tr: 'Kategori',
+  },
+  'browse.filter.category_all': {
+    az: 'Bütün kateqoriyalar',
+    ru: 'Все категории',
+    tr: 'Tüm kategoriler',
+  },
+  'browse.filter.brand': {
+    az: 'Brend',
+    ru: 'Бренд',
+    tr: 'Marka',
+  },
+  'browse.filter.brand_search': {
+    az: 'Brend axtar',
+    ru: 'Поиск бренда',
+    tr: 'Marka ara',
+  },
+  'browse.filter.brand_none': {
+    az: 'Brend tapılmadı',
+    ru: 'Бренд не найден',
+    tr: 'Marka bulunamadı',
+  },
+  'browse.filter.brand_remove': {
+    az: '{name} brendini çıxar',
+    ru: 'Убрать бренд {name}',
+    tr: '{name} markasını kaldır',
+  },
+  'browse.filter.price': {
+    az: 'Qiymət',
+    ru: 'Цена',
+    tr: 'Fiyat',
+  },
+  'browse.filter.price_min': {
+    az: 'Ən az',
+    ru: 'От',
+    tr: 'En az',
+  },
+  'browse.filter.price_max': {
+    az: 'Ən çox',
+    ru: 'До',
+    tr: 'En çok',
+  },
+  'browse.filter.price_error.invalid': {
+    az: 'Qiyməti rəqəmlə yazın (məs. 12.50).',
+    ru: 'Введите цену числом (например, 12.50).',
+    tr: 'Fiyatı rakamla yazın (ör. 12.50).',
+  },
+  'browse.filter.price_error.less_than_min': {
+    az: '"Ən çox" "Ən az"-dan kiçik ola bilməz.',
+    ru: '«До» не может быть меньше «От».',
+    tr: '"En çok", "En az"dan küçük olamaz.',
+  },
+  'browse.filter.more': {
+    az: 'Digər',
+    ru: 'Другое',
+    tr: 'Diğer',
+  },
+  'browse.filter.in_stock': {
+    az: 'Yalnız stokda olanlar',
+    ru: 'Только в наличии',
+    tr: 'Yalnız stokta olanlar',
+  },
+  'browse.filter.is_new': {
+    az: 'Yeni əlavə olunanlar',
+    ru: 'Новинки',
+    tr: 'Yeni eklenenler',
+  },
+  'browse.price.none': {
+    az: 'Qiymət yoxdur',
+    ru: 'Цена не указана',
+    tr: 'Fiyat yok',
+  },
+  'browse.price.vat_included': {
+    az: 'ƏDV daxil',
+    ru: 'С НДС',
+    tr: 'KDV dahil',
+  },
+  'browse.price.vat_excluded': {
+    az: 'ƏDV xaric',
+    ru: 'Без НДС',
+    tr: 'KDV hariç',
+  },
+  'browse.min_order': {
+    az: 'Min. {qty} {unit}',
+    ru: 'Мин. {qty} {unit}',
+    tr: 'En az {qty} {unit}',
+  },
+  'browse.stock.in_stock': {
+    az: 'Stokda var',
+    ru: 'В наличии',
+    tr: 'Stokta var',
+  },
+  'browse.stock.low': {
+    az: 'Son {qty} {unit}',
+    ru: 'Осталось {qty} {unit}',
+    tr: 'Son {qty} {unit}',
+  },
+  'browse.stock.out_of_stock': {
+    az: 'Stokda yoxdur',
+    ru: 'Нет в наличии',
+    tr: 'Stokta yok',
   },
 };

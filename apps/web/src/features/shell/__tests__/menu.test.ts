@@ -168,7 +168,15 @@ describe('İzinden menü', () => {
     expect(visibleMenu('seller', ['team.manage']).map((entry) => entry.key)).not.toContain(
       'products',
     );
-    // Perakendecinin ürün ekranı F3.12'de: hâlâ hazır değil.
-    expect(MENUS.buyer.find((entry) => entry.key === 'products')?.ready).toBe(false);
+  });
+  it('F3.12b-AC1 perakendeci "Məhsullar" menüsü catalog.browse ile hazır ve products yoluna gider', () => {
+    expect(MENUS.buyer.find((entry) => entry.key === 'products')).toMatchObject({
+      ready: true,
+      path: 'products',
+      anyOf: ['catalog.browse'],
+    });
+    expect(visibleMenu('buyer', ['connections.view']).map((entry) => entry.key)).not.toContain(
+      'products',
+    );
   });
 });

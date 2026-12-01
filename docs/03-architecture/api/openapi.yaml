@@ -1690,6 +1690,23 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /api/v1/browse/options:
+    get:
+      tags: [catalog]
+      summary: Ürün ekranının seçenekleri — şubeler ve bağlı toptancılar (F3.12b, US-032)
+      description: |
+        F3.12b. İzin `catalog.browse` (yetenek `buyer`). `branches`: çağıranın ürün listesine bakabileceği
+        **aktif** şubeler, ada göre; `branch` kapsamlı üye yalnız kendi şubesini alır (`GET /branches`
+        `business.manage` ister, şube çalışanında yoktur). `sellers`: aktif bağlantılı, aktif toptancılar
+        (`buyer_browse_sellers`, R26), ada göre; yalnız kimlik ve ad döner. Toptancı süzgecinin seçenekleri.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
+      responses:
+        '200':
+          description: Seçenekler
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BrowseOptions' }
+        '403': { $ref: '#/components/responses/Error' }
   /api/v1/favorites/{productId}:
     put:
       tags: [catalog]
@@ -5018,6 +5035,29 @@ components:
         ru: { type: string, maxLength: 200 }
         tr: { type: string, maxLength: 200 }
         en: { type: string, maxLength: 200 }
+    BrowseOptions:
+      type: object
+      additionalProperties: false
+      required: [branches, sellers]
+      properties:
+        branches:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        sellers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
     ProductVisibilityInput:
       type: object
       additionalProperties: false

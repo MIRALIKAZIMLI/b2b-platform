@@ -2,7 +2,8 @@
 // Ürün formu (F3.3b, US-030 AC1–AC6). UX kararları:
 // - Tek sayfa, dört kart: Əsas (SKU, dil sekmeli ad + açıklama; dolu dil noktayla işaretli),
 //   Təsnifat (kategori, marka, temel birim, raf ömrü), Variantlar, Görünürlük (hamısı / seçilən
-//   bölgələr). Altta sabit eylem çubuğu: durum rozeti + Yadda saxla / Dərc et / Arxivlə / Bərpa et.
+//   bölgələr və ya qiymət siyahıları; F3.12b: iki kural VEYA ile, US-032 AC4). Altta sabit eylem
+//   çubuğu: durum rozeti + Yadda saxla / Dərc et / Arxivlə / Bərpa et.
 // - Yeni ürün yalnız "Qaralama kimi saxla" (her zaman `draft`); yayın detayda (§14).
 // - Onay bekleyen markada "Dərc et" kapalı ve nedeni yazar (V5). Arşivli ürün ve `catalog.manage`
 //   olmayan üye: alanlar salt okunur (fieldset disabled).
@@ -56,6 +57,7 @@ import {
 } from './api';
 import { type BrandChoice, BrandPicker } from './brand-picker';
 import { useFieldError } from './error-text';
+import { usePriceLists } from '../prices/api';
 import { ProductPricesCard } from '../prices/product-prices-card';
 import { ProductTierPricesCard } from '../prices/product-tier-prices-card';
 import { VariantAvailabilityCard } from '../inventory/variant-availability-card';
@@ -531,7 +533,13 @@ function ProductFormView({
             }}
           />
 
-          <VisibilityCard form={form} error={fieldError('visibility.regionIds')} onChange={edit} />
+          <VisibilityCard
+            businessId={businessId}
+            form={form}
+            error={fieldError('visibility.regionIds')}
+            priceListError={fieldError('visibility.priceListIds')}
+            onChange={edit}
+          />
         </fieldset>
 
         {(actions.canSave || actions.canArchive || actions.canRestore) && (
@@ -654,28 +662,19 @@ function DiscardDialog({ onCancel, onConfirm }: { onCancel: () => void; onConfir
 }
 
 function VisibilityCard({
+  businessId,
   form,
   error,
+  priceListError,
   onChange,
 }: {
+  businessId: string | undefined;
   form: ProductForm;
   error: string | undefined;
+  priceListError: string | undefined;
   onChange: (patch: Partial<ProductForm>) => void;
 }) {
   const t = useTranslations('products');
-  const locale = useLocale();
-  const regions = useRegionOptions(locale);
-  const [query, setQuery] = useState('');
-  const all = regions.data ?? [];
-  const visible = filterRegionOptions(all, query, locale).slice(0, 50);
-  const labelOf = new Map(all.map((option) => [option.id, option.label]));
-  const selected = new Set(form.regionIds);
-  const toggle = (id: string) => {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    onChange({ regionIds: [...next] });
-  };
   return (
     <Card className="space-y-5 p-6 sm:p-8">
       <div className="space-y-1">
@@ -710,62 +709,199 @@ function VisibilityCard({
         ))}
       </div>
       {form.regionMode === 'selected' && (
-        <div className="space-y-3">
-          {form.regionIds.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label={t('visibility.selected_list')}>
-              {form.regionIds.map((id) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toggle(id);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-600/20 transition-colors duration-200 hover:bg-indigo-100"
-                  >
-                    {labelOf.get(id) ?? id}
-                    <span aria-hidden>×</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <label htmlFor="region-search" className="sr-only">
-            {t('visibility.search_label')}
-          </label>
-          <TextInput
-            id="region-search"
-            type="search"
-            autoComplete="off"
-            placeholder={t('visibility.search_placeholder')}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-          />
-          <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200/80">
-            {visible.map((option) => (
-              <li key={option.id}>
-                <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-50">
-                  <input
-                    type="checkbox"
-                    checked={selected.has(option.id)}
-                    onChange={() => {
-                      toggle(option.id);
-                    }}
-                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/40"
-                  />
-                  {option.label}
-                </label>
-              </li>
-            ))}
-          </ul>
-          {error !== undefined && (
+        <div className="space-y-6">
+          <RegionRule form={form} onChange={onChange} />
+          <PriceListRule businessId={businessId} form={form} onChange={onChange} />
+          {(error ?? priceListError) !== undefined && (
             <p role="alert" className="text-xs font-medium text-rose-600">
-              {error}
+              {error ?? priceListError}
             </p>
           )}
         </div>
       )}
     </Card>
+  );
+}
+
+function RuleHeading({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div className="space-y-0.5">
+      <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+      <p className="text-xs text-slate-500">{hint}</p>
+    </div>
+  );
+}
+
+function RegionRule({
+  form,
+  onChange,
+}: {
+  form: ProductForm;
+  onChange: (patch: Partial<ProductForm>) => void;
+}) {
+  const t = useTranslations('products');
+  const locale = useLocale();
+  const regions = useRegionOptions(locale);
+  const [query, setQuery] = useState('');
+  const all = regions.data ?? [];
+  const visible = filterRegionOptions(all, query, locale).slice(0, 50);
+  const labelOf = new Map(all.map((option) => [option.id, option.label]));
+  const selected = new Set(form.regionIds);
+  const toggle = (id: string) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange({ regionIds: [...next] });
+  };
+  return (
+    <div className="space-y-3">
+      <RuleHeading title={t('visibility.regions_title')} hint={t('visibility.regions_hint')} />
+      {form.regionIds.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label={t('visibility.selected_list')}>
+          {form.regionIds.map((id) => (
+            <li key={id}>
+              <button
+                type="button"
+                onClick={() => {
+                  toggle(id);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-600/20 transition-colors duration-200 hover:bg-indigo-100"
+              >
+                {labelOf.get(id) ?? id}
+                <span aria-hidden>×</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label htmlFor="region-search" className="sr-only">
+        {t('visibility.search_label')}
+      </label>
+      <TextInput
+        id="region-search"
+        type="search"
+        autoComplete="off"
+        placeholder={t('visibility.search_placeholder')}
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+        }}
+      />
+      <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200/80">
+        {visible.map((option) => (
+          <li key={option.id}>
+            <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-50">
+              <input
+                type="checkbox"
+                checked={selected.has(option.id)}
+                onChange={() => {
+                  toggle(option.id);
+                }}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/40"
+              />
+              {option.label}
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * F3.12b "yalnız şu fiyat listeleri" (US-032 AC4, S2 = A): perakendecinin etkin listesi (bağlantıya
+ * atanmış aktif liste, yoksa varsayılan) seçilenlerdeyse ürün görünür. Seçilebilen yalnız satıcının
+ * aktif listeleri; daha önce seçilmiş ama sonra arşivlenmiş liste "arxiv" etiketiyle kaldırılabilir.
+ * Listeleri okuma izni (`pricing.view`) yoksa mevcut seçim korunur, düzenleme kapalıdır.
+ */
+function PriceListRule({
+  businessId,
+  form,
+  onChange,
+}: {
+  businessId: string | undefined;
+  form: ProductForm;
+  onChange: (patch: Partial<ProductForm>) => void;
+}) {
+  const t = useTranslations('products');
+  const shell = useShell();
+  const canView = (shell.me?.activeBusiness?.permissions ?? []).some(
+    (permission) => permission.code === 'pricing.view',
+  );
+  const lists = usePriceLists(businessId, canView);
+  const selected = new Set(form.priceListIds);
+  const byId = new Map((lists.data ?? []).map((list) => [list.id, list]));
+  const active = (lists.data ?? []).filter((list) => list.status === 'active');
+  const stale = form.priceListIds.filter((id) => byId.get(id)?.status !== 'active');
+  const toggle = (id: string) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange({ priceListIds: [...next] });
+  };
+  return (
+    <div className="space-y-3" data-testid="visibility-price-lists">
+      <RuleHeading
+        title={t('visibility.price_lists_title')}
+        hint={t('visibility.price_lists_hint')}
+      />
+      {!canView ? (
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          {form.priceListIds.length > 0
+            ? t('visibility.price_lists_no_access_count', { count: form.priceListIds.length })
+            : t('visibility.price_lists_no_access')}
+        </p>
+      ) : lists.isError ? (
+        <p role="alert" className="text-xs text-rose-600">
+          {t('visibility.price_lists_failed')}
+        </p>
+      ) : active.length === 0 && stale.length === 0 ? (
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          {lists.data === undefined ? '…' : t('visibility.price_lists_empty')}
+        </p>
+      ) : (
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80">
+          {active.map((list) => (
+            <li key={list.id}>
+              <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm text-slate-700 transition-colors duration-200 hover:bg-slate-50">
+                <input
+                  type="checkbox"
+                  checked={selected.has(list.id)}
+                  onChange={() => {
+                    toggle(list.id);
+                  }}
+                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/40"
+                />
+                <span className="min-w-0 flex-1 truncate">{list.name}</span>
+                {list.isDefault && (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                    {t('visibility.price_list_default')}
+                  </span>
+                )}
+              </label>
+            </li>
+          ))}
+          {stale.map((id) => (
+            <li key={id} className="flex items-center gap-3 px-3 py-2 text-sm text-slate-500">
+              <span className="min-w-0 flex-1 truncate">
+                {byId.get(id)?.name ?? t('visibility.price_list_unknown')}
+              </span>
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-600/20">
+                {t('visibility.price_list_archived')}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  toggle(id);
+                }}
+                className="text-xs font-medium text-slate-500 transition-colors duration-200 hover:text-rose-700"
+              >
+                {t('visibility.price_list_remove')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

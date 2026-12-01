@@ -444,3 +444,58 @@ export async function addCasePackaging(
     expect(result.rowCount).toBe(1);
   });
 }
+
+/**
+ * F3.12b: bağlantıya fiyat listesi atar (müşteri koşulları ekranının kestirmesi; atama akışı F3.6b'de
+ * denenir). Liste adıyla, satıcı bağlamında yazılır.
+ */
+export async function assignConnectionPriceList(
+  sellerId: string,
+  buyerId: string,
+  listName: string,
+): Promise<void> {
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.business_id', $1, true)", [sellerId]);
+    const result = await client.query(
+      `update connections c set price_list_id = l.id
+         from price_lists l
+        where c.seller_id = $1 and c.buyer_id = $2 and c.status = 'active'
+          and l.seller_id = c.seller_id and l.name = $3`,
+      [sellerId, buyerId, listName],
+    );
+    await client.query('commit');
+    expect(result.rowCount).toBe(1);
+  });
+}
+
+/** F3.12b: perakendeciye aktif şube (ürün ekranı şube ister; şube ekranı branches.spec'te). */
+export async function createBranch(businessId: string, name: string): Promise<string> {
+  const id = randomUUID();
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.business_id', $1, true)", [businessId]);
+    await client.query(
+      `insert into branches (id, business_id, name, address_line) values ($1, $2, $3, 'Ünvan')`,
+      [id, businessId, name],
+    );
+    await client.query('commit');
+  });
+  return id;
+}
+
+/**
+ * F3.12b: satıcı profili (gerçek akışta toptancı açılırken yazılır; `addMembership` yazmaz). Varsayılan
+ * fiyat listesi `seller_profiles.default_price_list_id`'de tutulur; profil yoksa liste fiyatı çözülmez.
+ */
+export async function createSellerProfile(sellerId: string): Promise<void> {
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.business_id', $1, true)", [sellerId]);
+    await client.query(
+      'insert into seller_profiles (business_id) values ($1) on conflict do nothing',
+      [sellerId],
+    );
+    await client.query('commit');
+  });
+}

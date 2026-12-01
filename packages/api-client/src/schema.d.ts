@@ -3127,6 +3127,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/browse/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ürün ekranının seçenekleri — şubeler ve bağlı toptancılar (F3.12b, US-032)
+         * @description F3.12b. İzin `catalog.browse` (yetenek `buyer`). `branches`: çağıranın ürün listesine bakabileceği
+         *     **aktif** şubeler, ada göre; `branch` kapsamlı üye yalnız kendi şubesini alır (`GET /branches`
+         *     `business.manage` ister, şube çalışanında yoktur). `sellers`: aktif bağlantılı, aktif toptancılar
+         *     (`buyer_browse_sellers`, R26), ada göre; yalnız kimlik ve ad döner. Toptancı süzgecinin seçenekleri.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seçenekler */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BrowseOptions"];
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/favorites/{productId}": {
         parameters: {
             query?: never;
@@ -9068,6 +9113,18 @@ export interface components {
             ru?: string;
             tr?: string;
             en?: string;
+        };
+        BrowseOptions: {
+            branches: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+            sellers: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
         };
         /** @description Bölge kuralı (F3.3a K5): boş liste = bütün bağlı perakendecilere görünür; dolu liste = perakendecinin bölgesi (`businesses.region_id`, V8) listedeyse. F3.12a: `priceListIds` dolu ise perakendecinin etkin fiyat listesi (bağlantıya atanmış aktif liste, yoksa varsayılan liste; S2 = A) listedeyse. Bölge ve fiyat listesi kuralları VEYA ile değerlendirilir; ikisi de boş = herkese görünür. `priceListIds` yalnız satıcının aktif listeleri (aksi `422`, alan `visibility.priceListIds`). Verilmeyen alan PATCH'te boş sayılır (görünürlük nesnesi bütün olarak yazılır). */
         ProductVisibilityInput: {
