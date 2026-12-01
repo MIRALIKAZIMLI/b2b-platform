@@ -8188,6 +8188,14 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Мин. {qty} {unit}',
     tr: 'En az {qty} {unit}',
   },
+  'browse.mobile.back': { az: 'Geri', ru: 'Назад', tr: 'Geri' },
+  'browse.mobile.retry': { az: 'Yenidən cəhd et', ru: 'Повторить', tr: 'Tekrar dene' },
+  'browse.mobile.apply': {
+    az: 'Nəticələri göstər',
+    ru: 'Показать результаты',
+    tr: 'Sonuçları göster',
+  },
+  'browse.mobile.close': { az: 'Bağla', ru: 'Закрыть', tr: 'Kapat' },
   'browse.stock.in_stock': {
     az: 'Stokda var',
     ru: 'В наличии',

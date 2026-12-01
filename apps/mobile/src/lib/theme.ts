@@ -15,9 +15,20 @@ export const colors = {
   accentSoft: '#eef2ff', // indigo-50
   accentAlt: '#7c3aed', // violet-600
   success: '#10b981', // emerald-500
+  successSoft: '#ecfdf5', // emerald-50
+  successText: '#047857', // emerald-700
+  warning: '#f59e0b', // amber-500
+  warningSoft: '#fffbeb', // amber-50
+  warningText: '#b45309', // amber-700
+  mutedDot: '#94a3b8', // slate-400
   danger: '#e11d48', // rose-600
   dangerSoft: '#fff1f2', // rose-50
   onAccent: '#ffffff',
+  /** Görsel üstündeki yarı saydam etiket zemini. */
+  overlay: 'rgba(255, 255, 255, 0.92)',
+  /** Alttan açılan sayfanın arka perdesi (slate-900/35). */
+  backdrop: 'rgba(15, 23, 42, 0.35)',
+  accentBorder: 'rgba(79, 70, 229, 0.2)', // indigo-600/20
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
