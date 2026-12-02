@@ -81,6 +81,8 @@ export interface BrowseQueryParams {
   priceMax?: string;
   inStock?: boolean;
   isNew?: boolean;
+  /** F3.13 barkod modu (mobil): yalnız `branchId` ile birlikte gönderilir. */
+  gtin?: string;
 }
 
 /** Süzgeç → sorgu; yalnız dolu ve geçerli alanlar (geçersiz fiyat kutusu sorguya girmez). */

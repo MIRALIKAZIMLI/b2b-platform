@@ -8,6 +8,10 @@
 //   yenilenir; süzgeç değişirken eski liste soluk kalır (yanıp sönme yok).
 // - Boş durumlar ayrı: aktif şube yok, bağlı toptancı yok, süzgeçle sonuç yok ("Hamısını təmizlə").
 //   Hata kartında "Yenidən cəhd et". "Daha önce aldıklarım" / favoriler F4.6 / F3.14 (V1).
+// - F3.13 (US-033 AC1): arama kutusunun yanında "Skan" düğmesi kamerayı açar. Barkod okununca
+//   barkod modu: arama ve süzgeç satırı yerine "Barkod: …" şeridi ("Yenidən skan et", "Təmizlə");
+//   sorgu yalnız şube + `gtin`, eşleşme yoksa "Məhsul tapılmadı". Şerit kapanınca eski arama ve
+//   süzgeçler aynen geri gelir (barkod modu onları silmez).
 import {
   activeBrowseFilterCount,
   type BrowseFilters,
@@ -33,6 +37,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, pressed, radius, softShadow, space, touchTarget } from '../../lib/theme';
 import { useUnits } from '../inventory/queries';
 import { useShell } from '../shell/use-shell';
+import { barcodeResultState } from './barcode';
+import { BarcodeScanner } from './barcode-scanner';
 import {
   browseErrorCode,
   browseFooter,
@@ -43,7 +49,7 @@ import {
 } from './browse-state';
 import { type FilterDraft, FilterSheet } from './filter-sheet';
 import { BrowseProductCard } from './product-card';
-import { useBrowseOptions, useBrowseProducts } from './queries';
+import { useBarcodeProducts, useBrowseOptions, useBrowseProducts } from './queries';
 
 function InfoCard({
   title,
@@ -108,6 +114,8 @@ export function BrowseScreen() {
     brandName: '',
   });
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [barcode, setBarcode] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -121,11 +129,18 @@ export function BrowseScreen() {
   const branches = options.data?.branches ?? [];
   const branchId = resolveBranch(branches, selectedBranch);
   const filters: BrowseFilters = { ...draft.filters, q };
-  const params = branchId === undefined ? undefined : browseQueryParams(branchId, filters);
-  const products = useBrowseProducts(businessId, params);
-  const items = products.data?.pages.flatMap((page) => page.items) ?? [];
+  const params =
+    branchId === undefined || barcode !== null ? undefined : browseQueryParams(branchId, filters);
+  const browse = useBrowseProducts(businessId, params);
+  const scan = useBarcodeProducts(businessId, branchId, barcode);
+  // Barkod modunda liste, sayfalama ve hata barkod sorgusundan gelir.
+  const products = barcode === null ? browse : scan;
+  const items =
+    barcode === null
+      ? (browse.data?.pages.flatMap((page) => page.items) ?? [])
+      : (scan.data?.pages.flatMap((page) => page.page.items) ?? []);
   const count = activeBrowseFilterCount(draft.filters);
-  const searchDown = isSearchUnavailable(products.error);
+  const searchDown = barcode === null && isSearchUnavailable(browse.error);
   const state = browseScreenState({
     options: options.data,
     optionsError: options.isError,
@@ -199,20 +214,60 @@ export function BrowseScreen() {
           })}
         </ScrollView>
       )}
-      {state === 'list' && (
+      {state === 'list' && barcode !== null && (
+        <View style={styles.barcodeBar} testID="browse-barcode-bar">
+          <Text style={styles.barcodeLabel}>{t('browse.barcode.active', { gtin: barcode })}</Text>
+          <View style={styles.barcodeActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setScannerOpen(true);
+              }}
+              style={({ pressed: isPressed }) => [styles.filterButton, isPressed && pressed]}
+              testID="browse-barcode-rescan"
+            >
+              <Text style={styles.filterText}>{t('browse.barcode.rescan')}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setBarcode(null);
+              }}
+              style={({ pressed: isPressed }) => [styles.link, isPressed && pressed]}
+              testID="browse-barcode-clear"
+            >
+              <Text style={styles.linkText}>{t('browse.clear')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+      {state === 'list' && barcode === null && (
         <>
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder={t('browse.search_placeholder')}
-            placeholderTextColor={colors.textSubtle}
-            maxLength={BROWSE_QUERY_MAX}
-            returnKeyType="search"
-            autoCorrect={false}
-            accessibilityLabel={t('browse.search_label')}
-            style={styles.search}
-            testID="browse-search"
-          />
+          <View style={styles.searchRow}>
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder={t('browse.search_placeholder')}
+              placeholderTextColor={colors.textSubtle}
+              maxLength={BROWSE_QUERY_MAX}
+              returnKeyType="search"
+              autoCorrect={false}
+              accessibilityLabel={t('browse.search_label')}
+              style={styles.search}
+              testID="browse-search"
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('browse.barcode.scan_label')}
+              onPress={() => {
+                setScannerOpen(true);
+              }}
+              style={({ pressed: isPressed }) => [styles.scanButton, isPressed && pressed]}
+              testID="browse-scan"
+            >
+              <Text style={styles.scanText}>{t('browse.barcode.scan')}</Text>
+            </Pressable>
+          </View>
           {searchDown && <InfoCard tone="warning" body={t('browse.search_unavailable')} />}
           <View style={styles.toolbar}>
             <Pressable
@@ -278,7 +333,36 @@ export function BrowseScreen() {
       );
       break;
     case 'list':
-      if (products.isError) {
+      if (barcode !== null) {
+        const result = barcodeResultState({
+          loaded: scan.data !== undefined,
+          isError: scan.isError,
+          itemCount: items.length,
+          hasNextPage: scan.hasNextPage,
+        });
+        if (result === 'loading') loading = true;
+        else if (result === 'error')
+          empty = (
+            <InfoCard
+              tone="error"
+              body={t(`errors.${browseErrorCode(scan.error)}`)}
+              action={{ label: t('browse.mobile.retry'), onPress: () => void scan.refetch() }}
+            />
+          );
+        else if (result === 'not_found')
+          empty = (
+            <InfoCard
+              title={t('browse.barcode.not_found')}
+              body={t('browse.barcode.not_found_hint')}
+              action={{
+                label: t('browse.barcode.rescan'),
+                onPress: () => {
+                  setScannerOpen(true);
+                },
+              }}
+            />
+          );
+      } else if (products.isError) {
         // Arama kapalıysa uyarı başlıkta; ayrıca hata kartı gösterilmez.
         empty = searchDown ? undefined : (
           <InfoCard
@@ -357,6 +441,17 @@ export function BrowseScreen() {
         }}
         testID="browse-screen"
       />
+      {scannerOpen && (
+        <BarcodeScanner
+          onClose={() => {
+            setScannerOpen(false);
+          }}
+          onScanned={(gtin) => {
+            setScannerOpen(false);
+            setBarcode(gtin);
+          }}
+        />
+      )}
       {sheetOpen && options.data !== undefined && (
         <FilterSheet
           options={options.data}
@@ -403,7 +498,9 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipTextActive: { color: colors.onAccent },
+  searchRow: { flexDirection: 'row', alignItems: 'stretch', gap: space.sm },
   search: {
+    flex: 1,
     minHeight: 52,
     borderRadius: radius.xl,
     borderWidth: 1,
@@ -414,6 +511,27 @@ const styles = StyleSheet.create({
     color: colors.text,
     ...softShadow(1),
   },
+  scanButton: {
+    minHeight: 52,
+    minWidth: 64,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: space.lg,
+    borderRadius: radius.xl,
+    backgroundColor: colors.accent,
+    ...softShadow(1),
+  },
+  scanText: { fontSize: 15, fontWeight: '700', color: colors.onAccent },
+  barcodeBar: {
+    gap: space.sm,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    backgroundColor: colors.accentSoft,
+  },
+  barcodeLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
+  barcodeActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   filterButton: {
     minHeight: touchTarget,

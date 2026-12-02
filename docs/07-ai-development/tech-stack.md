@@ -262,6 +262,7 @@ Eklenmeyenler: `@testing-library/react-native`, `jest-expo` (listede yok; mantı
 | Paket / araç | Kurulu sürüm | Not |
 | --- | --- | --- |
 | `expo-notifications` | 58.1.6 | mobil (`lib/push-device.ts`, gerektiğinde yüklenir); Expo SDK 58 `bundledNativeModules.json` `~58.1.6`. Android Expo Go uzaktan push vermez; gerçek cihazda push EAS derlemesiyle F6'da |
+| `expo-camera` | 58.0.12 | mobil (`features/browse/barcode-scanner.tsx`, F3.13 barkod tarama; listede "Kamera ve barkod"). Expo SDK 58 `bundledNativeModules.json` `~58.0.12`. `app.json` eklentisi yalnız kamera izni (mikrofon ve `RECORD_AUDIO` kapalı); Expo Go'da çalışır |
 | `node-forge` (geçişli: `expo > @expo/cli`) | 1.4.2 (kök `pnpm.overrides`) | 2026-10-30'da yayımlanan 5 yüksek açık (`<=1.4.0`, GHSA-5x38-2vff-x55p vb.) main'de `deps-audit`'i kırdı; `@expo/cli` `^1.4.0` istediği için yama sürümü uyumlu. Expo kendi bağımlılığını güncelleyince override kaldırılır |
 | `@b2b/shared` | workspace | mobil artık çalışma zamanında da kullanır (ortak menü `menu.ts`, `compareVersions`); mobil `typecheck` önce shared'i derler |
 
