@@ -6,6 +6,18 @@
     "version": "0.0.0",
     "orientation": "portrait",
     "platforms": ["ios", "android"],
-    "plugins": ["expo-router", "expo-notifications", "expo-location"]
+    "plugins": [
+      "expo-router",
+      "expo-notifications",
+      "expo-location",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Barkodla məhsul axtarmaq üçün kamera istifadə olunur.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
   }
 }

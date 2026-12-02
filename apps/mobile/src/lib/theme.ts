@@ -29,6 +29,10 @@ export const colors = {
   /** Alttan açılan sayfanın arka perdesi (slate-900/35). */
   backdrop: 'rgba(15, 23, 42, 0.35)',
   accentBorder: 'rgba(79, 70, 229, 0.2)', // indigo-600/20
+  // Kamera ekranı (F3.13): koyu zemin, üstünde beyaz metin ve yarı saydam şerit.
+  cameraBackground: '#020617', // slate-950
+  cameraScrim: 'rgba(2, 6, 23, 0.55)',
+  onCamera: '#ffffff',
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

@@ -85,3 +85,4 @@
 - F3.12a2: ürün arama kutusu (Meilisearch products indeksi, Kiril/Latin harf çevirisi, outbox product.search_changed, gece yeniden indeksleme, migration 0045; indeks yalnız aday, görünürlük DB'de)
 - F3.12b: perakendecinin web ürün ekranı (süzgeçler, kendi fiyatı, stok etiketi, "Daha çox" nextCursor ile), GET /browse/options, ürün formunda fiyat listesi görünürlük alanı, E2E-05 (kısmi)
 - F3.12c: perakendeci mobil ürün ekranı (süzgeçler, kendi fiyatı, stok etiketi)
+- F3.13: mobil barkod tarama (expo-camera, gtin ile ürün arama)

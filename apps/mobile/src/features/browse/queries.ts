@@ -3,6 +3,7 @@ import type { BrowseQueryParams } from '@b2b/shared';
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { mobileApi } from '../../lib/session';
 import { fetchBrandOptions, fetchBrowseOptions, fetchBrowseProducts, fetchCategories } from './api';
+import { type BarcodePage, fetchBarcodeFirstPage } from './barcode';
 import { nextBrowseCursor } from './browse-state';
 
 export const BROWSE_KEY = ['browse'] as const;
@@ -54,5 +55,37 @@ export function useBrandOptions(q: string, enabled: boolean) {
     enabled,
     retry: false,
     queryFn: () => fetchBrandOptions(mobileApi().client, q),
+  });
+}
+
+/**
+ * Barkod araması (F3.13, K1 = A): ilk sayfa okunan biçimi, boşsa diğer biçimi dener; sonraki
+ * sayfalar eşleşen biçimle ve yalnız `nextCursor` ile. Önceki barkodun sonucu ekranda kalmaz.
+ */
+export function useBarcodeProducts(
+  businessId: string | undefined,
+  branchId: string | undefined,
+  gtin: string | null,
+) {
+  return useInfiniteQuery({
+    queryKey: [...BROWSE_KEY, 'barcode', businessId ?? null, branchId ?? null, gtin],
+    enabled: businessId !== undefined && branchId !== undefined && gtin !== null,
+    retry: false,
+    initialPageParam: undefined as { gtin: string; cursor: string } | undefined,
+    queryFn: async ({ pageParam }): Promise<BarcodePage> => {
+      const client = mobileApi().client;
+      if (pageParam === undefined) {
+        return fetchBarcodeFirstPage(client, businessId ?? '', branchId ?? '', gtin ?? '');
+      }
+      const page = await fetchBrowseProducts(
+        client,
+        businessId ?? '',
+        { branchId: branchId ?? '', gtin: pageParam.gtin },
+        pageParam.cursor,
+      );
+      return { gtin: pageParam.gtin, page };
+    },
+    getNextPageParam: (last) =>
+      last.page.nextCursor === null ? undefined : { gtin: last.gtin, cursor: last.page.nextCursor },
   });
 }

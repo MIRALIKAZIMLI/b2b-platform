@@ -8188,6 +8188,62 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Мин. {qty} {unit}',
     tr: 'En az {qty} {unit}',
   },
+  'browse.barcode.scan': { az: 'Skan', ru: 'Скан', tr: 'Tara' },
+  'browse.barcode.scan_label': {
+    az: 'Barkodu kamera ilə oxut',
+    ru: 'Сканировать штрихкод камерой',
+    tr: 'Barkodu kamerayla tara',
+  },
+  'browse.barcode.title': { az: 'Barkod skanı', ru: 'Сканирование штрихкода', tr: 'Barkod tarama' },
+  'browse.barcode.hint': {
+    az: 'Barkodu çərçivəyə tutun',
+    ru: 'Наведите рамку на штрихкод',
+    tr: 'Barkodu çerçeveye tutun',
+  },
+  'browse.barcode.invalid': {
+    az: 'Bu barkod tanınmadı. Məhsulun barkodunu oxudun.',
+    ru: 'Штрихкод не распознан. Отсканируйте штрихкод товара.',
+    tr: 'Bu barkod tanınmadı. Ürünün barkodunu tarayın.',
+  },
+  'browse.barcode.torch_on': { az: 'Fənəri yandır', ru: 'Включить фонарик', tr: 'Feneri aç' },
+  'browse.barcode.torch_off': { az: 'Fənəri söndür', ru: 'Выключить фонарик', tr: 'Feneri kapat' },
+  'browse.barcode.permission_title': {
+    az: 'Kameraya icazə lazımdır',
+    ru: 'Нужен доступ к камере',
+    tr: 'Kamera izni gerekli',
+  },
+  'browse.barcode.permission_body': {
+    az: 'Barkodu oxumaq üçün kameraya icazə verin. Kamera yalnız bu pəncərə açıq olanda işləyir.',
+    ru: 'Разрешите доступ к камере, чтобы сканировать штрихкод. Камера работает только в этом окне.',
+    tr: 'Barkodu taramak için kameraya izin verin. Kamera yalnızca bu pencere açıkken çalışır.',
+  },
+  'browse.barcode.permission_blocked': {
+    az: 'Kamera icazəsi bağlıdır. Telefonun ayarlarında bu tətbiq üçün kameranı açın.',
+    ru: 'Доступ к камере запрещён. Включите камеру для этого приложения в настройках телефона.',
+    tr: 'Kamera izni kapalı. Telefonun ayarlarında bu uygulama için kamerayı açın.',
+  },
+  'browse.barcode.allow': { az: 'İcazə ver', ru: 'Разрешить', tr: 'İzin ver' },
+  'browse.barcode.open_settings': {
+    az: 'Ayarları aç',
+    ru: 'Открыть настройки',
+    tr: 'Ayarları aç',
+  },
+  'browse.barcode.active': { az: 'Barkod: {gtin}', ru: 'Штрихкод: {gtin}', tr: 'Barkod: {gtin}' },
+  'browse.barcode.rescan': {
+    az: 'Yenidən skan et',
+    ru: 'Сканировать снова',
+    tr: 'Yeniden tara',
+  },
+  'browse.barcode.not_found': {
+    az: 'Məhsul tapılmadı',
+    ru: 'Товар не найден',
+    tr: 'Ürün bulunamadı',
+  },
+  'browse.barcode.not_found_hint': {
+    az: 'Bu barkodla bağlı olduğunuz topdançılarda məhsul yoxdur.',
+    ru: 'У связанных с вами поставщиков нет товара с этим штрихкодом.',
+    tr: 'Bağlı olduğunuz toptancılarda bu barkodla ürün yok.',
+  },
   'browse.mobile.back': { az: 'Geri', ru: 'Назад', tr: 'Geri' },
   'browse.mobile.retry': { az: 'Yenidən cəhd et', ru: 'Повторить', tr: 'Tekrar dene' },
   'browse.mobile.apply': {
