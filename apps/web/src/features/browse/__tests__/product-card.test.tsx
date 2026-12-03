@@ -49,7 +49,11 @@ function item(overrides: Partial<BrowseProduct> = {}): BrowseProduct {
 function render(product: BrowseProduct, onToggleFavorite?: (favorite: boolean) => void): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="az" messages={messages} timeZone="Asia/Baku">
-      <BrowseProductCard item={product} unitLabel="ədəd" onToggleFavorite={onToggleFavorite} />
+      <BrowseProductCard
+        item={product}
+        unitLabel="ədəd"
+        {...(onToggleFavorite === undefined ? {} : { onToggleFavorite })}
+      />
     </NextIntlClientProvider>,
   );
 }
