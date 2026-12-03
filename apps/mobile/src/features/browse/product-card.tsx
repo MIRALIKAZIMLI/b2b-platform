@@ -1,12 +1,13 @@
 // Perakendeci ürün kartı — mobil (F3.12c; US-032 AC1; S1 = A en küçük satış birimi; V7).
 // Görsel (yoksa sakin yer tutucu) + toptancı etiketi → ad → marka ve özellikler → SKU →
 // büyük yazıyla fiyat "/ birim", indirimde eski fiyat üstü çizili → ƏDV notu, en az sipariş, stok.
-// Kart dokunulamaz: ayrıntı ekranı ve sepete ekleme F4.1'de.
+// Kart dokunulamaz: ayrıntı ekranı ve sepete ekleme F4.1'de. F3.14: görselin sağ üstünde kalp
+// düğmesi (44 pt dokunma alanı, basınca küçülür; favori kullanıcıya özel, ürün düzeyinde).
 import { browseCurrency, browsePriceDisplay, formatMoney, type MoneyView } from '@b2b/shared';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, softShadow, space } from '../../lib/theme';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, pressed, radius, softShadow, space, touchTarget } from '../../lib/theme';
 import type { BrowseProduct } from './api';
 import { minOrderText, productMeta, type StockTone, stockTone } from './browse-state';
 
@@ -33,13 +34,44 @@ function StockBadge({ stock, unit }: { stock: BrowseProduct['stock']; unit: stri
   );
 }
 
+function FavoriteButton({
+  active,
+  onToggle,
+}: {
+  readonly active: boolean;
+  readonly onToggle: (favorite: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const label = t(active ? 'browse.favorites.remove' : 'browse.favorites.add');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      hitSlop={8}
+      onPress={() => {
+        onToggle(!active);
+      }}
+      style={({ pressed: isPressed }) => [styles.favorite, isPressed && pressed]}
+      testID="browse-favorite"
+    >
+      <Text style={[styles.favoriteGlyph, active && styles.favoriteActive]}>
+        {active ? '\u2665' : '\u2661'}
+      </Text>
+    </Pressable>
+  );
+}
+
 function BrowseProductCardView({
   item,
   unitLabel,
+  onToggleFavorite,
 }: {
   readonly item: BrowseProduct;
   /** Satış biriminin kısa adı (kullanıcının dilinde). */
   readonly unitLabel: string;
+  /** F3.14: verilmezse kalp gösterilmez. */
+  readonly onToggleFavorite?: (productId: string, favorite: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const price = browsePriceDisplay(item.price);
@@ -80,6 +112,14 @@ function BrowseProductCardView({
             {item.sellerName}
           </Text>
         </View>
+        {onToggleFavorite !== undefined && (
+          <FavoriteButton
+            active={item.isFavorite}
+            onToggle={(favorite) => {
+              onToggleFavorite(item.productId, favorite);
+            }}
+          />
+        )}
       </View>
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={2}>
@@ -138,13 +178,27 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: space.md,
     left: space.md,
-    maxWidth: '80%',
+    maxWidth: '70%',
     backgroundColor: colors.overlay,
     borderRadius: radius.pill,
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
     ...softShadow(1),
   },
+  favorite: {
+    position: 'absolute',
+    top: space.sm,
+    right: space.sm,
+    width: touchTarget,
+    height: touchTarget,
+    borderRadius: touchTarget / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.overlay,
+    ...softShadow(1),
+  },
+  favoriteGlyph: { fontSize: 22, lineHeight: 26, color: colors.textSubtle },
+  favoriteActive: { color: colors.danger },
   sellerText: { fontSize: 12, fontWeight: '600', color: colors.text },
   body: { padding: space.lg, gap: space.xs },
   name: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.text },

@@ -112,3 +112,13 @@ export function productMeta(item: Pick<BrowseProduct, 'brand' | 'attributes'>): 
 export function minOrderText(item: Pick<BrowseProduct, 'minOrderQty'>): string | null {
   return item.minOrderQty === '1' ? null : item.minOrderQty;
 }
+
+/** F3.14: sayfadaki bir ürünün (bütün çeşitleri) `isFavorite` değeri; iyimser güncelleme için. */
+export function markFavorite(page: BrowsePage, productId: string, isFavorite: boolean): BrowsePage {
+  return {
+    ...page,
+    items: page.items.map((item) =>
+      item.productId === productId ? { ...item, isFavorite } : item,
+    ),
+  };
+}

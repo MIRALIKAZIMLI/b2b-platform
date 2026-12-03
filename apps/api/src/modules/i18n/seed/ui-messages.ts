@@ -8252,6 +8252,33 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     tr: 'Sonuçları göster',
   },
   'browse.mobile.close': { az: 'Bağla', ru: 'Закрыть', tr: 'Kapat' },
+  // F3.14 favoriler (US-045 AC2); çeviriler onay bekliyor.
+  'browse.favorites.filter': { az: 'Favorilərim', ru: 'Избранное', tr: 'Favorilerim' },
+  'browse.favorites.add': {
+    az: 'Favorilərə əlavə et',
+    ru: 'Добавить в избранное',
+    tr: 'Favorilere ekle',
+  },
+  'browse.favorites.remove': {
+    az: 'Favorilərdən çıxar',
+    ru: 'Убрать из избранного',
+    tr: 'Favorilerden çıkar',
+  },
+  'browse.favorites.empty': {
+    az: 'Favori məhsul yoxdur',
+    ru: 'В избранном пока пусто',
+    tr: 'Favori ürün yok',
+  },
+  'browse.favorites.empty_hint': {
+    az: 'Məhsul kartındakı ürək düyməsi ilə favorilərə əlavə edin.',
+    ru: 'Добавляйте товары в избранное кнопкой с сердечком на карточке.',
+    tr: 'Ürün kartındaki kalp düğmesiyle favorilere ekleyin.',
+  },
+  'browse.favorites.error': {
+    az: 'Favorilər yenilənmədi. Yenidən cəhd edin.',
+    ru: 'Не удалось обновить избранное. Попробуйте ещё раз.',
+    tr: 'Favoriler güncellenemedi. Tekrar deneyin.',
+  },
   'browse.stock.in_stock': {
     az: 'Stokda var',
     ru: 'В наличии',

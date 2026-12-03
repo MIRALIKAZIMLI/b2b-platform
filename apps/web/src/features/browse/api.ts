@@ -1,9 +1,17 @@
 'use client';
 // Perakendecinin ürün ekranı (F3.12b, US-032): openapi `GET /api/v1/browse/products` ve
-// `GET /api/v1/browse/options`. Yalnız `packages/api-client` (coding-guidelines §9.1).
+// `GET /api/v1/browse/options`; F3.14 favoriler `PUT|DELETE /api/v1/favorites/{productId}`.
+// Yalnız `packages/api-client` (coding-guidelines §9.1).
 import type { components, paths } from '@b2b/api-client';
 import type { BrowseQueryParams } from '@b2b/shared';
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { webApi } from '../../lib/session';
 import { ApiError } from '../admin-sellers/api';
 
@@ -63,5 +71,57 @@ export function useBrowseProducts(
       return data;
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+/** Önbellekteki bütün ürün sayfalarında bir ürünün `isFavorite` değerini değiştirir. */
+function markFavorite(
+  data: InfiniteData<BrowsePage> | undefined,
+  productId: string,
+  isFavorite: boolean,
+): InfiniteData<BrowsePage> | undefined {
+  if (data === undefined) return data;
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: page.items.map((item) =>
+        item.productId === productId ? { ...item, isFavorite } : item,
+      ),
+    })),
+  };
+}
+
+/**
+ * F3.14 kalp düğmesi (US-045 AC2). Kalp hemen döner (iyimser); hata olursa eski hâline döner. Bitince
+ * liste yenilenir: "Favorilerim" süzgecinde çıkarılan ürün listeden düşer.
+ */
+export function useToggleFavorite(businessId: string | undefined) {
+  const client = useQueryClient();
+  const productsKey = [...BROWSE_KEY, 'products'] as const;
+  return useMutation({
+    mutationFn: async (input: { productId: string; favorite: boolean }): Promise<void> => {
+      const options = {
+        params: { header: header(businessId), path: { productId: input.productId } },
+      };
+      const { error, response } = input.favorite
+        ? await webApi.client.PUT('/api/v1/favorites/{productId}', options)
+        : await webApi.client.DELETE('/api/v1/favorites/{productId}', options);
+      if (!response.ok) throw new ApiError(error, response.status);
+    },
+    onMutate: async (input) => {
+      await client.cancelQueries({ queryKey: productsKey });
+      const previous = client.getQueriesData<InfiniteData<BrowsePage>>({ queryKey: productsKey });
+      client.setQueriesData<InfiniteData<BrowsePage>>({ queryKey: productsKey }, (data) =>
+        markFavorite(data, input.productId, input.favorite),
+      );
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      for (const [key, data] of context?.previous ?? []) client.setQueryData(key, data);
+    },
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: productsKey });
+    },
   });
 }

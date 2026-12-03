@@ -3,8 +3,9 @@
 // - Üstte başlık + şube seçici (yalnız birden çok şube varsa; fiyat ve kapsam şubeye bağlı), altında
 //   geniş arama kutusu (300 ms gecikmeli; az/ru/tr, Latin/Kiril aynı sonucu verir, AC3).
 // - Geniş ekranda solda süzgeç paneli (toptancı, kategori, marka, fiyat aralığı, stokta olanlar,
-//   yeni eklenenler); dar ekranda "Süzgəclər (n)" düğmesiyle açılır. "Daha önce aldıklarım" ve
-//   "favorilerim" F4.6 / F3.14'te (V1): bu ekranda yok.
+//   yeni eklenenler, F3.14 "Favorilərim"); dar ekranda "Süzgəclər (n)" düğmesiyle açılır. "Daha önce
+//   aldıklarım" F4.6'da (V1): bu ekranda yok. Kartta kalp düğmesi (iyimser; hata olursa geri döner).
+// - Sonraki sayfa yüklenemezse liste kalır, altında yeniden dene kartı çıkar (Müfettiş #98/#99 notu).
 // - Sonuçlar kart ızgarası; "Daha çox" yalnız `nextCursor` varsa (kısa sayfa son sayfa değildir;
 //   Müfettiş #95 notu). Süzgeç değişirken önceki sonuç soluk kalır (yanıp sönme yok).
 // - Boş durumlar ayrı: bağlı toptancı yok, süzgeçle sonuç yok (temizle), aktif şube yok; arama
@@ -25,7 +26,7 @@ import { useBrandOptions, useCategories, useUnits } from '../products/api';
 import { LoadFailed } from '../seller-settings/status';
 import { useShell } from '../shell/use-shell';
 import { Button, Card, Field, PageHeader, SelectInput, TextInput } from '../ui/primitives';
-import { type BrowseOptions, useBrowseOptions, useBrowseProducts } from './api';
+import { type BrowseOptions, useBrowseOptions, useBrowseProducts, useToggleFavorite } from './api';
 import { BrowseProductCard } from './product-card';
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -61,6 +62,7 @@ export function BrowsePage() {
       : branches[0]?.id;
   const params = branch === undefined ? undefined : browseQueryParams(branch, debounced);
   const products = useBrowseProducts(businessId, params);
+  const favoriteToggle = useToggleFavorite(businessId);
 
   const unitText = useMemo(() => {
     const map = new Map(
@@ -226,7 +228,7 @@ export function BrowsePage() {
         </aside>
 
         <section aria-label={t('results')} className="min-w-0 space-y-6">
-          {products.isError ? (
+          {products.isError && products.data === undefined ? (
             searchDown ? null : (
               <LoadFailed
                 onRetry={() => {
@@ -238,8 +240,8 @@ export function BrowsePage() {
             <SkeletonGrid />
           ) : items.length === 0 ? (
             <EmptyState
-              title={t('empty.no_results')}
-              body={t('empty.no_results_hint')}
+              title={t(filters.favorites ? 'favorites.empty' : 'empty.no_results')}
+              body={t(filters.favorites ? 'favorites.empty_hint' : 'empty.no_results_hint')}
               action={
                 count > 0 || filters.q !== '' ? (
                   <Button
@@ -267,11 +269,26 @@ export function BrowsePage() {
                   key={item.variantId}
                   item={item}
                   unitLabel={unitText(item.salesUnit)}
+                  onToggleFavorite={(favorite) => {
+                    favoriteToggle.mutate({ productId: item.productId, favorite });
+                  }}
                 />
               ))}
             </ul>
           )}
-          {products.hasNextPage && items.length > 0 && (
+          {products.isFetchNextPageError && items.length > 0 && (
+            <LoadFailed
+              onRetry={() => {
+                void products.fetchNextPage();
+              }}
+            />
+          )}
+          {favoriteToggle.isError && (
+            <p role="alert" className="text-center text-sm font-medium text-rose-600">
+              {t('favorites.error')}
+            </p>
+          )}
+          {products.hasNextPage && items.length > 0 && !products.isFetchNextPageError && (
             <div className="flex justify-center">
               <Button
                 variant="secondary"
@@ -526,6 +543,13 @@ function FilterPanel({
       </Section>
 
       <Section title={t('filter.more')}>
+        <Toggle
+          label={t('favorites.filter')}
+          checked={filters.favorites}
+          onChange={(value) => {
+            onChange({ favorites: value });
+          }}
+        />
         <Toggle
           label={t('filter.in_stock')}
           checked={filters.inStock}

@@ -48,6 +48,7 @@ describe('F3.12b perakendeci ürün ekranı yardımcıları', () => {
       priceMax: '20',
       inStock: true,
       isNew: true,
+      favorites: false,
     });
     expect(params).toEqual({
       branchId: BRANCH,
@@ -60,6 +61,15 @@ describe('F3.12b perakendeci ürün ekranı yardımcıları', () => {
       isNew: true,
     });
     expect(browseProductsQuerySchema.safeParse(asQueryString(params)).success).toBe(true);
+  });
+
+  it('F3.14-UI "Favorilerim" süzgeci sorguya favorites=true ekler ve sayaca girer', () => {
+    const params = browseQueryParams(BRANCH, { ...EMPTY_BROWSE_FILTERS, favorites: true });
+    expect(params).toEqual({ branchId: BRANCH, favorites: true });
+    expect(browseProductsQuerySchema.safeParse(asQueryString(params)).data).toMatchObject({
+      favorites: true,
+    });
+    expect(activeBrowseFilterCount({ ...EMPTY_BROWSE_FILTERS, favorites: true })).toBe(1);
   });
 
   it('F3.12b-AC2 fiyat aralığı: geçersiz kutu ve min > max sorguya girmez, alan hatası verir', () => {

@@ -1,6 +1,7 @@
 'use client';
 // Perakendeci ürün kartı (F3.12b, US-032 AC1; S1 = A en küçük satış birimi; V7 fiyatsız ürün).
 // Görsel → toptancı → ad → marka ve özellikler → fiyat (indirimde eski fiyat üstü çizili) + stok.
+// F3.14: görselin sağ üstünde kalp düğmesi (favori kullanıcıya özel, ürün düzeyinde; US-045 AC2).
 import { browseCurrency, browsePriceDisplay, formatMoney, type MoneyView } from '@b2b/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import type { BrowseProduct } from './api';
@@ -10,6 +11,43 @@ function attributeText(attributes: BrowseProduct['attributes']): string {
     .filter((value) => typeof value === 'string' || typeof value === 'number')
     .map(String)
     .join(' · ');
+}
+
+function FavoriteButton({
+  active,
+  onToggle,
+}: {
+  active: boolean;
+  onToggle: (favorite: boolean) => void;
+}) {
+  const t = useTranslations('browse.favorites');
+  return (
+    <button
+      type="button"
+      data-testid="browse-favorite"
+      aria-pressed={active}
+      aria-label={t(active ? 'remove' : 'add')}
+      title={t(active ? 'remove' : 'add')}
+      onClick={() => {
+        onToggle(!active);
+      }}
+      className={`absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-sm ring-1 ring-slate-900/5 backdrop-blur transition-all duration-200 hover:scale-105 hover:bg-white focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none active:scale-95 ${
+        active ? 'text-rose-500' : 'text-slate-400 hover:text-rose-500'
+      }`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden
+        className="h-[18px] w-[18px]"
+        fill={active ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      >
+        <path d="M12 20.5s-7.5-4.6-9.2-9.4C1.7 7.9 3.8 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.4 0 5.5 3.4 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4Z" />
+      </svg>
+    </button>
+  );
 }
 
 function StockLabel({ stock, unit }: { stock: BrowseProduct['stock']; unit: string }) {
@@ -46,10 +84,13 @@ function StockLabel({ stock, unit }: { stock: BrowseProduct['stock']; unit: stri
 export function BrowseProductCard({
   item,
   unitLabel,
+  onToggleFavorite,
 }: {
   item: BrowseProduct;
   /** Satış biriminin kısa adı (kullanıcının dilinde). */
   unitLabel: string;
+  /** F3.14: verilmezse kalp gösterilmez. */
+  onToggleFavorite?: (favorite: boolean) => void;
 }) {
   const t = useTranslations('browse');
   const locale = useLocale();
@@ -87,9 +128,12 @@ export function BrowseProductCard({
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         )}
-        <span className="absolute top-3 left-3 max-w-[80%] truncate rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-700 shadow-sm ring-1 ring-slate-900/5 backdrop-blur">
+        <span className="absolute top-3 left-3 max-w-[70%] truncate rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-700 shadow-sm ring-1 ring-slate-900/5 backdrop-blur">
           {item.sellerName}
         </span>
+        {onToggleFavorite !== undefined && (
+          <FavoriteButton active={item.isFavorite} onToggle={onToggleFavorite} />
+        )}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="min-w-0 space-y-1">

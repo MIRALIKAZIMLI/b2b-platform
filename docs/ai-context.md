@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir**; ayrıntı ve kesin metin bağlantı verilen belgededir. Çelişkide belge geçerlidir. Her PR bu dosyayı gerekiyorsa günceller (bitmiş adımlar, yeni ortak kural, yeni varsayılan karar).
 
-Son güncelleme: 2026-12-02 (F3.13: mobil barkod tarama).
+Son güncelleme: 2026-12-03 (F3.14: favoriler).
 
 ## 1. Mimari özeti
 
@@ -162,6 +162,7 @@ Tam liste: [F1 faz spesifikasyonu](tasks/F1-faz-spesifikasyonu.md) §6, [data-mo
 | F3.12b | Perakendeci web ürün ekranı (US-032; migration yok): `/buyer/products` (`features/browse`), menü `products` hazır. `GET /browse/options` (`catalog.browse`): aktif şubeler (`branch` kapsamı yalnız kendi şubesi) + bağlı toptancılar (`buyer_browse_sellers`). Süzgeç → sorgu ve fiyat gösterimi `@b2b/shared` `browse-view.ts` (mobil F3.12c aynısını kullanır). "Daha çox" yalnız `nextCursor` ile (kısa sayfa son sayfa değil). Ürün formunda "yalnız şu fiyat listeleri" (`ProductForm.priceListIds`; PATCH görünürlüğü bütün yazar, iki liste her zaman gönderilir). E2E-05 kısmi (worker/Meili yok) |
 | F3.12c | Perakendeci mobil ürün ekranı (US-032; migration ve yeni uç yok): rota `/products` (`(buyer)/products.tsx`, `features/browse`), menü `buyer:products`. Web ile aynı uçlar ve `@b2b/shared` `browse-view.ts`; süzgeçler alttan açılan sayfada taslak, "Göstər" ile uygulanır. Sonraki sayfa yalnız `nextCursor` (boş sayfada "Daha da axtar"). Rozet renkleri `theme.ts` tonlarından (`successSoft`, `warningSoft`…; ekranda hex yok). Çeviri `browse.mobile.*` |
 | F3.13 | Mobil barkod tarama (US-033 AC1; migration ve yeni uç yok): ürün ekranında "Skan" → `barcode-scanner.tsx` (`expo-camera`; EAN-13/8, UPC-A, ITF-14; kontrol hanesi `isValidGtin`). Barkod modunda sorgu yalnız şube + `gtin` (diğer süzgeçler geçici kapalı, şerit kapanınca geri gelir); eşleşme yoksa "Məhsul tapılmadı". K1 = A (kullanıcı): 12 hane ↔ başında 0 olan 13 hane, ilk biçim boşsa ikincisi bir kez sorulur (`barcode.ts`, istemcide). Çeviri `browse.barcode.*` |
+| F3.14 | Favoriler (US-045 AC2; migration `0046`): `favorites` (T, `buyer_id`; PK `(buyer_id, user_id, product_id)`, RLS işletme **ve** kullanıcı; platform yalnız okur). `PUT`/`DELETE /favorites/{productId}` (`catalog.browse`; görünmeyen ürün `404`, `buyer_product_visible` DEFINER). Liste `favorites=true` → `buyer_visible_products(..., p_favorites_only)`; `isFavorite` sayfa başına. S1 = A (kullanıcı): bağlantı bitince favori silinmez, görünmez. S2 = A: sınır yok. Arşivde silinir (`businesses_archived_clear_favorites`, R40). Web/mobil kalp (iyimser) + "Favorilərim"; sonraki sayfa hatasında liste kalır. Çeviri `browse.favorites.*` |
 
 **Sıradaki:** F3.12c (faz spesifikasyonu `tasks/F3-faz-spesifikasyonu.md` §3); not: `features/team` başka feature'lardan `ApiError`/`useRegionOptions`/`seller-settings` içe aktarıyor, ortak yere taşınabilir); sıra ve riskler [F2 faz spesifikasyonu](tasks/F2-faz-spesifikasyonu.md). M1'de açık kalan: gerçek cihazda push (EAS, F6) ve mobil E2E'nin elle kontrol listesi.
 

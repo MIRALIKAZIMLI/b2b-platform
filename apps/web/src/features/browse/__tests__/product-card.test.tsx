@@ -11,6 +11,7 @@ const messages = {
     price: { none: 'Qiymət yoxdur', vat_included: 'ƏDV daxil', vat_excluded: 'ƏDV xaric' },
     min_order: 'Min. {qty} {unit}',
     stock: { in_stock: 'Stokda var', low: 'Son {qty} {unit}', out_of_stock: 'Stokda yoxdur' },
+    favorites: { add: 'Favorilərə əlavə et', remove: 'Favorilərdən çıxar' },
   },
 };
 
@@ -45,10 +46,14 @@ function item(overrides: Partial<BrowseProduct> = {}): BrowseProduct {
   };
 }
 
-function render(product: BrowseProduct): string {
+function render(product: BrowseProduct, onToggleFavorite?: (favorite: boolean) => void): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="az" messages={messages} timeZone="Asia/Baku">
-      <BrowseProductCard item={product} unitLabel="ədəd" />
+      <BrowseProductCard
+        item={product}
+        unitLabel="ədəd"
+        {...(onToggleFavorite === undefined ? {} : { onToggleFavorite })}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -99,5 +104,18 @@ describe('F3.12b ürün kartı', () => {
     );
     expect(html).not.toContain('line-through');
     expect(html).toContain('Stokda yoxdur');
+  });
+
+  it('F3.14-UI kalp düğmesi: favori değilse "əlavə et", favoriyse dolu ve "çıxar"; işleyici yoksa gösterilmez', () => {
+    const noop = () => undefined;
+    const off = render(item(), noop);
+    expect(off).toContain('data-testid="browse-favorite"');
+    expect(off).toContain('aria-pressed="false"');
+    expect(off).toContain('aria-label="Favorilərə əlavə et"');
+    const on = render(item({ isFavorite: true }), noop);
+    expect(on).toContain('aria-pressed="true"');
+    expect(on).toContain('aria-label="Favorilərdən çıxar"');
+    expect(on).toContain('fill="currentColor"');
+    expect(render(item())).not.toContain('browse-favorite');
   });
 });

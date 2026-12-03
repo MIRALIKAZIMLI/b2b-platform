@@ -996,7 +996,9 @@ Benzersiz: `(cart_id, packaging_id)`.
 
 #### `order_status_history` (P, yalnızca ekleme) — `order_id`, `seller_id`, `buyer_id`, `from_status`, `to_status`, `actor_user_id null`, `actor_type (user/system)`, `note`
 
-#### `favorites` (T: `buyer_id`) — `buyer_id`, `user_id`, `product_id`; PK `(user_id, product_id)`
+#### `favorites` (T: `buyer_id`) — `buyer_id`, `user_id`, `product_id`, `created_at`; PK `(buyer_id, user_id, product_id)`
+
+F3.14 (US-045 AC2). Favori kullanıcıya ve işletmeye özeldir: RLS `buyer_id = app.business_id` **ve** `user_id = app.user_id` (aynı işletmenin başka üyesi görmez); PK `buyer_id` içerir, iki perakendecide üye olan kullanıcının favorileri karışmaz. Ürün düzeyindedir (ürünün her çeşidi birlikte işaretlenir). Satır yalnız `buyer_product_visible` (DEFINER) doğruysa yazılır; liste `buyer_visible_products(..., p_favorites_only)` ile süzülür, bu yüzden bağlantısı biten toptancının veya yayından kalkan ürünün favorisi görünmez ama silinmez (S1 = A). Sınır yok (S2 = A). FK: `products` ve `users` ON DELETE CASCADE. Perakendeci arşivlenince satırlar silinir (`businesses_archived_clear_favorites`, R40). Platform yalnız okur.
 
 ### 4.13 `delivery`
 

@@ -24,6 +24,7 @@ import { FilesService } from '../files';
 import { I18nService } from '../i18n';
 import { SettingsService } from '../settings';
 import { BROWSE_PRICE_PORT, type BrowsePricePort } from './browse-price.port';
+import { FavoritesRepository } from './favorites.repository';
 import {
   type BrowseCursor,
   type BrowseFilter,
@@ -115,6 +116,7 @@ export class BrowseService {
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(ProductSearchIndex) private readonly search: Pick<ProductSearchIndex, 'search'>,
+    @Inject(FavoritesRepository) private readonly favorites: FavoritesRepository,
   ) {}
 
   async list(
@@ -137,13 +139,14 @@ export class BrowseService {
       gtin: query.gtin,
       newSince: query.isNew === true ? new Date(now.getTime() - newDays * DAY_MS) : undefined,
       inStock: query.inStock,
+      favoritesOnly: query.favorites === true,
     };
 
     const page = await withTenantTx(tenant, async (tx) => {
       await this.assertBranchTx(tx, tenant, query.branchId);
-      // V1 / F3.14: sipariş ve favori kaydı henüz yok; süzgeç doğru olarak boş döner.
-      if (query.purchasedBefore === true || query.favorites === true) {
-        return { sellers: [], items: [], nextCursor: null };
+      // V1: sipariş kaydı henüz yok (F4.6); süzgeç doğru olarak boş döner.
+      if (query.purchasedBefore === true) {
+        return { sellers: [], items: [], nextCursor: null, favoriteIds: new Set<string>() };
       }
       const sellers = await this.repository.sellersTx(tx);
       const found =
@@ -154,7 +157,14 @@ export class BrowseService {
               offset: searchOffset,
               maxHits,
             });
-      return { sellers, ...found };
+      // F3.14: sayfadaki ürünlerden kullanıcının favorileri (`isFavorite`).
+      const favoriteIds = await this.favorites.favoriteProductIdsTx(
+        tx,
+        tenant.businessId,
+        tenant.userId,
+        found.items.map((entry) => entry.row.productId),
+      );
+      return { sellers, ...found, favoriteIds };
     });
 
     const lang = await this.i18n.language(acceptLanguage);
@@ -163,7 +173,7 @@ export class BrowseService {
     for (const entry of page.items) {
       const seller = sellerById.get(entry.row.sellerId);
       if (seller === undefined) continue;
-      items.push(await this.view(entry, seller, lang));
+      items.push(await this.view(entry, seller, lang, page.favoriteIds.has(entry.row.productId)));
     }
     return { items, nextCursor: page.nextCursor };
   }
@@ -322,6 +332,7 @@ export class BrowseService {
     entry: PricedRow,
     seller: BrowseSellerRow,
     lang: string,
+    isFavorite: boolean,
   ): Promise<BrowseProductView> {
     const { row, price } = entry;
     const imageUrl =
@@ -354,7 +365,7 @@ export class BrowseService {
         baseQtyPerUnit: row.baseQty,
         lowThreshold: seller.lowStockThreshold,
       }),
-      isFavorite: false,
+      isFavorite,
     };
   }
 }
