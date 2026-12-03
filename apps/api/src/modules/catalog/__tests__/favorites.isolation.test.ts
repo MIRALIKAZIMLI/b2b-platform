@@ -232,5 +232,27 @@ describe('F3.14 favoriler kiracı izolasyonu', () => {
           and tgrelid = 'businesses'::regclass`,
     );
     expect(triggers).toEqual([{ tgenabled: 'O' }]);
+    // T6: elle yazılan FK'lar (ürün ve kullanıcı silinince satır gider) ve GRANT'lar.
+    const fks = await platformRows<{ name: string; on_delete: string }>(
+      `select conname as name, confdeltype::text as on_delete from pg_constraint
+        where conrelid = 'favorites'::regclass and contype = 'f' order by conname`,
+    );
+    expect(fks).toEqual([
+      { name: 'favorites_buyer_id_businesses_id_fk', on_delete: 'a' },
+      { name: 'favorites_product_id_products_id_fk', on_delete: 'c' },
+      { name: 'favorites_user_id_users_id_fk', on_delete: 'c' },
+    ]);
+    const [grants] = await platformRows<Record<string, boolean>>(
+      `select has_table_privilege('app_user', 'favorites', 'SELECT') as can_select,
+              has_table_privilege('app_user', 'favorites', 'INSERT') as can_insert,
+              has_table_privilege('app_user', 'favorites', 'DELETE') as can_delete,
+              has_any_column_privilege('app_user', 'favorites', 'UPDATE') as can_update`,
+    );
+    expect(grants).toEqual({
+      can_select: true,
+      can_insert: true,
+      can_delete: true,
+      can_update: false,
+    });
   });
 });
