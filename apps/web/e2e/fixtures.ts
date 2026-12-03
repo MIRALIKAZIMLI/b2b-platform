@@ -499,3 +499,21 @@ export async function createSellerProfile(sellerId: string): Promise<void> {
     await client.query('commit');
   });
 }
+
+/** F3.8b: işletmeye plan hakkı istisnası (ör. `feature.branch_pricing` = false; platform bağlamı). */
+export async function addEntitlementOverride(
+  businessId: string,
+  key: string,
+  value: unknown,
+): Promise<void> {
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.is_platform', 'true', true)");
+    await client.query(
+      `insert into entitlement_overrides (business_id, key, value, reason)
+       values ($1, $2, $3::jsonb, 'e2e')`,
+      [businessId, key, JSON.stringify(value)],
+    );
+    await client.query('commit');
+  });
+}

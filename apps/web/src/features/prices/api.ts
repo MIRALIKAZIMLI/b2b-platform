@@ -124,6 +124,7 @@ export function usePriceExplanations(
   buyerId: string | undefined,
   packagingIds: readonly string[],
   qty?: string,
+  branchId?: string,
 ) {
   return useQueries({
     queries: packagingIds.map((packagingId) => ({
@@ -134,6 +135,7 @@ export function usePriceExplanations(
         buyerId ?? null,
         packagingId,
         qty ?? null,
+        branchId ?? null,
       ],
       enabled: businessId !== undefined && buyerId !== undefined,
       retry: false,
@@ -142,7 +144,13 @@ export function usePriceExplanations(
           params: {
             header: header(businessId),
             // F3.9: miktar verilirse ulaşılan kademe indirimi de hesaba girer.
-            query: { buyerId: buyerId ?? '', packagingId, ...(qty === undefined ? {} : { qty }) },
+            // F3.8b: şube verilirse şube fiyatı ve şube indirimi de hesaba girer.
+            query: {
+              buyerId: buyerId ?? '',
+              packagingId,
+              ...(qty === undefined ? {} : { qty }),
+              ...(branchId === undefined ? {} : { branchId }),
+            },
           },
         });
         if (data === undefined) throw new ApiError(error, response.status);
@@ -161,10 +169,17 @@ export type CustomerPricesPut = NonNullable<
 
 export const CUSTOMER_PRICES_KEY = ['customer-prices'] as const;
 
-/** Bir müşterinin özel fiyatları (yalnız fiyatı olan ambalajlar; imleçli). */
-export function useCustomerPrices(businessId: string | undefined, buyerId: string | undefined) {
+/**
+ * Bir müşterinin özel fiyatları (yalnız fiyatı olan ambalajlar; imleçli). F3.8b: `branchId`
+ * verilirse o şubenin şube fiyatları.
+ */
+export function useCustomerPrices(
+  businessId: string | undefined,
+  buyerId: string | undefined,
+  branchId?: string,
+) {
   return useInfiniteQuery({
-    queryKey: [...CUSTOMER_PRICES_KEY, businessId ?? null, buyerId ?? null],
+    queryKey: [...CUSTOMER_PRICES_KEY, businessId ?? null, buyerId ?? null, branchId ?? null],
     enabled: businessId !== undefined && buyerId !== undefined,
     retry: false,
     initialPageParam: undefined as string | undefined,
@@ -176,6 +191,7 @@ export function useCustomerPrices(businessId: string | undefined, buyerId: strin
           query: {
             buyerId: buyerId ?? '',
             limit: 50,
+            ...(branchId === undefined ? {} : { branchId }),
             ...(pageParam === undefined ? {} : { cursor: pageParam }),
           },
         },
@@ -208,12 +224,17 @@ export function useCustomerPriceMutations(businessId: string | undefined) {
     mutationFn: async ({
       buyerId,
       packagingId,
+      branchId,
     }: {
       buyerId: string;
       packagingId: string;
+      branchId?: string | undefined;
     }): Promise<{ count: number }> => {
       const { data, error, response } = await webApi.client.DELETE('/api/v1/customer-prices', {
-        params: { header: header(businessId), query: { buyerId, packagingId } },
+        params: {
+          header: header(businessId),
+          query: { buyerId, packagingId, ...(branchId === undefined ? {} : { branchId }) },
+        },
       });
       if (data === undefined) throw new ApiError(error, response.status);
       return data;
@@ -264,6 +285,134 @@ export function useSetTierPrices(businessId: string | undefined) {
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: TIER_PRICES_KEY });
       await queryClient.invalidateQueries({ queryKey: PRICE_LISTS_KEY });
+    },
+  });
+}
+
+// ---- F3.8b şube fiyatı ve şube indirimi (openapi `/api/v1/branch-pricing`, `/branch-discounts`) ----
+
+export type BranchPricing = components['schemas']['BranchPricing'];
+export type BuyerBranch = components['schemas']['BuyerBranch'];
+export type BranchDiscount = components['schemas']['BranchDiscount'];
+export type BranchDiscountInput = components['schemas']['BranchDiscountInput'];
+export type BranchDiscountPatch = components['schemas']['BranchDiscountUpdate'];
+
+export const BRANCH_PRICING_KEY = ['branch-pricing'] as const;
+
+/** Perakendecinin şubeleri, bağlantıda şube fiyatı anahtarı ve plan hakkı (aktif bağlantı; aksi 404). */
+export function useBranchPricing(businessId: string | undefined, buyerId: string | undefined) {
+  return useQuery({
+    queryKey: [...BRANCH_PRICING_KEY, 'summary', businessId ?? null, buyerId ?? null],
+    enabled: businessId !== undefined && buyerId !== undefined,
+    retry: false,
+    queryFn: async (): Promise<BranchPricing> => {
+      const { data, error, response } = await webApi.client.GET('/api/v1/branch-pricing', {
+        params: { header: header(businessId), query: { buyerId: buyerId ?? '' } },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+  });
+}
+
+export function useBranchDiscounts(
+  businessId: string | undefined,
+  buyerId: string | undefined,
+  branchId: string | undefined,
+) {
+  return useQuery({
+    queryKey: [...BRANCH_PRICING_KEY, 'discounts', businessId ?? null, buyerId ?? null, branchId],
+    enabled: businessId !== undefined && buyerId !== undefined && branchId !== undefined,
+    retry: false,
+    queryFn: async (): Promise<BranchDiscount[]> => {
+      const { data, error, response } = await webApi.client.GET('/api/v1/branch-discounts', {
+        params: {
+          header: header(businessId),
+          query: { buyerId: buyerId ?? '', ...(branchId === undefined ? {} : { branchId }) },
+        },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data.items;
+    },
+  });
+}
+
+/** Şube indirimi ekle / değiştir / kaldır; başarıda indirimler ve fiyat açıklamaları yenilenir. */
+export function useBranchDiscountMutations(businessId: string | undefined) {
+  const queryClient = useQueryClient();
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: BRANCH_PRICING_KEY });
+    await queryClient.invalidateQueries({ queryKey: PRICE_LISTS_KEY });
+  };
+  const create = useMutation({
+    mutationFn: async (body: BranchDiscountInput): Promise<BranchDiscount> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/branch-discounts', {
+        params: { header: header(businessId) },
+        body,
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+  const update = useMutation({
+    mutationFn: async ({
+      id,
+      body,
+    }: {
+      id: string;
+      body: BranchDiscountPatch;
+    }): Promise<BranchDiscount> => {
+      const { data, error, response } = await webApi.client.PATCH('/api/v1/branch-discounts/{id}', {
+        params: { header: header(businessId), path: { id } },
+        body,
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string): Promise<{ id: string }> => {
+      const { data, error, response } = await webApi.client.DELETE(
+        '/api/v1/branch-discounts/{id}',
+        { params: { header: header(businessId), path: { id } } },
+      );
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+  return { create, update, remove };
+}
+
+/**
+ * Bağlantıda şube fiyatı anahtarı (`PATCH /connections/{id}/terms`, yalnız `branchPricingEnabled`;
+ * `connections.terms.manage`). Açmak plan hakkı ister (`403`); kapatınca şube fiyatları saklanır (P4).
+ */
+export function useBranchPricingSwitch(businessId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      connectionId,
+      enabled,
+    }: {
+      connectionId: string;
+      enabled: boolean;
+    }): Promise<void> => {
+      const { data, error, response } = await webApi.client.PATCH(
+        '/api/v1/connections/{id}/terms',
+        {
+          params: { header: header(businessId), path: { id: connectionId } },
+          body: { branchPricingEnabled: enabled },
+        },
+      );
+      if (data === undefined) throw new ApiError(error, response.status);
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: BRANCH_PRICING_KEY });
+      await queryClient.invalidateQueries({ queryKey: PRICE_LISTS_KEY });
+      await queryClient.invalidateQueries({ queryKey: ['connections', 'list'] });
     },
   });
 }
