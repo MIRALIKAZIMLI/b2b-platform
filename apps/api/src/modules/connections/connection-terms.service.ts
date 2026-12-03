@@ -17,6 +17,7 @@ import { DomainError } from '../../core/errors/domain-error';
 import { fromDecimalString, LINE_TOTAL_SCALE, toDecimalString } from '../../core/money';
 import type { TenantContext } from '../../core/tenant-context';
 import { TeamService } from '../access';
+import { EntitlementService } from '../billing';
 import { isAssignableSalesRep } from './connection-policy';
 import {
   PRICE_LIST_ASSIGNMENT_PORT,
@@ -32,6 +33,7 @@ import {
 function termsSnapshot(row: ConnectionRow) {
   return {
     priceListId: row.priceListId,
+    branchPricingEnabled: row.branchPricingEnabled,
     creditLimit: row.creditLimit,
     paymentTermDays: row.paymentTermDays,
     salesRepMembershipId: row.salesRepMembershipId,
@@ -46,6 +48,7 @@ export class ConnectionTermsService {
     @Inject(Clock) private readonly clock: Clock,
     @Inject(TeamService) private readonly team: TeamService,
     @Inject(PRICE_LIST_ASSIGNMENT_PORT) private readonly priceLists: PriceListAssignmentPort,
+    @Inject(EntitlementService) private readonly entitlements: EntitlementService,
   ) {}
 
   /**
@@ -113,7 +116,9 @@ export class ConnectionTermsService {
    * `PATCH /api/v1/connections/{id}/terms` (US-024 AC2): kısmi güncelleme, satır kilidiyle.
    * Başkasının bağlantısı `404`; iptal edilmiş bağlantı `409 INVALID_STATE_TRANSITION`; temsilci
    * satıcının satış temsilcisi rolündeki aktif üyesi değilse `422` (var olan atama değişmedikçe denetlenmez).
-   * F3.6a: `priceListId` satıcının aktif listesi değilse `422`. Audit `connection.terms_updated` (önce/sonra).
+   * F3.6a: `priceListId` satıcının aktif listesi değilse `422`. F3.8: şube fiyatını açmak plan hakkı
+   * `feature.branch_pricing` ister (yoksa `403 ENTITLEMENT_LIMIT_REACHED`, S3 = A); kapatmak serbest
+   * (şube fiyatları silinmez, yok sayılır; P4). Audit `connection.terms_updated` (önce/sonra).
    */
   async updateTerms(
     tenant: TenantContext,
@@ -144,10 +149,20 @@ export class ConnectionTermsService {
       ) {
         throw new DomainError('VALIDATION_FAILED', { priceListId: ['invalid_price_list'] });
       }
+      if (
+        input.branchPricingEnabled === true &&
+        !row.branchPricingEnabled &&
+        !(await this.entitlements.isEnabled('feature.branch_pricing', tenant.businessId, tx))
+      ) {
+        throw new DomainError('ENTITLEMENT_LIMIT_REACHED', { key: 'feature.branch_pricing' });
+      }
 
       const now = this.clock.now();
       const updated = await this.repository.updateTermsTx(tx, row.id, {
         ...(input.priceListId === undefined ? {} : { priceListId: input.priceListId }),
+        ...(input.branchPricingEnabled === undefined
+          ? {}
+          : { branchPricingEnabled: input.branchPricingEnabled }),
         ...(input.creditLimit === undefined
           ? {}
           : {

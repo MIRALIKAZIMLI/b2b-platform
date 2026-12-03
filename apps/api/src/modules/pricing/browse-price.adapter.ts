@@ -22,7 +22,7 @@ import { PriceListsRepository } from './price-lists.repository';
 /** `buyer_price_inputs` satırı (0044). */
 interface PriceInputRow {
   readonly packaging_id: string;
-  readonly kind: 'assigned' | 'default' | 'customer' | 'tier';
+  readonly kind: 'assigned' | 'default' | 'customer' | 'tier' | 'branch' | 'branch_discount';
   readonly unit_price: string | null;
   readonly valid_from: Date | string | null;
   readonly vat_included: boolean | null;
@@ -36,6 +36,9 @@ interface PackagingInputs {
   assigned: PriceListSource | null;
   default: PriceListSource | null;
   customer: PriceCandidate | undefined;
+  /** F3.8: DEFINER yalnız bağlantıda şube fiyatı açıkken ve şube çağıranınsa döndürür. */
+  branch: PriceCandidate | undefined;
+  branchDiscounts: string[];
   tiers: TierRule[];
 }
 
@@ -87,6 +90,8 @@ function groupRows(rows: readonly PriceInputRow[]): Map<string, PackagingInputs>
       assigned: null,
       default: null,
       customer: undefined,
+      branch: undefined,
+      branchDiscounts: [],
       tiers: [],
     };
     switch (row.kind) {
@@ -100,6 +105,14 @@ function groupRows(rows: readonly PriceInputRow[]): Map<string, PackagingInputs>
         if (row.unit_price !== null && row.valid_from !== null) {
           inputs.customer = { unitPrice: row.unit_price, validFrom: new Date(row.valid_from) };
         }
+        break;
+      case 'branch':
+        if (row.unit_price !== null && row.valid_from !== null) {
+          inputs.branch = { unitPrice: row.unit_price, validFrom: new Date(row.valid_from) };
+        }
+        break;
+      case 'branch_discount':
+        if (row.discount_percent !== null) inputs.branchDiscounts.push(row.discount_percent);
         break;
       case 'tier':
         if (row.min_qty !== null && row.discount_percent !== null) {
@@ -124,6 +137,7 @@ export class BrowsePriceAdapter implements BrowsePricePort, ProductPriceListPort
     requests: readonly BrowsePriceRequest[],
     currencyBySeller: ReadonlyMap<string, string>,
     now: Date,
+    branchId?: string,
   ): Promise<Map<string, ResolvedPriceView>> {
     const result = new Map<string, ResolvedPriceView>();
     if (requests.length === 0) return result;
@@ -133,7 +147,7 @@ export class BrowsePriceAdapter implements BrowsePricePort, ProductPriceListPort
       sql`select * from buyer_price_inputs(ARRAY[${sql.join(
         ids.map((id) => sql`${id}::uuid`),
         sql`, `,
-      )}]::uuid[], ${now.toISOString()}::timestamptz)`,
+      )}]::uuid[], ${now.toISOString()}::timestamptz, ${branchId ?? null}::uuid)`,
     );
     const inputs = groupRows(rows.rows);
     for (const request of requests) {
@@ -169,6 +183,9 @@ export class BrowsePriceAdapter implements BrowsePricePort, ProductPriceListPort
           now,
           currency,
           qty: '1',
+          branchPricingEnabled: inputs.branch !== undefined,
+          branchPrice: inputs.branch,
+          branchDiscountPercents: inputs.branchDiscounts,
           customerPrice: inputs.customer,
           assignedList: inputs.assigned,
           defaultList: inputs.default,

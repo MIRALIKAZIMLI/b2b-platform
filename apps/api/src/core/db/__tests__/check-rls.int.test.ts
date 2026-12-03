@@ -19,7 +19,8 @@ const I18N_TABLES = [
 /** F1.7 tabloları ve beklenen sınıf yorumu (data-model §4.4). */
 const F17_TABLES: Record<string, string> = {
   'public.activity_types': 'rls:G',
-  'public.branches': 'rls:T',
+  // F3.8a (R31): toptancı şube adı ve bölgesini yalnız `connection_buyer_branches` ile okur.
+  'public.branches': 'rls:T,D',
   'public.business_capabilities': 'rls:T',
   'public.business_privacy': 'rls:T,D',
   'public.businesses': 'rls:T,D',

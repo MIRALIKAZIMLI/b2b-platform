@@ -194,6 +194,7 @@ describe('evaluateRlsTable — platformun yazamadığı tablolar (F2.18, US-016 
   it('US-016 AC5: liste data-model §1.1 ile aynı', () => {
     expect([...PLATFORM_WRITE_FORBIDDEN_TABLES].sort()).toEqual(
       [
+        'branch_discounts',
         'customer_prices',
         'import_jobs',
         'ledger_entries',

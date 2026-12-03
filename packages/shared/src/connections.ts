@@ -205,12 +205,13 @@ export const CREDIT_LIMIT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/;
 
 /**
  * `PATCH /connections/{id}/terms` gövdesi (kısmi). F3.6a: `priceListId` satıcının aktif fiyat
- * listesi veya null (= varsayılan liste). Şube fiyatı F3.8'e kadar kapalı: yalnız false.
+ * listesi veya null (= varsayılan liste). F3.8: `branchPricingEnabled: true` yalnız plan hakkı
+ * `feature.branch_pricing` varsa (S3 = A); kapatmak her zaman serbest.
  */
 export const connectionTermsUpdateSchema = z
   .object({
     priceListId: z.uuid().nullable().optional(),
-    branchPricingEnabled: z.literal(false).optional(),
+    branchPricingEnabled: z.boolean().optional(),
     creditLimit: z.string().regex(CREDIT_LIMIT_PATTERN).nullable().optional(),
     paymentTermDays: z.number().int().min(0).max(CONNECTION_REQUEST_TERM_MAX_DAYS).optional(),
     salesRepMembershipId: z.uuid().nullable().optional(),

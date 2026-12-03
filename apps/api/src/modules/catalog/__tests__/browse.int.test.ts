@@ -763,9 +763,10 @@ describe('F3.12a perakendecinin ürün listesi (entegrasyon)', () => {
               has_function_privilege('app_user',
                 'buyer_visible_products(uuid[], uuid, uuid, text, timestamptz, boolean, timestamptz, uuid, int, uuid[], boolean)',
                 'EXECUTE') as products,
-              has_function_privilege('app_user', 'buyer_price_inputs(uuid[], timestamptz)', 'EXECUTE')
+              has_function_privilege('app_user', 'buyer_price_inputs(uuid[], timestamptz, uuid)', 'EXECUTE')
                 as prices`,
     );
+    // F3.8a: `buyer_price_inputs` şube parametresi aldı (varsayılan null; kolon listesi aynı).
     expect(grants).toEqual({ helper: false, sellers: true, products: true, prices: true });
   });
 });

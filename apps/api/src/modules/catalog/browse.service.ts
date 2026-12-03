@@ -231,6 +231,7 @@ export class BrowseService {
         chunk.map((row) => ({ packagingId: row.packagingId, sellerId: row.sellerId })),
         currencyBySeller,
         now,
+        query.branchId,
       );
       for (const [index, row] of chunk.entries()) {
         const price = prices.get(row.packagingId);
@@ -297,6 +298,7 @@ export class BrowseService {
         rows.map((row) => ({ packagingId: row.packagingId, sellerId: row.sellerId })),
         currencyBySeller,
         now,
+        query.branchId,
       );
       for (const [index, variantId] of hits.ids.entries()) {
         const row = byVariant.get(variantId);

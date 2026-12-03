@@ -37,6 +37,8 @@ export interface SellerPricingContext {
 export interface ExplainConnection {
   readonly priceListId: string | null;
   readonly salesRepMembershipId: string | null;
+  /** F3.8: şube fiyatı bu bağlantıda açık mı (P4/P5). */
+  readonly branchPricingEnabled: boolean;
 }
 
 function toRow(row: typeof priceLists.$inferSelect): PriceListRow {
@@ -282,6 +284,7 @@ export class PriceListsRepository {
       .select({
         priceListId: connections.priceListId,
         salesRepMembershipId: connections.salesRepMembershipId,
+        branchPricingEnabled: connections.branchPricingEnabled,
       })
       .from(connections)
       .where(

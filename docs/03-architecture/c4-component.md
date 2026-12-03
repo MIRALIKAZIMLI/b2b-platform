@@ -55,6 +55,7 @@ flowchart LR
     pricing --> catalog
     pricing --> connections
     pricing --> businesses
+    pricing --> billing
     inventory --> catalog
     inventory --> businesses
 

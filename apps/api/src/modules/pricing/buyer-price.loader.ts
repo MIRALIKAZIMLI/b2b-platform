@@ -1,14 +1,15 @@
 // Bir perakendeci için `PriceResolver` girdilerini veritabanından yükler (F3.7a K7; ADR-0019). Hesap
-// yalnız saf çekirdekte (`resolvePrice`); bu sınıf yalnız okur. Kaynaklar: müşteri fiyatı (F3.7a),
-// bağlantıya atanmış aktif liste, varsayılan liste ve kademeli indirim (F3.9). Şube fiyatı/indirimi
-// (F3.8) eklendikçe `resolvePackagingPrice`'a bağlanır; F3.12a perakendeci listesi aynı fonksiyonu
-// DEFINER girdileriyle kullanır (`browse-price.adapter.ts`).
+// yalnız saf çekirdekte (`resolvePrice`); bu sınıf yalnız okur. Kaynaklar: şube fiyatı ve şube
+// indirimi (F3.8, şube verilirse), müşteri fiyatı (F3.7a), bağlantıya atanmış aktif liste, varsayılan
+// liste ve kademeli indirim (F3.9). F3.12a perakendeci listesi aynı `resolvePackagingPrice`'ı DEFINER
+// girdileriyle kullanır (`browse-price.adapter.ts`).
 import { Inject, Injectable } from '@nestjs/common';
 import type { Tx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import { type CustomerPriceRow, CustomerPricesRepository } from './customer-prices.repository';
 import {
   type PriceCandidate,
+  pickBranchDiscount,
   type PriceListSource,
   type ResolvedPrice,
   resolvePrice,
@@ -29,6 +30,10 @@ export interface BuyerPriceQuery {
   readonly buyerId: string;
   /** Bağlantıya atanmış liste (`connections.price_list_id`). */
   readonly priceListId: string | null;
+  /** F3.8: perakendecinin şubesi (doğrulanmış); verilmezse şube fiyatı ve indirimi yok. */
+  readonly branchId?: string;
+  /** F3.8: bağlantıda şube fiyatı açık mı (kapalıysa şube fiyatı yok sayılır, P4). */
+  readonly branchPricingEnabled?: boolean;
   readonly packagingIds: readonly string[];
   readonly now: Date;
   /** Satış birimi cinsinden miktar (F3.9 kademe); verilmezse 1. */
@@ -42,6 +47,12 @@ export interface PackagingPriceInputs {
   readonly currency: string;
   /** Satış birimi cinsinden miktar (kademe). */
   readonly qty: string;
+  /** F3.8: bağlantıda şube fiyatı açık mı (P4/P5). */
+  readonly branchPricingEnabled: boolean;
+  /** F3.8: seçili şubenin şu an geçerli şube fiyatı. */
+  readonly branchPrice: PriceCandidate | undefined;
+  /** F3.8: şubeye uyan indirim kurallarının yüzdeleri (en büyüğü uygulanır, S1 = A). */
+  readonly branchDiscountPercents: readonly string[];
   readonly customerPrice: PriceCandidate | undefined;
   readonly assignedList: PriceListSource | null;
   readonly defaultList: PriceListSource | null;
@@ -49,21 +60,21 @@ export interface PackagingPriceInputs {
 }
 
 /**
- * Tek ambalajın fiyatı. Şube fiyatı ve şube indirimi F3.8'de bağlanır; o zamana kadar kapalı.
- * Varsayılan liste bağlantıya açıkça atanmışsa kaynak `price_list` (ADR-0019 sırası).
+ * Tek ambalajın fiyatı (ADR-0019 sırası). Varsayılan liste bağlantıya açıkça atanmışsa kaynak
+ * `price_list`. Şube fiyatı yalnız anahtar açıkken (P4/P5); şube indirimi anahtardan bağımsız (D3).
  */
 export function resolvePackagingPrice(input: PackagingPriceInputs): ResolvedPrice {
   return resolvePrice({
     now: input.now,
     currency: input.currency,
     qty: input.qty,
-    branchPricingEnabled: false,
-    branchPrices: [],
+    branchPricingEnabled: input.branchPricingEnabled,
+    branchPrices: input.branchPrice === undefined ? [] : [input.branchPrice],
     customerPrices: input.customerPrice === undefined ? [] : [input.customerPrice],
     assignedList: input.assignedList,
     defaultList: input.defaultList,
     tiers: input.tiers,
-    branchDiscountPercent: null,
+    branchDiscountPercent: pickBranchDiscount(input.branchDiscountPercents),
   });
 }
 
@@ -103,6 +114,22 @@ export class BuyerPriceLoader {
       byListPackaging.set(key, bucket);
     }
     const customer = await this.customers.effectiveTx(tx, sellerId, buyerId, packagingIds, now);
+    const branchId = query.branchId;
+    const branchPricingEnabled = branchId !== undefined && query.branchPricingEnabled === true;
+    const branchPrices = branchPricingEnabled
+      ? await this.customers.effectiveTx(tx, sellerId, buyerId, packagingIds, now, branchId)
+      : new Map<string, CustomerPriceRow>();
+    const branchDiscounts =
+      branchId === undefined
+        ? new Map<string, string[]>()
+        : await this.customers.branchDiscountMatchesTx(
+            tx,
+            sellerId,
+            buyerId,
+            branchId,
+            [...new Set(packagingIds)],
+            now,
+          );
     const tierRows = await this.tierPrices.listTx(tx, sellerId, [...new Set(packagingIds)]);
     const tiersByPackaging = new Map<string, TierPriceRow[]>();
     for (const row of tierRows) {
@@ -128,10 +155,17 @@ export class BuyerPriceLoader {
 
     for (const packagingId of new Set(packagingIds)) {
       const customerPrice = customer.get(packagingId);
+      const branchPrice = branchPrices.get(packagingId);
       const resolved = resolvePackagingPrice({
         now,
         currency: seller.currencyCode,
         qty: query.qty ?? '1',
+        branchPricingEnabled,
+        branchPrice:
+          branchPrice === undefined
+            ? undefined
+            : { unitPrice: branchPrice.unitPrice, validFrom: branchPrice.validFrom },
+        branchDiscountPercents: branchDiscounts.get(packagingId) ?? [],
         customerPrice:
           customerPrice === undefined
             ? undefined

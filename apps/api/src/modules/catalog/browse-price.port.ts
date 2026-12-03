@@ -13,13 +13,15 @@ export interface BrowsePriceRequest {
 export interface BrowsePricePort {
   /**
    * Ambalaj başına çözülmüş fiyat (1 satış birimi, K2). `currencyBySeller`: satıcının para birimi
-   * (`buyer_browse_sellers`); para birimi olmayan satıcının fiyatı `none`.
+   * (`buyer_browse_sellers`); para birimi olmayan satıcının fiyatı `none`. F3.8: `branchId`
+   * (çağıranın doğrulanmış aktif şubesi) verilirse şube fiyatı ve şube indirimi de uygulanır.
    */
   buyerPricesTx(
     tx: Tx,
     requests: readonly BrowsePriceRequest[],
     currencyBySeller: ReadonlyMap<string, string>,
     now: Date,
+    branchId?: string,
   ): Promise<Map<string, ResolvedPriceView>>;
 }
 

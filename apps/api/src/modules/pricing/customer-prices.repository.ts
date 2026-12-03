@@ -2,7 +2,7 @@
 // işleminde; RLS yalnız `seller_id = app.business_id` satırlarını gösterir, sorgular ayrıca `seller_id`'yi
 // açıkça süzer (ikinci savunma). Modüller arası okumalar (c4: pricing → catalog, connections) yalnız okuma.
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
 import { connections } from '../connections';
 import { customerPrices } from './pricing.schema';
@@ -16,6 +16,29 @@ export interface CustomerPriceRow {
 export interface BuyerConnection {
   readonly priceListId: string | null;
   readonly salesRepMembershipId: string | null;
+  /** F3.8: şube fiyatı bu bağlantıda açık mı (P4/P5). */
+  readonly branchPricingEnabled: boolean;
+}
+
+/** `connection_buyer_branches` satırı (R31: yalnız ad, bölge, durum). */
+export interface BuyerBranchRow {
+  readonly id: string;
+  readonly name: string;
+  readonly regionId: string;
+  readonly status: 'active' | 'inactive';
+}
+
+/** F3.8: `null` = müşteri fiyatı satırları, dolu = o şubenin şube fiyatı satırları. */
+function branchCondition(branchId: string | null): SQL | undefined {
+  return branchId === null
+    ? isNull(customerPrices.branchId)
+    : eq(customerPrices.branchId, branchId);
+}
+
+function branchSql(alias: string, branchId: string | null): SQL {
+  return branchId === null
+    ? sql.raw(`${alias}.branch_id is null`)
+    : sql`${sql.raw(alias)}.branch_id = ${branchId}::uuid`;
 }
 
 export interface CustomerPricePackaging {
@@ -32,7 +55,7 @@ export interface CustomerPricePackaging {
  */
 export class CustomerPriceBuyerArchived extends Error {}
 
-function hasPgCode(error: unknown, code: string): boolean {
+export function hasPgCode(error: unknown, code: string): boolean {
   let current: unknown = error;
   for (let depth = 0; current !== undefined && current !== null && depth < 5; depth++) {
     if (typeof current === 'object' && 'code' in current && current.code === code) return true;
@@ -57,6 +80,7 @@ export class CustomerPricesRepository {
       .select({
         priceListId: connections.priceListId,
         salesRepMembershipId: connections.salesRepMembershipId,
+        branchPricingEnabled: connections.branchPricingEnabled,
       })
       .from(connections)
       .where(
@@ -71,8 +95,56 @@ export class CustomerPricesRepository {
   }
 
   /**
+   * R31: perakendecinin şubeleri, yalnız aktif bağlantıda (D fonksiyonu; bağlantı yoksa boş).
+   */
+  async buyerBranchesTx(tx: Tx, buyerId: string): Promise<readonly BuyerBranchRow[]> {
+    const result = await tx.execute<{
+      id: string;
+      name: string;
+      region_id: string;
+      status: 'active' | 'inactive';
+    }>(sql`select id, name, region_id, status from connection_buyer_branches(${buyerId}::uuid)`);
+    return result.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      regionId: row.region_id,
+      status: row.status,
+    }));
+  }
+
+  /**
+   * F3.8: şubeye `now` anında uyan indirim yüzdeleri (ambalaj başına, her uyan kural bir değer; en
+   * büyüğü `pickBranchDiscount` ile, S1 = A). Tek tanım `branch_discount_matches` (0047).
+   */
+  async branchDiscountMatchesTx(
+    tx: Tx,
+    sellerId: string,
+    buyerId: string,
+    branchId: string,
+    packagingIds: readonly string[],
+    now: Date,
+  ): Promise<Map<string, string[]>> {
+    const byPackaging = new Map<string, string[]>();
+    if (packagingIds.length === 0) return byPackaging;
+    const result = await tx.execute<{ packaging_id: string; percent: string }>(
+      sql`select packaging_id, percent from branch_discount_matches(
+            ${sellerId}::uuid, ${buyerId}::uuid, ${branchId}::uuid,
+            ARRAY[${sql.join(
+              packagingIds.map((id) => sql`${id}::uuid`),
+              sql`, `,
+            )}]::uuid[], ${now.toISOString()}::timestamptz)`,
+    );
+    for (const row of result.rows) {
+      const bucket = byPackaging.get(row.packaging_id) ?? [];
+      bucket.push(row.percent);
+      byPackaging.set(row.packaging_id, bucket);
+    }
+    return byPackaging;
+  }
+
+  /**
    * Ambalaj başına `now` anında geçerli müşteri fiyatı (en büyük `valid_from ≤ now`). Eski geçmiş
-   * satırlar dönmez; ileri tarihliler `pricesTx` ile.
+   * satırlar dönmez; ileri tarihliler `pricesTx` ile. F3.8: `branchId` doluysa şube fiyatı.
    */
   async effectiveTx(
     tx: Tx,
@@ -80,6 +152,7 @@ export class CustomerPricesRepository {
     buyerId: string,
     packagingIds: readonly string[],
     now: Date,
+    branchId: string | null = null,
   ): Promise<Map<string, CustomerPriceRow>> {
     if (packagingIds.length === 0) return new Map();
     const result = await tx.execute<{
@@ -90,6 +163,7 @@ export class CustomerPricesRepository {
              from customer_prices c
             where c.seller_id = ${sellerId}
               and c.buyer_id = ${buyerId}
+              and ${branchSql('c', branchId)}
               and c.packaging_id in (${sql.join(
                 packagingIds.map((id) => sql`${id}::uuid`),
                 sql`, `,
@@ -108,18 +182,20 @@ export class CustomerPricesRepository {
     );
   }
 
-  /** Şu an geçerli ve ileri tarihli müşteri fiyatları (ambalaj, sonra tarih artan). */
+  /** Şu an geçerli ve ileri tarihli müşteri (F3.8: şube) fiyatları (ambalaj, sonra tarih artan). */
   async pricesTx(
     tx: Tx,
     sellerId: string,
     buyerId: string,
     packagingIds: readonly string[],
     now: Date,
+    branchId: string | null = null,
   ): Promise<readonly CustomerPriceRow[]> {
     if (packagingIds.length === 0) return [];
     const current = sql`(select max(j.valid_from) from customer_prices j
                           where j.seller_id = ${customerPrices.sellerId}
                             and j.buyer_id = ${customerPrices.buyerId}
+                            and j.branch_id is not distinct from ${customerPrices.branchId}
                             and j.packaging_id = ${customerPrices.packagingId}
                             and j.valid_from <= ${now})`;
     return await tx
@@ -133,6 +209,7 @@ export class CustomerPricesRepository {
         and(
           eq(customerPrices.sellerId, sellerId),
           eq(customerPrices.buyerId, buyerId),
+          branchCondition(branchId),
           inArray(customerPrices.packagingId, [...packagingIds]),
           or(gt(customerPrices.validFrom, now), eq(customerPrices.validFrom, current)),
         ),
@@ -140,13 +217,14 @@ export class CustomerPricesRepository {
       .orderBy(asc(customerPrices.packagingId), asc(customerPrices.validFrom));
   }
 
-  /** Müşteri fiyatı olan ambalajlar, imleçten sonra, artan; SKU ve ürün adıyla. */
+  /** Müşteri (F3.8: şube) fiyatı olan ambalajlar, imleçten sonra, artan; SKU ve ürün adıyla. */
   async packagingPageTx(
     tx: Tx,
     sellerId: string,
     buyerId: string,
     cursor: string | undefined,
     limit: number,
+    branchId: string | null = null,
   ): Promise<readonly CustomerPricePackaging[]> {
     const result = await tx.execute<{
       packaging_id: string;
@@ -161,6 +239,7 @@ export class CustomerPricesRepository {
             where k.seller_id = ${sellerId}
               and exists (select 1 from customer_prices c
                            where c.seller_id = ${sellerId} and c.buyer_id = ${buyerId}
+                             and ${branchSql('c', branchId)}
                              and c.packaging_id = k.id)
               ${cursor === undefined ? sql`` : sql`and k.id > ${cursor}::uuid`}
             order by k.id
@@ -192,6 +271,7 @@ export class CustomerPricesRepository {
           target: [
             customerPrices.sellerId,
             customerPrices.buyerId,
+            customerPrices.branchId,
             customerPrices.packagingId,
             customerPrices.validFrom,
           ],
@@ -206,12 +286,16 @@ export class CustomerPricesRepository {
     }
   }
 
-  /** S1 = A: bir ambalajın bu alıcıdaki bütün müşteri fiyatı satırlarını siler; silinenler döner. */
+  /**
+   * S1 = A: bir ambalajın bu alıcıdaki bütün müşteri fiyatı satırlarını siler; silinenler döner.
+   * F3.8: `branchId` doluysa yalnız o şubenin şube fiyatı satırları.
+   */
   async removeTx(
     tx: Tx,
     sellerId: string,
     buyerId: string,
     packagingId: string,
+    branchId: string | null = null,
   ): Promise<readonly CustomerPriceRow[]> {
     return await tx
       .delete(customerPrices)
@@ -219,6 +303,7 @@ export class CustomerPricesRepository {
         and(
           eq(customerPrices.sellerId, sellerId),
           eq(customerPrices.buyerId, buyerId),
+          branchCondition(branchId),
           eq(customerPrices.packagingId, packagingId),
         ),
       )

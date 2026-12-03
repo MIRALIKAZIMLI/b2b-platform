@@ -498,6 +498,7 @@ export class ConnectionsRepository {
     id: string,
     change: {
       readonly priceListId?: string | null;
+      readonly branchPricingEnabled?: boolean;
       readonly creditLimit?: string | null;
       readonly paymentTermDays?: number;
       readonly salesRepMembershipId?: string | null;

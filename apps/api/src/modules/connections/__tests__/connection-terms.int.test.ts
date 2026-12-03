@@ -169,14 +169,17 @@ describe('F2.14a bağlantı koşulları API', () => {
     );
     // F3.6a: audit önce/sonra fiyat listesini de taşır (atama koşul değişikliğidir).
     expect(audits[0]).toEqual({
+      // F3.8: şube fiyatı anahtarı da audit'e girer.
       before: {
         priceListId: null,
+        branchPricingEnabled: false,
         creditLimit: null,
         paymentTermDays: 0,
         salesRepMembershipId: null,
       },
       after: {
         priceListId: null,
+        branchPricingEnabled: false,
         creditLimit: '1500.50',
         paymentTermDays: 14,
         salesRepMembershipId: rep.membershipId,
@@ -309,7 +312,7 @@ describe('F2.14a bağlantı koşulları API', () => {
     expect(second.nextCursor).toBeNull();
   });
 
-  it('F2.14a-T6 gövde doğrulaması: kredi limiti biçimi, bilinmeyen fiyat listesi (F3.6a), şube fiyatı F3.8, boş gövde 422', async () => {
+  it('F2.14a-T6 gövde doğrulaması: kredi limiti biçimi, bilinmeyen fiyat listesi (F3.6a), şube fiyatı tipi (F3.8), boş gövde 422', async () => {
     const { seller, id } = await pair();
     const bodies: unknown[] = [
       { creditLimit: '-1' },
@@ -319,7 +322,8 @@ describe('F2.14a bağlantı koşulları API', () => {
       { paymentTermDays: 181 },
       { paymentTermDays: 1.5 },
       { priceListId: randomUUID() },
-      { branchPricingEnabled: true },
+      // F3.8: `true` artık plan hakkına bağlı (branch-pricing.int.test.ts F3.8a-ENT); tip yine 422.
+      { branchPricingEnabled: 'yes' },
       { status: 'cancelled' },
       {},
     ];
