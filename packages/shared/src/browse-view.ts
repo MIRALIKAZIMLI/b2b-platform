@@ -15,6 +15,8 @@ export interface BrowseFilters {
   readonly priceMax: string;
   readonly inStock: boolean;
   readonly isNew: boolean;
+  /** F3.14: yalnız kullanıcının favori ürünleri (US-045 AC2). */
+  readonly favorites: boolean;
 }
 
 export const EMPTY_BROWSE_FILTERS: BrowseFilters = {
@@ -26,6 +28,7 @@ export const EMPTY_BROWSE_FILTERS: BrowseFilters = {
   priceMax: '',
   inStock: false,
   isNew: false,
+  favorites: false,
 };
 
 export type BrowsePriceError = 'invalid' | 'less_than_min';
@@ -81,6 +84,7 @@ export interface BrowseQueryParams {
   priceMax?: string;
   inStock?: boolean;
   isNew?: boolean;
+  favorites?: boolean;
   /** F3.13 barkod modu (mobil): yalnız `branchId` ile birlikte gönderilir. */
   gtin?: string;
 }
@@ -101,6 +105,7 @@ export function browseQueryParams(branchId: string, filters: BrowseFilters): Bro
   if (max !== '' && errors.priceMax === undefined) params.priceMax = max;
   if (filters.inStock) params.inStock = true;
   if (filters.isNew) params.isNew = true;
+  if (filters.favorites) params.favorites = true;
   return params;
 }
 
@@ -113,6 +118,7 @@ export function activeBrowseFilterCount(filters: BrowseFilters): number {
   if (filters.priceMin.trim() !== '' || filters.priceMax.trim() !== '') count += 1;
   if (filters.inStock) count += 1;
   if (filters.isNew) count += 1;
+  if (filters.favorites) count += 1;
   return count;
 }
 

@@ -174,9 +174,10 @@ describe('F3.14 favoriler (entegrasyon)', () => {
     expect(productIds(favorites)).toEqual([liked]);
     expect(favorites.items[0]?.isFavorite).toBe(true);
     const all = await page(who, own);
-    expect(
-      Object.fromEntries(all.items.map((item) => [item.productId, item.isFavorite])),
-    ).toEqual({ [liked]: true, [other]: false });
+    expect(Object.fromEntries(all.items.map((item) => [item.productId, item.isFavorite]))).toEqual({
+      [liked]: true,
+      [other]: false,
+    });
 
     expect((await favorite('delete', who, liked)).status).toBe(204);
     expect((await page(who, { ...own, favorites: 'true' })).items).toEqual([]);
@@ -226,9 +227,7 @@ describe('F3.14 favoriler (entegrasyon)', () => {
 
     expect((await favorite('put', who, productId)).status).toBe(204);
     const own = { sellerId: seller.businessId };
-    expect(
-      (await page(who, { ...own, favorites: 'true' }, purchaser.userId)).items,
-    ).toEqual([]);
+    expect((await page(who, { ...own, favorites: 'true' }, purchaser.userId)).items).toEqual([]);
     expect((await page(who, own, purchaser.userId)).items[0]?.isFavorite).toBe(false);
     // Üyenin çıkarması yöneticinin favorisini silmez.
     expect((await favorite('delete', who, productId, purchaser.userId)).status).toBe(204);

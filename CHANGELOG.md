@@ -86,3 +86,4 @@
 - F3.12b: perakendecinin web ürün ekranı (süzgeçler, kendi fiyatı, stok etiketi, "Daha çox" nextCursor ile), GET /browse/options, ürün formunda fiyat listesi görünürlük alanı, E2E-05 (kısmi)
 - F3.12c: perakendeci mobil ürün ekranı (süzgeçler, kendi fiyatı, stok etiketi)
 - F3.13: mobil barkod tarama (expo-camera, gtin ile ürün arama)
+- F3.14: favoriler (favorites tablosu, PUT/DELETE /favorites, Favorilərim süzgeci; web + mobil kalp)

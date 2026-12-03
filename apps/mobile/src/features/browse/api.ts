@@ -1,6 +1,6 @@
 // Perakendecinin ürün ekranı istekleri — mobil (F3.12c; openapi F3.12a/b uçları:
 // `/api/v1/browse/options`, `/api/v1/browse/products`, `/api/v1/catalog/categories`,
-// `/api/v1/catalog/brands`). Saf: istemci parametreyle gelir (test edilebilir, expo yok).
+// `/api/v1/catalog/brands`; F3.14 `PUT|DELETE /api/v1/favorites/{productId}`). Saf: istemci parametreyle gelir (test edilebilir, expo yok).
 // Yalnız `packages/api-client`; fiyat, görünürlük ve stok sunucuda hesaplanır.
 import type { ApiClient, components, paths } from '@b2b/api-client';
 import type { BrowseQueryParams } from '@b2b/shared';
@@ -74,4 +74,18 @@ export async function fetchBrandOptions(client: ApiClient, q: string): Promise<B
   });
   if (data === undefined) throw new BrowseError(error);
   return data;
+}
+
+/** F3.14 (US-045 AC2): ürünü favorilere ekler (`PUT`) veya çıkarır (`DELETE`); ikisi de 204. */
+export async function setFavorite(
+  client: ApiClient,
+  businessId: string,
+  productId: string,
+  favorite: boolean,
+): Promise<void> {
+  const options = { params: { header: header(businessId), path: { productId } } };
+  const { error, response } = favorite
+    ? await client.PUT('/api/v1/favorites/{productId}', options)
+    : await client.DELETE('/api/v1/favorites/{productId}', options);
+  if (!response.ok) throw new BrowseError(error);
 }

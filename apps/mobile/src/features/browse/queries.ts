@@ -1,10 +1,30 @@
-// Perakendecinin ürün ekranı sorguları — mobil (F3.12c). Salt okunur; değişiklik yok.
+// Perakendecinin ürün ekranı sorguları — mobil (F3.12c). Tek yazma F3.14 favori kalbi.
 import type { BrowseQueryParams } from '@b2b/shared';
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { mobileApi } from '../../lib/session';
-import { fetchBrandOptions, fetchBrowseOptions, fetchBrowseProducts, fetchCategories } from './api';
+import {
+  type BrowsePage,
+  fetchBrandOptions,
+  fetchBrowseOptions,
+  fetchBrowseProducts,
+  fetchCategories,
+  setFavorite,
+} from './api';
 import { type BarcodePage, fetchBarcodeFirstPage } from './barcode';
-import { nextBrowseCursor } from './browse-state';
+import { markFavorite, nextBrowseCursor } from './browse-state';
+
+type Pages<P> = InfiniteData<P> | undefined;
+
+function mapPages<P>(data: Pages<P>, map: (page: P) => P): Pages<P> {
+  return data === undefined ? data : { ...data, pages: data.pages.map(map) };
+}
 
 export const BROWSE_KEY = ['browse'] as const;
 
@@ -87,5 +107,42 @@ export function useBarcodeProducts(
     },
     getNextPageParam: (last) =>
       last.page.nextCursor === null ? undefined : { gtin: last.gtin, cursor: last.page.nextCursor },
+  });
+}
+
+/**
+ * F3.14 kalp düğmesi: kalp hemen döner (iyimser, liste ve barkod sonuçlarında); hata olursa eski
+ * hâline döner. Bitince listeler yenilenir ("Favorilərim" süzgecinde çıkarılan ürün düşer).
+ */
+export function useToggleFavorite(businessId: string | undefined) {
+  const client = useQueryClient();
+  const keys = [
+    [...BROWSE_KEY, 'products'],
+    [...BROWSE_KEY, 'barcode'],
+  ] as const;
+  return useMutation({
+    mutationFn: (input: { productId: string; favorite: boolean }) =>
+      setFavorite(mobileApi().client, businessId ?? '', input.productId, input.favorite),
+    onMutate: async (input) => {
+      const previous: [readonly unknown[], unknown][] = [];
+      for (const queryKey of keys) {
+        await client.cancelQueries({ queryKey });
+        previous.push(...client.getQueriesData({ queryKey }));
+      }
+      const mark = (page: BrowsePage) => markFavorite(page, input.productId, input.favorite);
+      client.setQueriesData<InfiniteData<BrowsePage>>({ queryKey: keys[0] }, (data) =>
+        mapPages(data, mark),
+      );
+      client.setQueriesData<InfiniteData<BarcodePage>>({ queryKey: keys[1] }, (data) =>
+        mapPages(data, (entry) => ({ ...entry, page: mark(entry.page) })),
+      );
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      for (const [key, data] of context?.previous ?? []) client.setQueryData(key, data);
+    },
+    onSettled: async () => {
+      await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
+    },
   });
 }

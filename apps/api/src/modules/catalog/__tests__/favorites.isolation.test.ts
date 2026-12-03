@@ -193,7 +193,9 @@ describe('F3.14 favoriler kiracı izolasyonu', () => {
     );
     const call = sql`select buyer_product_visible(${visibleProduct}::uuid)`;
     expect(
-      await errorCode(() => as(connected.businessId, connected.admin.userId, (tx) => tx.execute(call))),
+      await errorCode(() =>
+        as(connected.businessId, connected.admin.userId, (tx) => tx.execute(call)),
+      ),
     ).toBe('42501');
     expect(
       await errorCode(() => withPlatformTx({ userId: randomUUID() }, (tx) => tx.execute(call))),

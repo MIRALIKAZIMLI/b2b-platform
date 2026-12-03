@@ -21,7 +21,7 @@ import {
   pickLocalizedText,
 } from '@b2b/shared';
 import { useRouter } from 'expo-router';
-import { type ReactElement, useEffect, useMemo, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -49,7 +49,12 @@ import {
 } from './browse-state';
 import { type FilterDraft, FilterSheet } from './filter-sheet';
 import { BrowseProductCard } from './product-card';
-import { useBarcodeProducts, useBrowseOptions, useBrowseProducts } from './queries';
+import {
+  useBarcodeProducts,
+  useBrowseOptions,
+  useBrowseProducts,
+  useToggleFavorite,
+} from './queries';
 
 function InfoCard({
   title,
@@ -133,6 +138,7 @@ export function BrowseScreen() {
     branchId === undefined || barcode !== null ? undefined : browseQueryParams(branchId, filters);
   const browse = useBrowseProducts(businessId, params);
   const scan = useBarcodeProducts(businessId, branchId, barcode);
+  const favoriteToggle = useToggleFavorite(businessId);
   // Barkod modunda liste, sayfalama ve hata barkod sorgusundan gelir.
   const products = barcode === null ? browse : scan;
   const items =
@@ -156,6 +162,15 @@ export function BrowseScreen() {
     );
     return (code: string) => map.get(code) ?? code;
   }, [units.data, i18n.language]);
+
+  // Kart `memo`; işleyici sabit kalsın diye mutate'in kendisi (React Query'de kararlı) kullanılır.
+  const { mutate: mutateFavorite } = favoriteToggle;
+  const toggleFavorite = useCallback(
+    (productId: string, favorite: boolean) => {
+      mutateFavorite({ productId, favorite });
+    },
+    [mutateFavorite],
+  );
 
   const clearAll = () => {
     setDraft({ filters: EMPTY_BROWSE_FILTERS, brandName: '' });
@@ -362,7 +377,7 @@ export function BrowseScreen() {
               }}
             />
           );
-      } else if (products.isError) {
+      } else if (products.isError && products.data === undefined) {
         // Arama kapalıysa uyarı başlıkta; ayrıca hata kartı gösterilmez.
         empty = searchDown ? undefined : (
           <InfoCard
@@ -376,8 +391,14 @@ export function BrowseScreen() {
       } else if (items.length === 0 && !products.hasNextPage) {
         empty = (
           <InfoCard
-            title={t('browse.empty.no_results')}
-            body={t('browse.empty.no_results_hint')}
+            title={t(
+              draft.filters.favorites ? 'browse.favorites.empty' : 'browse.empty.no_results',
+            )}
+            body={t(
+              draft.filters.favorites
+                ? 'browse.favorites.empty_hint'
+                : 'browse.empty.no_results_hint',
+            )}
             {...(count > 0 || search !== ''
               ? { action: { label: t('browse.clear_all'), onPress: clearAll } }
               : {})}
@@ -397,7 +418,8 @@ export function BrowseScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FlatList
-        data={state === 'list' && !products.isError ? items : []}
+        // Sonraki sayfa hatasında yüklenmiş liste kalır (Müfettiş #98/#99 notu); altta yeniden dene.
+        data={state === 'list' && !(products.isError && products.data === undefined) ? items : []}
         keyExtractor={(item) => item.variantId}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -406,12 +428,17 @@ export function BrowseScreen() {
         ListEmptyComponent={loading ? <ActivityIndicator style={styles.loader} /> : empty}
         renderItem={({ item }) => (
           <View style={products.isPlaceholderData ? styles.stale : undefined}>
-            <BrowseProductCard item={item} unitLabel={unitText(item.salesUnit)} />
+            <BrowseProductCard
+              item={item}
+              unitLabel={unitText(item.salesUnit)}
+              onToggleFavorite={toggleFavorite}
+            />
           </View>
         )}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
           if (
+            !products.isFetchNextPageError &&
             shouldLoadMore({
               hasNextPage: products.hasNextPage,
               isFetchingNextPage: products.isFetchingNextPage,
@@ -422,7 +449,20 @@ export function BrowseScreen() {
           }
         }}
         ListFooterComponent={
-          footer === 'loading' ? (
+          products.isFetchNextPageError && items.length > 0 ? (
+            <InfoCard
+              tone="error"
+              body={t(`errors.${browseErrorCode(products.error)}`)}
+              action={{
+                label: t('browse.mobile.retry'),
+                onPress: () => void products.fetchNextPage(),
+              }}
+            />
+          ) : favoriteToggle.isError ? (
+            <Text style={styles.favoriteError} accessibilityRole="alert">
+              {t('browse.favorites.error')}
+            </Text>
+          ) : footer === 'loading' ? (
             <ActivityIndicator style={styles.loader} />
           ) : footer === 'search_further' ? (
             <Pressable
@@ -598,4 +638,11 @@ const styles = StyleSheet.create({
   },
   secondaryText: { fontSize: 14, fontWeight: '600', color: colors.text },
   loader: { marginTop: space.xl },
+  favoriteError: {
+    marginTop: space.md,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.danger,
+  },
 });

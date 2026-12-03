@@ -6,7 +6,7 @@
 // - Kategori: seçili satır + dokununca açılan ağaç listesi ("Üst › Alt", girintili).
 // - Marka: arama kutusu + en çok 8 sonuç; seçilen marka "×" ile kaldırılan çip.
 // - Fiyat aralığı: iki ondalık kutu; hata kutunun altında (web ile aynı `browsePriceErrors`).
-// - Stokta olanlar, yeni eklenenler: anahtar (Switch). Tüm satırlar ≥44 pt, basınca geri bildirim.
+// - Favorilərim (F3.14), stokta olanlar, yeni eklenenler: anahtar (Switch). Tüm satırlar ≥44 pt, basınca geri bildirim.
 import {
   type BrowseFilters,
   browsePriceErrors,
@@ -180,6 +180,13 @@ export function FilterSheet({
             </Section>
 
             <Section title={t('browse.filter.more')}>
+              <Toggle
+                label={t('browse.favorites.filter')}
+                value={filters.favorites}
+                onChange={(favorites) => {
+                  edit({ favorites });
+                }}
+              />
               <Toggle
                 label={t('browse.filter.in_stock')}
                 value={filters.inStock}
