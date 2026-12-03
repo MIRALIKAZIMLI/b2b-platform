@@ -3072,8 +3072,13 @@ export interface paths {
          *     uygunluktur (en iyi eşleşme önce); diğer süzgeçler aynen geçerlidir. Bir aramada en çok
          *     `catalog.search_max_hits` aday sayfalanır. `q` modundaki `nextCursor` yalnız aynı `q` ile
          *     geçerlidir (aksi `422`, `cursor`: `invalid`); sayfa `limit`'ten kısa dönebilir. İndeks erişilemezse
-         *     `503 SEARCH_UNAVAILABLE` (`q`'suz liste etkilenmez). `purchasedBefore` (F4.6, V1) ve `favorites`
-         *     (F3.14) henüz kayıt olmadığından `true` iken boş liste döner; `isFavorite` her zaman `false`.
+         *     `503 SEARCH_UNAVAILABLE` (`q`'suz liste etkilenmez). `purchasedBefore` (F4.6, V1) henüz kayıt
+         *     olmadığından `true` iken boş liste döner.
+         *
+         *     `favorites` (F3.14, US-045 AC2): `true` iken yalnız çağıran kullanıcının bu işletmedeki favori
+         *     ürünleri; diğer süzgeçler ve `q` aynen geçerlidir. Favori ürün de görünürlük kuralından geçer:
+         *     bağlantısı biten toptancının veya yayından kalkan ürünün favorisi görünmez (kayıt silinmez, S1 = A).
+         *     `isFavorite`: ürün çağıran kullanıcının favorisinde mi (favori kullanıcıya özeldir).
          */
         get: {
             parameters: {
@@ -3180,7 +3185,12 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Favorilere ekle (US-045) */
+        /**
+         * Favorilere ekle (US-045)
+         * @description F3.14. İzin `catalog.browse` (yetenek `buyer`); toptancı `403`. Favori kullanıcıya özeldir (aynı
+         *     işletmenin başka üyesi görmez) ve ürün düzeyindedir. Yalnız çağırana görünen ürün eklenir;
+         *     görünmeyen veya olmayan ürün aynı `404` (R26). Tekrar eklemek `204`. Sınır yok (S2 = A).
+         */
         put: {
             parameters: {
                 query?: never;
@@ -3201,10 +3211,16 @@ export interface paths {
                     };
                     content?: never;
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         post?: never;
-        /** Favorilerden çıkar */
+        /**
+         * Favorilerden çıkar
+         * @description F3.14. İzin `catalog.browse`. Favoride değilse de `204`.
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -3225,6 +3241,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         options?: never;

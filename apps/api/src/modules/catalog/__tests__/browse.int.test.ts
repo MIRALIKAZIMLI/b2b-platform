@@ -381,12 +381,11 @@ describe('F3.12a perakendecinin ürün listesi (entegrasyon)', () => {
       branded.variantId,
     ]);
     expect((await page(who, { ...own, gtin: '1234567890128' })).items).toEqual([]);
-    // V1 / F3.14: kayıt yok, boş liste.
+    // V1: sipariş kaydı yok (F4.6), boş liste. Favoriler F3.14'te (favorites.int.test.ts).
     expect(await page(who, { ...own, purchasedBefore: 'true' })).toEqual({
       items: [],
       nextCursor: null,
     });
-    expect(await page(who, { ...own, favorites: 'true' })).toEqual({ items: [], nextCursor: null });
   });
 
   it('F3.12a-AC2 sıralama en yeni önce; imleç tekrarsız devam eder; fiyat süzgecinde sayfa kısa dönebilir', async () => {
@@ -762,7 +761,7 @@ describe('F3.12a perakendecinin ürün listesi (entegrasyon)', () => {
       `select has_function_privilege('app_user', 'browse_visible_variants(uuid)', 'EXECUTE') as helper,
               has_function_privilege('app_user', 'buyer_browse_sellers()', 'EXECUTE') as sellers,
               has_function_privilege('app_user',
-                'buyer_visible_products(uuid[], uuid, uuid, text, timestamptz, boolean, timestamptz, uuid, int, uuid[])',
+                'buyer_visible_products(uuid[], uuid, uuid, text, timestamptz, boolean, timestamptz, uuid, int, uuid[], boolean)',
                 'EXECUTE') as products,
               has_function_privilege('app_user', 'buyer_price_inputs(uuid[], timestamptz)', 'EXECUTE')
                 as prices`,

@@ -13,6 +13,9 @@ import { BrowseService } from './browse.service';
 import { CategoriesRepository } from './categories.repository';
 import { CatalogProcessor } from './catalog.processor';
 import { CategoriesService } from './categories.service';
+import { FavoritesController } from './favorites.controller';
+import { FavoritesRepository } from './favorites.repository';
+import { FavoritesService } from './favorites.service';
 import { BullCatalogJobs, CatalogJobs } from './jobs/catalog-jobs';
 import { ResizeImageJob } from './jobs/resize-image.job';
 import { ProductImportLookup } from './product-import-lookup';
@@ -32,7 +35,7 @@ import { UnitsService } from './units.service';
 
 /**
  * Katalog (c4 §2 `catalog`): F3.1 birim kataloğu; F3.2a kategori, marka, faaliyet alanı yönetimi ve
- * toptancının marka talebi. F3.3a toptancının ürün, varyant ve ambalaj uçları; F3.4a ürün görselleri; F3.12a perakendecinin ürün listesi
+ * toptancının marka talebi. F3.3a toptancının ürün, varyant ve ambalaj uçları; F3.4a ürün görselleri; F3.12a perakendecinin ürün listesi; F3.14 favoriler
  * (fiyat `BROWSE_PRICE_PORT` ile pricing'den). Admin yazma uçları platform-admin modülünde (`withPlatformTx` yalnız
  * orada açılır); kurallar ve audit burada.
  */
@@ -44,6 +47,7 @@ import { UnitsService } from './units.service';
     ProductsController,
     ProductImagesController,
     BrowseController,
+    FavoritesController,
   ],
   providers: [
     UnitsRepository,
@@ -59,6 +63,8 @@ import { UnitsService } from './units.service';
     ProductImagesService,
     BrowseRepository,
     BrowseService,
+    FavoritesRepository,
+    FavoritesService,
   ],
   exports: [UnitsService, CategoriesService, BrandsService, ActivityTypesAdminService],
 })

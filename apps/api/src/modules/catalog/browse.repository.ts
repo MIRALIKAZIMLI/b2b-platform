@@ -44,6 +44,8 @@ export interface BrowseFilter {
   readonly inStock: boolean | undefined;
   /** F3.12a2: arama adayları (en çok 101); verilirse yalnız bunlardan görünür olanlar döner. */
   readonly variantIds?: readonly string[];
+  /** F3.14: yalnız çağıran kullanıcının bu işletmedeki favori ürünleri. */
+  readonly favoritesOnly?: boolean;
 }
 
 export interface BrowseCursor {
@@ -141,7 +143,8 @@ export class BrowseRepository {
                ${cursor?.at ?? null}::timestamptz,
                ${cursor?.variantId ?? null}::uuid,
                ${limit}::int,
-               ${filter.variantIds === undefined ? sql`null::uuid[]` : uuidArray(filter.variantIds)}
+               ${filter.variantIds === undefined ? sql`null::uuid[]` : uuidArray(filter.variantIds)},
+               ${filter.favoritesOnly === true}::boolean
              ) f`);
     return result.rows.map((row) => ({
       productId: row.product_id,
