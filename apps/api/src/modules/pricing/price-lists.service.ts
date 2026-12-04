@@ -26,6 +26,7 @@ import {
   UNIT_PRICE_SCALE,
 } from '../../core/money';
 import type { TenantContext } from '../../core/tenant-context';
+import { BranchPricingService } from './branch-pricing.service';
 import { BuyerPriceLoader } from './buyer-price.loader';
 import { PriceListStateMachine } from './price-list.state-machine';
 import {
@@ -74,6 +75,7 @@ export class PriceListsService {
     @Inject(Clock) private readonly clock: Clock,
     @Inject(IdGenerator) private readonly ids: IdGenerator,
     @Inject(BuyerPriceLoader) private readonly prices: BuyerPriceLoader,
+    @Inject(BranchPricingService) private readonly branches: BranchPricingService,
   ) {}
 
   /** `GET /price-lists`: önce varsayılan, sonra aktifler, ada göre. */
@@ -313,7 +315,8 @@ export class PriceListsService {
    * `GET /prices/explain` (US-034 AC5): bir alıcı için fiyat ve kaynağı. Aktif bağlantı yoksa 404;
    * `assigned` kapsamlı üye yalnız kendisine atanmış müşteriyi görür (404). Kaynaklar: müşteri
    * fiyatı (F3.7a), atanmış liste (aktifse) ve varsayılan liste (`BuyerPriceLoader`); F3.9: `qty` ile
-   * ulaşılan kademe indirimi (verilmezse miktar 1).
+   * ulaşılan kademe indirimi (verilmezse miktar 1). F3.8: `branchId` perakendecinin şubesi olmalı (aksi
+   * 404; R31); şube fiyatı (anahtar açıksa) ve şube indirimi de uygulanır.
    */
   async explain(tenant: TenantContext, query: PriceExplainQuery): Promise<PriceExplanationView> {
     return await withTenantTx(tenant, async (tx) => {
@@ -328,11 +331,20 @@ export class PriceListsService {
       }
       const owned = await this.repository.ownedPackagingIdsTx(tx, sellerId, [query.packagingId]);
       if (!owned.has(query.packagingId)) throw new DomainError('NOT_FOUND');
+      if (
+        query.branchId !== undefined &&
+        (await this.branches.branchTx(tx, query.buyerId, query.branchId)) === undefined
+      ) {
+        throw new DomainError('NOT_FOUND');
+      }
 
       const prices = await this.prices.loadTx(tx, {
         sellerId,
         buyerId: query.buyerId,
         priceListId: connection.priceListId,
+        ...(query.branchId === undefined
+          ? {}
+          : { branchId: query.branchId, branchPricingEnabled: connection.branchPricingEnabled }),
         packagingIds: [query.packagingId],
         now: this.clock.now(),
         ...(query.qty === undefined ? {} : { qty: query.qty }),

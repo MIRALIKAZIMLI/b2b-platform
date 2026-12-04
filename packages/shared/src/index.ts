@@ -27,6 +27,7 @@ export * from './products';
 export * from './product-form';
 export * from './seller-setup';
 export * from './branches';
+export * from './branch-pricing';
 export * from './settings';
 export * from './stock';
 export * from './team';

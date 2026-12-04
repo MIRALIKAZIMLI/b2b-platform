@@ -37,7 +37,7 @@ Her istek işleminin başında uygulama `SET LOCAL app.business_id = '<uuid>'` �
 **Ek RLS kuralları:**
 
 - `withSystemTx` yalnızca bağlamsız sistem okumaları (ayar, worker) içindir; kiracı verisi göremez: `app.business_id`, `app.user_id` ve `app.is_platform` boştur, T/P/U tablolarında 0 satır döner. S tablolarına yalnızca `SECURITY DEFINER` fonksiyonlarla erişir (F1.4a).
-- Platform bağlamı (`app.is_platform = true`) `orders`, `order_items`, `ledger_entries`, `payments`, `price_lists`, `price_list_items`, `customer_prices`, `tier_prices` (F3.9) tablolarında **yazma** iznine sahip değildir (US-016 AC5). F3.3a (R39): `products`, `product_variants`, `product_packaging`, `product_visibility` ve F3.4a'da `product_images`, F3.5a'da `import_jobs` da bu listededir (platform yalnız okur).
+- Platform bağlamı (`app.is_platform = true`) `orders`, `order_items`, `ledger_entries`, `payments`, `price_lists`, `price_list_items`, `customer_prices`, `branch_discounts` (F3.8), `tier_prices` (F3.9) tablolarında **yazma** iznine sahip değildir (US-016 AC5). F3.3a (R39): `products`, `product_variants`, `product_packaging`, `product_visibility` ve F3.4a'da `product_images`, F3.5a'da `import_jobs` da bu listededir (platform yalnız okur).
 - T tablolarında kiracı politikasının yanında ayrı bir platform politikası bulunur: `current_setting('app.is_platform', true) = 'true'` iken USING ve WITH CHECK (c4-component §7; `withPlatformTx` `app.business_id`'yi boş bıraktığı için kiracı politikası platforma 0 satır gösterir). İlk uygulama F1.7 (`businesses` grubu). US-016 AC5 listesindeki tablolara bu politika **asla** eklenmez. F2.18: `pnpm check-rls` bu listeyi (`PLATFORM_WRITE_FORBIDDEN_TABLES`, `check-rls.ts`) denetler: listedeki tabloda `app.is_platform` geçen veya kiracı koşulu taşımayan yazma politikası (INSERT, UPDATE, DELETE, FOR ALL) CI'ı kırar; tablo henüz yoksa kural atlanır.
 - Alıcı, satıcının ürün ve fiyat tablolarını yalnızca **aktif bağlantı** varsa okuyabilir: bu sorgular `catalog` modülünün `buyer_visible_products` fonksiyonu (ve F3.12a fiyat girdileri için `buyer_price_inputs`) üzerinden yapılır; perakendeci bağlamdan alınır, fonksiyon aktif bağlantıyı kontrol eder.
 
@@ -829,7 +829,7 @@ PK: `(price_list_id, packaging_id, valid_from)`. Geçerli fiyat: `valid_from ≤
 | --- | --- | --- | --- |
 | seller_id | uuid | FK businesses | |
 | buyer_id | uuid | FK businesses | Perakendeci; yalnız aktif bağlantıda yazılır (US-035 AC1, R30) |
-| branch_id | uuid | null | **F3.8'de eklenecek**: null = müşteri fiyatı; dolu = şube fiyatı (yalnızca `connections.branch_pricing_enabled`) |
+| branch_id | uuid | null; bileşik FK `(buyer_id, branch_id) → branches(business_id, id)` | F3.8: null = müşteri fiyatı; dolu = şube fiyatı (yalnız `connections.branch_pricing_enabled` iken uygulanır, P4/P5) |
 | packaging_id | uuid | FK `(packaging_id, seller_id) → product_packaging(id, seller_id)` ON DELETE CASCADE | Fiyat satış birimi başınadır (liste satırlarıyla aynı) |
 | unit_price | numeric(14,4) | ≥ 0 | |
 | valid_from | timestamptz | not null | Gün, toptancının `businesses.timezone`'unda 00:00 veya hemen (F3.6a K4 ile aynı) |
@@ -838,17 +838,27 @@ PK: `(price_list_id, packaging_id, valid_from)`. Geçerli fiyat: `valid_from ≤
 
 F3.7a (`0039_customer_prices.sql`): PK `(seller_id, buyer_id, packaging_id, valid_from)`; F3.8 `branch_id`'yi ekleyince benzersizlik `(seller_id, buyer_id, coalesce(branch_id, …), packaging_id, valid_from)` olur. Geçerli fiyat: `valid_from ≤ now()` olan en büyük `valid_from`; geçerli olmuş satırın fiyatı değişmez, henüz geçerli olmayanın `unit_price`'ı güncellenir. Kaldırma (kullanıcı kararı S1 = A): bir ambalajın bu perakendecideki bütün satırları silinir (`DELETE /customer-prices`, audit `customer_price.removed`). Bağlantı biterse satırlar kalır (S3 = A); perakendeci bağlantısızken hiçbir fiyat görmez. RLS: `customer_prices_tenant` (FOR ALL, `seller_id`), `customer_prices_platform_select`; perakendeciye politika yok (alıcı fiyatı yalnız `PriceResolver` üzerinden). `app_user` SELECT, INSERT, UPDATE (`unit_price`), DELETE. Arşiv (R40): `businesses.status` `archived` olunca migrator sahipli DEFINER tetikleyici `businesses_archived_clear_customer_prices` o perakendecinin bütün satırlarını siler (admin arşivi, 180. gün arşivi ve `business_purge_rows` önce `archived` yazar); yalnız migrator'a açık `customer_prices_definer_select` ve `customer_prices_definer_archive` (DELETE) politikaları. İndeks `(packaging_id)` (ambalaj silinince FK kaskadı) ve `(buyer_id)` (arşiv); kiracı sorguları PK önekini `(seller_id, buyer_id, …)` kullanır. F3.7b (`0040_customer_prices_archive_guard.sql`, Müfettiş 30 not 1): arşiv tetikleyicisi silmeden önce perakendecinin aktif bağlantı satırlarını `FOR NO KEY UPDATE` kilitler (yazım bağlantıyı `FOR SHARE` tutar; süren yazım biter, silme onu da görür; kilit sırası her iki yolda bağlantı → fiyat, tablo kilidi yok); migrator sahipli DEFINER `customer_prices_buyer_guard` (BEFORE INSERT) arşivli perakendeciye yazımı `55000` ile reddeder (uç 404, içe aktarma `CONNECTION_INACTIVE`). Excel ile yazılan fiyatlar da parti başına `customer_price.set` audit'i bırakır (`after.importJobId`).
 
-#### `branch_discounts` (T)
+F3.8a (`0047_branch_pricing.sql`; US-036 AC1, kullanıcı kararları S1–S5 = A): PK kalktı, yerine `customer_prices_key` = `UNIQUE NULLS NOT DISTINCT (seller_id, buyer_id, branch_id, packaging_id, valid_from)`; kiracı sorguları bu önekle. Müşteri fiyatı sorguları `branch_id IS NULL`, şube fiyatı sorguları `branch_id = …` ile süzer. Şube fiyatı `PUT /customer-prices` + `branchId` ile yazılır (plan hakkı `feature.branch_pricing`, aktif bağlantı, perakendecinin aktif şubesi, bağlantıda anahtar açık); anahtar kapanınca satırlar silinmez, yok sayılır. Audit `branch_price.set` / `branch_price.removed` (`branchId` ile). Arşiv tetikleyicisi bütün satırları (şube fiyatları dahil) siler.
+
+#### `branch_discounts` (T: `seller_id`)
 
 | Alan | Tip | Kısıt | Not |
 | --- | --- | --- | --- |
-| seller_id | uuid | | |
-| buyer_id | uuid | | |
-| branch_id | uuid | | |
-| target | text | `all` / `brand` / `category` | |
-| brand_id, category_id | uuid | null | |
+| id | uuid | PK | |
+| seller_id | uuid | FK businesses | |
+| buyer_id | uuid | FK businesses | Perakendeci; yalnız aktif bağlantıda yazılır (R30) |
+| branch_id | uuid | bileşik FK `(buyer_id, branch_id) → branches(business_id, id)` | |
+| target | text | `all` / `brand` / `category` | CHECK: `brand` ↔ yalnız `brand_id`, `category` ↔ yalnız `category_id`, `all` ↔ ikisi boş |
+| brand_id, category_id | uuid | null; FK brands / categories | Kategori kuralı alt kategorileri kapsar (S2 = A) |
 | percent | numeric(5,2) | 0 < x ≤ 100 | |
-| valid_from, valid_to | timestamptz | valid_to null | |
+| valid_from | timestamptz | not null | Hemen veya ileri gün 00:00 (toptancının saat dilimi) |
+| valid_to | timestamptz | null; `> valid_from` | Hariç sınır: son günün ertesi 00:00; null = süresiz (S4 = A) |
+| created_at, updated_at | timestamptz | | |
+| created_by | uuid | null | |
+
+F3.8a (`0047_branch_pricing.sql`; US-036 AC2, D3, ADR-0019): `branch_discounts_rule_key` = `UNIQUE NULLS NOT DISTINCT (seller_id, buyer_id, branch_id, target, brand_id, category_id)` (aynı şube + hedef için tek kural). Şube fiyatı anahtarından bağımsızdır (D3). Uygulama: `branch_discount_matches(p_seller, p_buyer, p_branch, p_packaging_ids, p_now)` (SECURITY INVOKER, çağıranın politikalarıyla; satıcı açıklaması ve `buyer_price_inputs` aynı tanımı kullanır) şubeye `p_now` anında uyan her kuralın yüzdesini döner (hedef `all`, ürünün markası veya kategorisi ya da üst kategorileri); en büyüğü uygulanır, toplanmaz (S1 = A); kademeden sonra (`PriceResolver`). RLS: `branch_discounts_tenant` (FOR ALL, `seller_id`), `branch_discounts_platform_select`; perakendeciye politika yok; yalnız migrator'a açık `branch_discounts_definer_select` ve `branch_discounts_definer_archive`. `app_user` SELECT, INSERT, DELETE, UPDATE (`percent`, `valid_to`, `updated_at`). Arşiv (R40): migrator sahipli DEFINER tetikleyici `businesses_archived_clear_branch_discounts` (0040 ile aynı kilit sırası); arşivli perakendeciye yazım `customer_prices_buyer_guard` fonksiyonunu kullanan `branch_discounts_buyer_guard` ile `55000`. İndeks `(buyer_id)`. Plan hakkı `feature.branch_pricing` yazımda (S3 = A); hak kaybında var olan kurallar çalışır, yalnız oluşturma ve değiştirme kapanır, kaldırma serbest (S5 = A). Audit `branch_discount.created/updated/removed`.
+
+**Şube okuması (R31):** `branches` sınıfı `rls:T,D`; yalnız migrator'a açık `branches_definer_select`. `connection_buyer_branches(p_buyer_id)` (migrator sahipli DEFINER, `directory_assert_caller` ile onaylı aktif toptancı) yalnız çağıranın **aktif bağlantısı** olan perakendecinin şubelerinden `id, name, region_id, status` döner. `buyer_price_inputs(p_packaging_ids, p_now, p_branch_id DEFAULT NULL)`: şube çağıranın aktif şubesi değilse yok sayılır; yeni türler `branch` (bağlantıda anahtar açıkken) ve `branch_discount` (`discount_percent`).
 
 #### `tier_prices` (T: `seller_id`)
 

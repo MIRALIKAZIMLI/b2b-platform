@@ -2215,8 +2215,9 @@ export interface paths {
          * @description İzin `connections.terms.manage` (yalnız `seller`, kapsam `all`; temsilci yalnız görür). Kısmi güncelleme,
          *     en az bir alan. Alıcı bu koşulları hiçbir yoldan değiştiremez (veritabanı bekçisi de reddeder). F3.6a:
          *     `priceListId` satıcının aktif fiyat listesi veya `null` (varsayılan liste); başka satıcının veya arşivli
-         *     liste `422` (`priceListId: [invalid_price_list]`). Şube fiyatı F3.8'e kadar kapalı: `branchPricingEnabled`
-         *     yalnız `false`. Temsilci satıcının aktif üyesi olmalı (`422`). Başka işletmenin bağlantısı `404`; iptal edilmiş
+         *     liste `422` (`priceListId: [invalid_price_list]`). F3.8: `branchPricingEnabled: true` plan hakkı
+         *     `feature.branch_pricing` ister (yoksa `403 ENTITLEMENT_LIMIT_REACHED`, `details.key`); kapatmak her zaman
+         *     serbesttir (şube fiyatları silinmez, yok sayılır; P4). Temsilci satıcının aktif üyesi olmalı (`422`). Başka işletmenin bağlantısı `404`; iptal edilmiş
          *     bağlantı `409 INVALID_STATE_TRANSITION`. Audit `connection.terms_updated`. Idempotency-Key gerekmez (PATCH).
          */
         patch: {
@@ -3053,7 +3054,9 @@ export interface paths {
          *     ürünün kategorisi ve bütün üst kategorileri aktif (Müfettiş N5); görünürlük kuralı (bölge VEYA etkin
          *     fiyat listesi, `ProductVisibilityInput`). Her varyant tek satır, en küçük satış birimiyle (S1 = A;
          *     diğer satış birimleri sepette, F4.1). Fiyat `PriceResolver` ile, miktar 1 satış birimi; liste adı
-         *     dönmez (V10). Fiyatsız varyant `price.source = none` ile listelenir (V7).
+         *     dönmez (V10). Fiyatsız varyant `price.source = none` ile listelenir (V7). F3.8: fiyat seçilen `branchId`
+         *     için çözülür: bağlantıda şube fiyatı açıksa o şubenin şube fiyatı (`source = branch_price`), şubeye uyan
+         *     şube indirimi `branchDiscountPercent` alanında ayrı döner (US-036 AC2; birden çok kural uyarsa en büyüğü).
          *
          *     `branchId`: çağıranın aktif şubesi olmalı; `branch` kapsamlı üye yalnız kendi şubesi (aksi `403`),
          *     bilinmeyen şube `404`. `sellerId` (tekrarlı, en çok 50) yalnız bağlantı kümesini daraltır; bağlantısız
@@ -3499,12 +3502,14 @@ export interface paths {
          * @description F3.7a. İzin `pricing.view`; `assigned` kapsamlı üye (temsilci) yalnız kendisine atanmış aktif bağlantının
          *     müşterisini görür (aksi 404). Müşteri fiyatı olan her ambalaj seviyesi için şu an geçerli fiyat ve henüz
          *     geçerli olmayan fiyatlar, SKU ve ürün adıyla. Bağlantı bittiyse fiyatlar saklanır (S3 = A) ve listelenir.
-         *     Sayfalama ambalaj kimliğine göre (`cursor` = son `packagingId`). Şube fiyatı (`branchId`) F3.8.
+         *     Sayfalama ambalaj kimliğine göre (`cursor` = son `packagingId`). F3.8: `branchId` verilirse o şubenin
+         *     şube fiyatları (yalnız aktif bağlantıda ve perakendecinin şubesiyse; aksi `404`, R31).
          */
         get: {
             parameters: {
                 query: {
                     buyerId: string;
+                    branchId?: string;
                     cursor?: components["parameters"]["Cursor"];
                     limit?: components["parameters"]["Limit"];
                 };
@@ -3539,8 +3544,14 @@ export interface paths {
          *     perakendecide liste fiyatının yerine geçer (ADR-0019). `validFrom` kuralları `PUT /price-lists/{id}/items`
          *     ile aynı: verilmezse hemen, verilirse yarın veya sonraki gün toptancının saat diliminde 00:00 (bugün veya
          *     geçmiş `422`); bekleyen fiyat aynı günle güncellenir, geçerli olmuş fiyat değişmez. Ambalaj aynı satıcının
-         *     olmalı (`422`, `items.<i>.packagingId: [not_found]`). `branchId` F3.8'e kadar kabul edilmez (`422`).
-         *     Audit `customer_price.set` (alıcı, gün, ambalaj başına önceki ve yeni fiyat).
+         *     olmalı (`422`, `items.<i>.packagingId: [not_found]`). Audit `customer_price.set` (alıcı, gün, ambalaj
+         *     başına önceki ve yeni fiyat).
+         *
+         *     F3.8 (US-036 AC1): `branchId` verilirse **şube fiyatı** yazılır; perakendecinin o şubesinde müşteri
+         *     fiyatının ve listelerin önüne geçer (ADR-0019), yalnız bağlantıda şube fiyatı açıkken uygulanır (P4/P5).
+         *     Sıra: plan hakkı `feature.branch_pricing` (`403 ENTITLEMENT_LIMIT_REACHED`, S3 = A), aktif bağlantı
+         *     (`404`), şube perakendecinin aktif şubesi (`422`, `branchId: [not_found | inactive]`), bağlantıda şube
+         *     fiyatı açık (`422`, `branchId: [branch_pricing_disabled]`). Audit `branch_price.set` (`after.branchId`).
          */
         put: {
             parameters: {
@@ -3556,6 +3567,11 @@ export interface paths {
                     "application/json": {
                         /** Format: uuid */
                         buyerId: string;
+                        /**
+                         * Format: uuid
+                         * @description F3.8: şube fiyatı
+                         */
+                        branchId?: string;
                         /**
                          * Format: date
                          * @description YYYY-MM-DD; toptancının saat diliminde 00:00
@@ -3594,12 +3610,15 @@ export interface paths {
          * @description F3.7a. İzin `pricing.manage`. Bir ambalaj seviyesinin bu perakendecideki bütün müşteri fiyatı satırları
          *     (geçerli ve ileri tarihli) silinir; perakendeci yeniden liste fiyatını görür. Eski siparişler etkilenmez
          *     (fiyat siparişe kopyalanır, ADR-0019). Bağlantı durumu aranmaz (saklanan fiyat bağlantı bittikten sonra da
-         *     kaldırılabilir). Kaldırılacak satır yoksa 404. Audit `customer_price.removed` (silinen fiyatlar).
+         *     kaldırılabilir). Kaldırılacak satır yoksa 404. Audit `customer_price.removed` (silinen fiyatlar). F3.8:
+         *     `branchId` verilirse yalnız o şubenin şube fiyatları kaldırılır (plan hakkı aranmaz, S5 = A; audit
+         *     `branch_price.removed`).
          */
         delete: {
             parameters: {
                 query: {
                     buyerId: string;
+                    branchId?: string;
                     packagingId: string;
                 };
                 header: {
@@ -3631,18 +3650,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/branch-discounts": {
+    "/api/v1/branch-pricing": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Şube indirimleri */
+        /**
+         * Perakendecinin şubeleri ve şube fiyatlandırma durumu (F3.8, US-036; R31)
+         * @description F3.8a. İzin `pricing.view`; `assigned` kapsamlı üye (temsilci) yalnız kendisine atanmış müşteriyi görür.
+         *     Perakendeciyle **aktif bağlantı** yoksa `404`. Şubeler `connection_buyer_branches` D fonksiyonundan: yalnız
+         *     kimlik, ad, bölge ve durum. `branchPricingEnabled` bağlantının şube fiyatı anahtarı; `entitled` toptancının
+         *     planında `feature.branch_pricing` olup olmadığı (yoksa şube fiyatı ve indirimi yazılamaz; var olanlar
+         *     çalışmaya devam eder, S5 = A).
+         */
         get: {
             parameters: {
-                query?: {
-                    buyerId?: string;
+                query: {
+                    buyerId: string;
                 };
                 header: {
                     "X-Business-Id": components["parameters"]["BusinessId"];
@@ -3652,17 +3678,83 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Liste */
+                /** @description Şubeler ve durum */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["BranchPricing"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
             };
         };
         put?: never;
-        /** Şube indirimi oluştur (US-036) */
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branch-discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bir perakendecinin şube indirimleri (US-036 AC2)
+         * @description F3.8a. İzin `pricing.view`; temsilci yalnız atandığı müşteri. Aktif bağlantı yoksa `404`. `branchId`
+         *     verilirse yalnız o şube. Sıra: şube, hedef, başlangıç. `state` kuralın şu anki durumu.
+         */
+        get: {
+            parameters: {
+                query: {
+                    buyerId: string;
+                    branchId?: string;
+                };
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kurallar */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["BranchDiscount"][];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Şube indirimi oluştur (US-036 AC2)
+         * @description F3.8a. İzin `pricing.manage`. Şube fiyatı anahtarından bağımsızdır (D3). Hedef `all` (tüm ürünler),
+         *     `brand` (`brandId` zorunlu) veya `category` (`categoryId` zorunlu; alt kategoriler dahil, S2 = A); diğer
+         *     kimlik verilemez (`422`). Yüzde `0 < x ≤ 100`. İndirim perakendecinin o şubedeki fiyatına kademeden sonra
+         *     uygulanır ve ayrı alan olarak döner (`branchDiscountPercent`, ADR-0019); bir ürüne birden çok kural uyarsa
+         *     en büyük yüzde uygulanır, toplanmaz (S1 = A). Günler toptancının saat diliminde (S4 = A): `validFrom`
+         *     verilmezse hemen, verilirse yarın veya sonrası 00:00 (`must_be_future_day`); `validTo` son gün (dahil;
+         *     ertesi gün 00:00'da biter), verilmezse süresiz, başlangıçtan önce olamaz (`before_valid_from`).
+         *     Ön koşullar (sıra): plan hakkı `feature.branch_pricing` (`403 ENTITLEMENT_LIMIT_REACHED`, S3 = A), aktif
+         *     bağlantı (`404`; satır `FOR SHARE`), şube perakendecinin aktif şubesi (`422`, `branchId: [not_found |
+         *     inactive]`), marka/kategori aktif (`422`, `brandId|categoryId: [not_found]`). Aynı şube ve hedef için ikinci
+         *     kural `422` (`target: [duplicate]`). Audit `branch_discount.created`.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3672,7 +3764,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": components["schemas"]["BranchDiscountInput"];
                 };
@@ -3683,14 +3775,104 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["BranchDiscount"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branch-discounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Şube indirimini kaldır
+         * @description F3.8a. İzin `pricing.manage`. Bağlantı ve plan hakkı aranmaz (S5 = A: hak kaybında temizlenebilir).
+         *     Başka satıcının veya olmayan kural `404`. Audit `branch_discount.removed`.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kaldırıldı */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Şube indirimini değiştir (yüzde, bitiş günü)
+         * @description F3.8a. İzin `pricing.manage`. Hedef, şube ve başlangıç değişmez (silip yeniden oluşturulur). Ön koşullar
+         *     oluşturma ile aynı (plan hakkı yoksa değiştirilemez, S5 = A). `validTo: null` süresiz yapar. Başka
+         *     satıcının kuralı `404`. Audit `branch_discount.updated` (önce/sonra).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BranchDiscountUpdate"];
+                };
+            };
+            responses: {
+                /** @description Güncellendi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BranchDiscount"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
         trace?: never;
     };
     "/api/v1/tier-prices": {
@@ -3799,8 +3981,9 @@ export interface paths {
         /**
          * Bir alıcı için fiyatın kaynağını göster (US-034 AC5)
          * @description F3.6a. İzin `pricing.view`; `assigned` kapsamlı üye (temsilci) yalnız kendisine atanmış müşteriyi görür.
-         *     Alıcıyla aktif bağlantı yoksa `404`. Sıra ADR-0019; kaynaklar müşteri fiyatı (F3.7a), atanmış liste ve
-         *     varsayılan liste (şube fiyatı ve indirimi F3.8). `branchId` F3.8'e kadar yok sayılır. F3.9: `qty` satış birimi
+         *     Alıcıyla aktif bağlantı yoksa `404`. Sıra ADR-0019; kaynaklar şube fiyatı (F3.8), müşteri fiyatı (F3.7a),
+         *     atanmış liste ve varsayılan liste. F3.8: `branchId` perakendecinin şubesi olmalı (aksi `404`, R31); şube
+         *     fiyatı yalnız bağlantıda açıkken (P4/P5), şube indirimi `branchDiscountPercent` (kademeden sonra, P8). F3.9: `qty` satış birimi
          *     cinsinden miktar (verilmezse 1); miktar bir kademeye ulaşırsa `tierDiscountPercent` dolu ve `finalUnitPrice`
          *     indirimli (US-037 AC1, P7).
          */
@@ -9037,11 +9220,8 @@ export interface components {
              * @description F3.6a: satıcının aktif listesi; null = varsayılan liste
              */
             priceListId?: string | null;
-            /**
-             * @description F3.8'e kadar yalnız false
-             * @constant
-             */
-            branchPricingEnabled?: false;
+            /** @description F3.8: true için plan hakkı feature.branch_pricing */
+            branchPricingEnabled?: boolean;
             creditLimit?: string | null;
             paymentTermDays?: number;
             /** Format: uuid */
@@ -9384,15 +9564,79 @@ export interface components {
             branchId: string;
             /** @enum {string} */
             target: "all" | "brand" | "category";
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Yalnız target = brand
+             */
             brandId?: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Yalnız target = category
+             */
             categoryId?: string;
+            /** @description 0 < x ≤ 100 */
+            percent: string;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD; yarın veya sonrası; verilmezse hemen
+             */
+            validFrom?: string;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD son gün (dahil); null = süresiz
+             */
+            validTo?: string | null;
+        };
+        BranchDiscountUpdate: {
+            /** @description 0 < x ≤ 100 */
+            percent?: string;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD son gün (dahil); null = süresiz
+             */
+            validTo?: string | null;
+        };
+        BranchDiscount: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            buyerId: string;
+            /** Format: uuid */
+            branchId: string;
+            /** @enum {string} */
+            target: "all" | "brand" | "category";
+            /** Format: uuid */
+            brandId: string | null;
+            brandName: string | null;
+            /** Format: uuid */
+            categoryId: string | null;
+            categoryName: components["schemas"]["LocalizedText"] | null;
             percent: components["schemas"]["Decimal"];
             /** Format: date-time */
-            validFrom?: string;
-            /** Format: date-time */
-            validTo?: string | null;
+            validFrom: string;
+            /**
+             * Format: date-time
+             * @description Hariç sınır (son günün ertesi 00:00)
+             */
+            validTo: string | null;
+            /** @enum {string} */
+            state: "scheduled" | "active" | "expired";
+        };
+        /** @description R31 — toptancıya yalnız ad, bölge ve durum döner. */
+        BuyerBranch: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            regionId: string;
+            /** @enum {string} */
+            status: "active" | "inactive";
+        };
+        BranchPricing: {
+            branchPricingEnabled: boolean;
+            /** @description Planda feature.branch_pricing */
+            entitled: boolean;
+            branches: components["schemas"]["BuyerBranch"][];
         };
         Cart: {
             /** Format: uuid */

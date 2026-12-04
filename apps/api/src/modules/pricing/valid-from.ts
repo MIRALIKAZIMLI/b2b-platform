@@ -48,3 +48,9 @@ export function localDay(instant: Date, timeZone: string): string {
 export function isFutureDay(day: string, now: Date, timeZone: string): boolean {
   return day > localDay(now, timeZone);
 }
+
+/** `YYYY-MM-DD` gününün ertesi günü (takvim; saat dilimi yok). Şube indiriminin hariç bitişi (F3.8). */
+export function nextDay(day: string): string {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
+}

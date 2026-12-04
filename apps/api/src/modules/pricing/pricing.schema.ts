@@ -87,7 +87,9 @@ export const priceListItems = pgTable(
  * Perakendeciye özel fiyat (F3.7a, US-035 AC1; ADR-0019 sırasında listeden önce). Satıcının tablosu
  * ama `buyer_id` taşır (R30): perakendeci hiçbir politikayla okuyamaz. Yalnız aktif bağlantıya yazılır
  * (servis, bağlantı satırı `FOR SHARE`). Geçerli olmuş satırın fiyatı değişmez; kaldırma bir
- * ambalajın bütün satırlarını siler (S1 = A). `branch_id` F3.8'de eklenir. FK'lar (işletmeler,
+ * ambalajın bütün satırlarını siler (S1 = A). F3.8: `branch_id` doluysa şube fiyatı (yalnız
+ * `connections.branch_pricing_enabled` iken uygulanır, P4/P5); boşsa müşteri fiyatı. Anahtar
+ * `NULLS NOT DISTINCT` benzersizlik (PK yerine; `branch_id` boş olabilir). FK'lar (işletmeler, şube,
  * ambalaj ON DELETE CASCADE), RLS, arşiv tetikleyicisi migration'da elle.
  */
 export const customerPrices = pgTable(
@@ -95,6 +97,7 @@ export const customerPrices = pgTable(
   {
     sellerId: uuid('seller_id').notNull(),
     buyerId: uuid('buyer_id').notNull(),
+    branchId: uuid('branch_id'),
     packagingId: uuid('packaging_id').notNull(),
     unitPrice: numeric('unit_price', { precision: 14, scale: 4 }).notNull(),
     validFrom: timestamp('valid_from', { withTimezone: true }).notNull(),
@@ -102,10 +105,9 @@ export const customerPrices = pgTable(
     createdBy: uuid('created_by'),
   },
   (table) => [
-    primaryKey({
-      name: 'customer_prices_pk',
-      columns: [table.sellerId, table.buyerId, table.packagingId, table.validFrom],
-    }),
+    unique('customer_prices_key')
+      .on(table.sellerId, table.buyerId, table.branchId, table.packagingId, table.validFrom)
+      .nullsNotDistinct(),
     check('customer_prices_unit_price_check', sql`${table.unitPrice} >= 0`),
     check('customer_prices_parties_check', sql`${table.sellerId} <> ${table.buyerId}`),
   ],
@@ -138,5 +140,58 @@ export const tierPrices = pgTable(
       'tier_prices_discount_percent_check',
       sql`${table.discountPercent} > 0 and ${table.discountPercent} < 100`,
     ),
+  ],
+);
+
+export const BRANCH_DISCOUNT_TARGET_VALUES = ['all', 'brand', 'category'] as const;
+
+/**
+ * Şube indirimi (F3.8, US-036 AC2, D3; ADR-0019: seçilen fiyatın üzerine, kademeden sonra). Satıcının
+ * tablosu ama `buyer_id` + `branch_id` taşır (R30): perakendeci hiçbir politikayla okuyamaz. Hedef tüm
+ * ürünler, bir marka veya bir kategori (alt kategoriler dahil, S2 = A); bir ürüne birden çok kural
+ * uyarsa en büyük yüzde uygulanır (S1 = A). `valid_to` hariç sınır (son günün ertesi 00:00), boş =
+ * süresiz (S4 = A). Aynı şube + hedef için tek satır. FK'lar, RLS, arşiv tetikleyicisi migration'da
+ * elle (drizzle/0047_branch_pricing.sql).
+ */
+export const branchDiscounts = pgTable(
+  'branch_discounts',
+  {
+    id: uuid('id').primaryKey(),
+    sellerId: uuid('seller_id').notNull(),
+    buyerId: uuid('buyer_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    target: text('target', { enum: BRANCH_DISCOUNT_TARGET_VALUES }).notNull(),
+    brandId: uuid('brand_id'),
+    categoryId: uuid('category_id'),
+    percent: numeric('percent', { precision: 5, scale: 2 }).notNull(),
+    validFrom: timestamp('valid_from', { withTimezone: true }).notNull(),
+    validTo: timestamp('valid_to', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('branch_discounts_rule_key')
+      .on(
+        table.sellerId,
+        table.buyerId,
+        table.branchId,
+        table.target,
+        table.brandId,
+        table.categoryId,
+      )
+      .nullsNotDistinct(),
+    check(
+      'branch_discounts_target_check',
+      sql`(${table.target} = 'all' and ${table.brandId} is null and ${table.categoryId} is null)
+        or (${table.target} = 'brand' and ${table.brandId} is not null and ${table.categoryId} is null)
+        or (${table.target} = 'category' and ${table.categoryId} is not null and ${table.brandId} is null)`,
+    ),
+    check('branch_discounts_percent_check', sql`${table.percent} > 0 and ${table.percent} <= 100`),
+    check(
+      'branch_discounts_valid_to_check',
+      sql`${table.validTo} is null or ${table.validTo} > ${table.validFrom}`,
+    ),
+    check('branch_discounts_parties_check', sql`${table.sellerId} <> ${table.buyerId}`),
   ],
 );

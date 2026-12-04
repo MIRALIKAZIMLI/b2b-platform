@@ -106,21 +106,23 @@ export type PriceListItemsQuery = z.infer<typeof priceListItemsQuerySchema>;
 
 /**
  * `PUT /customer-prices` (F3.7a, US-035 AC1). `validFrom` ve satır kuralları `PUT /price-lists/{id}/items`
- * ile aynı. Şube fiyatı (`branchId`) F3.8'de; o zamana kadar alan kabul edilmez.
+ * ile aynı. F3.8 (US-036 AC1): `branchId` verilirse şube fiyatı (bağlantıda şube fiyatı açık olmalı).
  */
 export const customerPricesSetSchema = z
   .object({
     buyerId: z.uuid(),
+    branchId: z.uuid().optional(),
     validFrom: z.iso.date().optional(),
     items: priceListItemsSetSchema.shape.items,
   })
   .strict();
 export type CustomerPricesSet = z.infer<typeof customerPricesSetSchema>;
 
-/** `GET /customer-prices` (F3.7a). */
+/** `GET /customer-prices` (F3.7a). F3.8: `branchId` verilirse o şubenin şube fiyatları. */
 export const customerPricesQuerySchema = z
   .object({
     buyerId: z.uuid(),
+    branchId: z.uuid().optional(),
     cursor: z.uuid().optional(),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   })
@@ -131,13 +133,15 @@ export type CustomerPricesQuery = z.infer<typeof customerPricesQuerySchema>;
 export const customerPriceRemoveQuerySchema = z
   .object({
     buyerId: z.uuid(),
+    /** F3.8: verilirse o şubenin şube fiyatları kaldırılır. */
+    branchId: z.uuid().optional(),
     packagingId: z.uuid(),
   })
   .strict();
 export type CustomerPriceRemoveQuery = z.infer<typeof customerPriceRemoveQuerySchema>;
 
 /**
- * `GET /prices/explain` (US-034 AC5). `branchId` F3.8'e kadar yok sayılır. F3.9: `qty` satış birimi
+ * `GET /prices/explain` (US-034 AC5). F3.8: `branchId` verilirse şube fiyatı ve şube indirimi de. F3.9: `qty` satış birimi
  * cinsinden miktar (kademe için; verilmezse 1), `numeric(14,3)` deseninde ve sıfırdan büyük.
  */
 export const priceExplainQuerySchema = z

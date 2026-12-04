@@ -2,8 +2,8 @@
 // Sıra: şube fiyatı (bağlantıda açıksa) → müşteri fiyatı → bağlantıya atanmış liste → varsayılan
 // liste; ilk bulunan kullanılır. Üzerine önce kademe indirimi, sonra şube indirimi; her adım birim
 // fiyat hanesine (4) yarım yukarı yuvarlanır. Veritabanı yok, saat girdiden: aynı girdi aynı sonuç.
-// F3.6a veri yükleyicisi yalnız iki listeyi doldurur; müşteri/şube fiyatı (F3.7/F3.8), kademe (F3.9)
-// ve şube indirimi (F3.8) bu çekirdeğe girdi olarak bağlanır.
+// Girdileri `buyer-price.loader.ts` (satıcı) ve `browse-price.adapter.ts` (perakendeci) doldurur:
+// müşteri fiyatı (F3.7), şube fiyatı ve şube indirimi (F3.8), kademe (F3.9).
 import type { PriceSource } from '@b2b/shared';
 import { DomainError } from '../../core/errors/domain-error';
 import {
@@ -175,6 +175,20 @@ export function resolvePrice(input: PriceResolverInput): ResolvedPrice {
     priceList: picked.list === null ? null : { id: picked.list.listId, name: picked.list.name },
     validFrom: picked.price.validFrom,
   };
+}
+
+/**
+ * F3.8 (kullanıcı kararı S1 = A): bir ürüne aynı şubede birden çok indirim kuralı uyarsa en büyük
+ * yüzde uygulanır, indirimler toplanmaz. Kural yoksa `null`.
+ */
+export function pickBranchDiscount(percents: readonly string[]): string | null {
+  let best: string | null = null;
+  for (const percent of percents) {
+    if (best === null || compare(fromDecimalString(percent), fromDecimalString(best)) > 0) {
+      best = percent;
+    }
+  }
+  return best;
 }
 
 /** Satır toplamı: birim × miktar, 2 hane yarım yukarı (P11). */

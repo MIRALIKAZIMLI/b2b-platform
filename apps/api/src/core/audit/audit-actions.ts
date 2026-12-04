@@ -82,6 +82,12 @@ export const AUDIT_ACTIONS = [
   // F3.7a (US-035, kart K8): müşteri fiyatı. Kaldırma satırları sildiği için fiyat değerleri yazılır.
   'customer_price.set',
   'customer_price.removed',
+  // F3.8 (US-036): şube fiyatı (`after.branchId`) ve şube indirimi kuralı.
+  'branch_price.set',
+  'branch_price.removed',
+  'branch_discount.created',
+  'branch_discount.updated',
+  'branch_discount.removed',
   // F3.9 (US-037): kademeli indirim; ambalajın önceki ve yeni kademeleri (boş = kaldırıldı).
   'tier_price.set',
   // F3.10 (US-038 AC2): varyantın var/yok işareti; yalnız değer değişince (before/after isAvailable).
@@ -142,6 +148,8 @@ export const AUDIT_TARGET_TYPES = [
   'price_list',
   'import_job',
   'customer_price',
+  // F3.8: hedef kimliği branch_discounts.id (şube fiyatı `customer_price` hedefinde, alıcı kimliği).
+  'branch_discount',
   'tier_price',
   // F3.10: hedef kimliği product_variants.id.
   'product_variant',

@@ -414,6 +414,7 @@ Onayımı bekle.
 - **Dosyalar:** `customer_prices.branch_id`, `connections.branch_pricing_enabled`, `branch_discounts`, `/api/v1/branch-discounts`, web ekranları.
 - **Kabul:** US-036 AC1–AC2; P4, P5, P8.
 - **Test:** Birim + entegrasyon.
+- **Durum:** Bölündü (boyut). **F3.8a** (`docs/tasks/F3.8a.md`): migration 0047, `customer_prices.branch_id`, `branch_discounts`, `GET /branch-pricing`, `/branch-discounts`, `/customer-prices?branchId=`, terms `branchPricingEnabled` (plan hakkı), `buyer_price_inputs` şube parametresi (kullanıcı kararları S1–S5 = A). **F3.8b**: web ekranları (API değişikliği yok).
 
 ### F3.9 — Kademeli fiyat
 

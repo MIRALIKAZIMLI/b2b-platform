@@ -19,6 +19,7 @@ import {
   type CustomerPriceRow,
   CustomerPricesRepository,
 } from './customer-prices.repository';
+import { BranchPricingService } from './branch-pricing.service';
 import { PriceListsRepository } from './price-lists.repository';
 import { isFutureDay, localMidnight } from './valid-from';
 
@@ -29,16 +30,25 @@ export class CustomerPricesService {
     @Inject(PriceListsRepository) private readonly lists: PriceListsRepository,
     @Inject(AuditService) private readonly audit: AuditRecorder,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(BranchPricingService) private readonly branches: BranchPricingService,
   ) {}
 
   /**
    * `GET /customer-prices` (K5): ambalaj başına geçerli ve ileri tarihli müşteri fiyatları.
    * `assigned` kapsamlı üye yalnız kendisine atanmış aktif bağlantının müşterisini görür (404).
+   * F3.8: `branchId` verilirse o şubenin şube fiyatları; aktif bağlantı ve perakendecinin şubesi
+   * gerekir (R31; aksi 404).
    */
   async list(tenant: TenantContext, query: CustomerPricesQuery): Promise<CustomerPricePage> {
     return await withTenantTx(tenant, async (tx) => {
       const sellerId = tenant.businessId;
-      if (tenant.permissions.get('pricing.view') === 'assigned') {
+      const branchId = query.branchId ?? null;
+      if (branchId !== null) {
+        await this.branches.viewableConnectionTx(tx, tenant, query.buyerId);
+        if ((await this.branches.branchTx(tx, query.buyerId, branchId)) === undefined) {
+          throw new DomainError('NOT_FOUND');
+        }
+      } else if (tenant.permissions.get('pricing.view') === 'assigned') {
         const connection = await this.repository.activeConnectionTx(tx, sellerId, query.buyerId);
         if (connection?.salesRepMembershipId !== tenant.membershipId) {
           throw new DomainError('NOT_FOUND');
@@ -50,6 +60,7 @@ export class CustomerPricesService {
         query.buyerId,
         query.cursor,
         query.limit + 1,
+        branchId,
       );
       const packagings = page.slice(0, query.limit);
       const now = this.clock.now();
@@ -59,6 +70,7 @@ export class CustomerPricesService {
         query.buyerId,
         packagings.map((row) => row.packagingId),
         now,
+        branchId,
       );
       const byPackaging = new Map<string, CustomerPriceRow[]>();
       for (const row of rows) {
@@ -89,10 +101,6 @@ export class CustomerPricesService {
     });
   }
 
-  /**
-   * `PUT /customer-prices` (US-035 AC1, K3–K4): yalnız aktif bağlantıya (404). Gün kuralı ve
-   * "geçerli olmuş fiyat değişmez" fiyat listeleriyle aynı (F3.6a K4–K5).
-   */
   /** Arşivlenen perakendeci (0040 bekçisi) bağlantı yokmuş gibi 404 (Müfettiş 30 not 1). */
   private async upsertOrNotFound(
     tx: Tx,
@@ -107,6 +115,12 @@ export class CustomerPricesService {
     }
   }
 
+  /**
+   * `PUT /customer-prices` (US-035 AC1, K3–K4): yalnız aktif bağlantıya (404). Gün kuralı ve
+   * "geçerli olmuş fiyat değişmez" fiyat listeleriyle aynı (F3.6a K4–K5). F3.8 (US-036 AC1): `branchId`
+   * verilirse şube fiyatı: plan hakkı (403), aktif şube (422) ve bağlantıda şube fiyatı açık olmalı
+   * (422 `branchId: [branch_pricing_disabled]`).
+   */
   async set(
     tenant: TenantContext,
     input: CustomerPricesSet,
@@ -114,13 +128,15 @@ export class CustomerPricesService {
   ): Promise<{ count: number; validFrom: string }> {
     return await withTenantTx(tenant, async (tx) => {
       const sellerId = tenant.businessId;
-      const connection = await this.repository.activeConnectionTx(
-        tx,
-        sellerId,
-        input.buyerId,
-        'share',
-      );
+      const branchId = input.branchId ?? null;
+      const connection =
+        branchId === null
+          ? await this.repository.activeConnectionTx(tx, sellerId, input.buyerId, 'share')
+          : await this.branches.writableTx(tx, tenant, input.buyerId, branchId);
       if (connection === undefined) throw new DomainError('NOT_FOUND');
+      if (branchId !== null && !connection.branchPricingEnabled) {
+        throw new DomainError('VALIDATION_FAILED', { branchId: ['branch_pricing_disabled'] });
+      }
       const seller = await this.lists.sellerContextTx(tx, sellerId);
       if (seller === undefined) throw new DomainError('NOT_FOUND');
       const now = this.clock.now();
@@ -147,6 +163,7 @@ export class CustomerPricesService {
         input.buyerId,
         packagingIds,
         now,
+        branchId,
       );
       const items = input.items.map((item) => ({
         packagingId: item.packagingId,
@@ -157,6 +174,7 @@ export class CustomerPricesService {
         items.map((item) => ({
           sellerId,
           buyerId: input.buyerId,
+          branchId,
           packagingId: item.packagingId,
           unitPrice: item.unitPrice,
           validFrom,
@@ -168,7 +186,7 @@ export class CustomerPricesService {
       await this.audit.record(tx, {
         actor: { type: 'user', userId: tenant.userId },
         businessId: sellerId,
-        action: 'customer_price.set',
+        action: branchId === null ? 'customer_price.set' : 'branch_price.set',
         targetType: 'customer_price',
         targetId: input.buyerId,
         before: {
@@ -177,7 +195,12 @@ export class CustomerPricesService {
             unitPrice: before.get(packagingId)?.unitPrice ?? null,
           })),
         },
-        after: { validFrom: validFrom.toISOString(), count, prices: items },
+        after: {
+          ...(branchId === null ? {} : { branchId }),
+          validFrom: validFrom.toISOString(),
+          count,
+          prices: items,
+        },
         context,
       });
       return { count, validFrom: validFrom.toISOString() };
@@ -186,7 +209,8 @@ export class CustomerPricesService {
 
   /**
    * `DELETE /customer-prices` (S1 = A, K6): bir ambalajın bu alıcıdaki bütün müşteri fiyatları silinir;
-   * perakendeci yeniden liste fiyatını görür. Bağlantı aranmaz; silinecek satır yoksa 404.
+   * perakendeci yeniden liste fiyatını görür. Bağlantı aranmaz; silinecek satır yoksa 404. F3.8:
+   * `branchId` verilirse o şubenin şube fiyatları (plan hakkı aranmaz, S5 = A).
    */
   async remove(
     tenant: TenantContext,
@@ -200,15 +224,17 @@ export class CustomerPricesService {
         sellerId,
         query.buyerId,
         query.packagingId,
+        query.branchId ?? null,
       );
       if (removed.length === 0) throw new DomainError('NOT_FOUND');
       await this.audit.record(tx, {
         actor: { type: 'user', userId: tenant.userId },
         businessId: sellerId,
-        action: 'customer_price.removed',
+        action: query.branchId === undefined ? 'customer_price.removed' : 'branch_price.removed',
         targetType: 'customer_price',
         targetId: query.buyerId,
         before: {
+          ...(query.branchId === undefined ? {} : { branchId: query.branchId }),
           packagingId: query.packagingId,
           prices: removed.map((row) => ({
             unitPrice: row.unitPrice,

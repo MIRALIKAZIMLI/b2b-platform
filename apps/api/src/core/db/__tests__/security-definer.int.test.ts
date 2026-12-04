@@ -16,6 +16,8 @@ const EXPECTED_FUNCTIONS = [
   'brand_request_create',
   'business_close_archived_connections',
   'business_purge',
+  // F3.8a (R40): arşivlenen perakendecinin şube indirimlerini silen tetikleyici fonksiyonu.
+  'businesses_archived_clear_branch_discounts',
   // F3.7a (R40): arşivlenen perakendecinin müşteri fiyatlarını silen tetikleyici fonksiyonu.
   'businesses_archived_clear_customer_prices',
   // F3.14 (R40): arşivlenen perakendecinin favorilerini silen tetikleyici fonksiyonu.
@@ -27,6 +29,8 @@ const EXPECTED_FUNCTIONS = [
   // F3.14: favori ekleme ön koşulu (ürün çağırana görünür mü; R26).
   'buyer_product_visible',
   'buyer_visible_products',
+  // F3.8a (R31): toptancı, aktif bağlantılı perakendecinin şube adı ve bölgesini okur.
+  'connection_buyer_branches',
   'connection_buyer_targets',
   'connection_counterpart_admins',
   'connection_request_recipients',
