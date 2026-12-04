@@ -206,6 +206,8 @@ describe('F3.5a Excel içe aktarma (entegrasyon)', () => {
       .set('Accept-Language', 'ru');
     expect(response.status, JSON.stringify(response.body)).toBe(200);
     const link = response.body as { url: string; expiresAt: string };
+    // F3.15-AC4: ürün şablonu boş gelir, hiç kesilmez.
+    expect(response.body).toMatchObject({ truncated: false, maxRows: 5000 });
     expect(new Date(link.expiresAt).getTime()).toBeGreaterThan(Date.now());
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(arrayBufferOf(await download(link.url)));

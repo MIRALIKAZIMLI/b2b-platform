@@ -85,7 +85,12 @@ interface PriceChange {
 }
 
 /** F3.11c: `StockService.countTx` sonucu → sonuç raporu satırı (ilk sayım / değişen / aynı / hata). */
-function stockRowResult(row: number, sku: string | null, written: StockCountOutcome): RowResult {
+function stockRowResult(
+  row: number,
+  sku: string | null,
+  written: StockCountOutcome,
+  warnings: readonly ImportRowIssue[] = [],
+): RowResult {
   const error = (column: ImportRowIssue['column'], code: ImportRowIssue['code']): RowResult => ({
     row,
     sku,
@@ -94,7 +99,8 @@ function stockRowResult(row: number, sku: string | null, written: StockCountOutc
   });
   switch (written.kind) {
     case 'written':
-      return { row, sku, result: written.first ? 'insert' : 'update', issues: [] };
+      // F3.15 (K1 = A): `stock_not_checked` uyarısı sonuç raporunda da görünür.
+      return { row, sku, result: written.first ? 'insert' : 'update', issues: [...warnings] };
     case 'unchanged':
       return {
         row,
@@ -517,7 +523,12 @@ export class ApplyImportJob {
       validateStockTx(
         tx,
         { catalog: this.catalog, stock: this.stock },
-        { sellerId: ctx.businessId, warehouseId, rows: read.rows },
+        {
+          sellerId: ctx.businessId,
+          warehouseId,
+          rows: read.rows,
+          currentStockColumn: read.columns.includes('current_stock'),
+        },
       ),
     );
     if (validation === null) return await this.fail(ctx, job.id, 'WAREHOUSE_INACTIVE');
@@ -582,7 +593,7 @@ export class ApplyImportJob {
         userId: ctx.userId,
         now,
       });
-      return stockRowResult(row, sku, written);
+      return stockRowResult(row, sku, written, outcome.issues);
     });
   }
 

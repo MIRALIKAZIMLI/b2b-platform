@@ -55,6 +55,7 @@ import {
   sameOriginUrl,
   stepOf,
   targetMissing,
+  templateTruncatedAt,
   type UploadErrorKey,
   uploadErrorKey,
   WIZARD_STEPS,
@@ -288,6 +289,8 @@ function UploadStep({
   const { template, start } = useImportMutations(businessId);
   const [error, setError] = useState<UploadErrorKey | 'template' | undefined>();
   const [dragging, setDragging] = useState(false);
+  // F3.15: şablon `imports.max_rows` satırda kesildiyse sınır (uyarı metni için).
+  const [truncatedAt, setTruncatedAt] = useState<number | null>(null);
   const needsBuyer = targetMissing(target);
 
   function upload(file: File | undefined) {
@@ -310,9 +313,11 @@ function UploadStep({
 
   function downloadTemplate() {
     setError(undefined);
+    setTruncatedAt(null);
     template.mutate(target, {
-      onSuccess: (url) => {
-        window.location.assign(sameOriginUrl(url, window.location.origin));
+      onSuccess: (link) => {
+        setTruncatedAt(templateTruncatedAt(link));
+        window.location.assign(sameOriginUrl(link.url, window.location.origin));
       },
       onError: () => {
         setError('template');
@@ -345,6 +350,15 @@ function UploadStep({
           {template.isPending ? t('template_loading') : t('template_download')}
         </Button>
       </div>
+      {truncatedAt !== null && (
+        <p
+          role="status"
+          data-testid="import-template-truncated"
+          className="rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-sm text-amber-800"
+        >
+          {t('template_truncated', { count: truncatedAt })}
+        </p>
+      )}
 
       <label
         htmlFor={inputId}

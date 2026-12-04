@@ -62,6 +62,8 @@ export async function validateStockTx(
     readonly sellerId: string;
     readonly warehouseId: string;
     readonly rows: readonly RawImportRow[];
+    /** F3.15 (K1 = A): başlıkta `current_stock` var mı. */
+    readonly currentStockColumn: boolean;
   },
 ): Promise<StockValidation | null> {
   if (!(await lookups.stock.activeWarehouseTx(tx, input.sellerId, input.warehouseId))) return null;
@@ -72,7 +74,11 @@ export async function validateStockTx(
     input.warehouseId,
     matchedVariantIds(matches),
   );
-  return validateStockRows(input.rows, { matches, counts });
+  return validateStockRows(input.rows, {
+    matches,
+    counts,
+    currentStockColumn: input.currentStockColumn,
+  });
 }
 
 /** Satır no → dosyadaki ham sayılan metni (raporda hatalı satır da görünsün). */

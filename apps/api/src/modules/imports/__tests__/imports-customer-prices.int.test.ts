@@ -305,6 +305,8 @@ describe('F3.7a Excel müşteri fiyatı içe aktarma (entegrasyon)', () => {
       .set(await headers())
       .set('Accept-Language', 'az');
     expect(response.status, JSON.stringify(response.body)).toBe(200);
+    // F3.15-AC4: sınır aşılmadıkça kesilme yok.
+    expect(response.body).toMatchObject({ truncated: false, maxRows: 5000 });
     const rows = sheetRows(await download((response.body as { url: string }).url));
     expect(rows[0]).toEqual(HEADER);
     const bySku = new Map(rows.slice(1).map((row) => [row[0], row]));

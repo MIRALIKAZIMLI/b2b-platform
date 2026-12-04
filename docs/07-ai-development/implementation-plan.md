@@ -462,6 +462,13 @@ Onayımı bekle.
 - **Kabul:** US-045 AC2.
 - **Test:** Entegrasyon.
 
+### F3.15 — F3 temizlik (kapanış borçları)
+
+- **Belgeler:** F3 kapanış raporu §3-A, [docs/tasks/F3.15.md](../tasks/F3.15.md).
+- **Dosyalar:** `.gitignore` (`dump.rdb`), `imports/xlsx-reader.ts` (kararsız okuma), `imports/stock-rows.ts` (boş `current_stock`, K1 = A), şablon `truncated`/`maxRows` + web uyarısı, `catalog/units.service.ts` (sıralı birim kilidi).
+- **Kabul:** F3.15-AC1–AC5.
+- **Test:** Birim + entegrasyon (eşzamanlı birim dönüşümü).
+
 ---
 
 ## F4 — Sepet ve sipariş

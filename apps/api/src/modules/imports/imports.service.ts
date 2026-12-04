@@ -105,12 +105,14 @@ export class ImportsService {
     }));
     const t = await translator(this.i18n, TEMPLATE_KEYS, lang);
     const body = await buildProductTemplate({ lang, t, categories, units });
-    return await this.files.publishTransient(tenant.businessId, {
+    const link = await this.files.publishTransient(tenant.businessId, {
       purpose: 'import',
       name: `template-${query.type.replace('_', '-')}-${lang}`,
       contentType: XLSX_CONTENT_TYPE,
       body,
     });
+    const maxRows = await this.settings.get('imports.max_rows', tenant.businessId);
+    return { ...link, truncated: false, maxRows };
   }
 
   /**
@@ -124,9 +126,11 @@ export class ImportsService {
     type: ImportType,
   ): Promise<ImportTemplateLink> {
     const maxRows = await this.settings.get('imports.max_rows', tenant.businessId);
-    const rows = await withTenantTx(tenant, async (tx) => {
+    const template = await withTenantTx(tenant, async (tx) => {
       const connection = await this.connectionTx(tx, tenant.businessId, buyerId);
-      const variants = await this.catalog.priceTemplateRowsTx(tx, tenant.businessId, maxRows);
+      // F3.15: bir satır fazla okunur; gelirse şablon kesildi demektir (sessiz kesme yok).
+      const fetched = await this.catalog.priceTemplateRowsTx(tx, tenant.businessId, maxRows + 1);
+      const variants = fetched.slice(0, maxRows);
       const current = await this.customerPrices.currentTx(tx, {
         sellerId: tenant.businessId,
         buyerId,
@@ -134,20 +138,24 @@ export class ImportsService {
         packagingIds: variants.map((row) => row.unitPackagingId),
         now: this.clock.now(),
       });
-      return variants.map((row) => ({
-        sku: row.sku,
-        productName: row.productName,
-        currentPrice: current.get(row.unitPackagingId)?.effectivePrice ?? null,
-      }));
+      return {
+        truncated: fetched.length > maxRows,
+        rows: variants.map((row) => ({
+          sku: row.sku,
+          productName: row.productName,
+          currentPrice: current.get(row.unitPackagingId)?.effectivePrice ?? null,
+        })),
+      };
     });
     const t = await translator(this.i18n, CUSTOMER_PRICE_TEMPLATE_KEYS, lang);
-    const body = await buildCustomerPriceTemplate({ lang, t, rows });
-    return await this.files.publishTransient(tenant.businessId, {
+    const body = await buildCustomerPriceTemplate({ lang, t, rows: template.rows });
+    const link = await this.files.publishTransient(tenant.businessId, {
       purpose: 'import',
       name: `template-${type.replace('_', '-')}-${lang}`,
       contentType: XLSX_CONTENT_TYPE,
       body,
     });
+    return { ...link, truncated: template.truncated, maxRows };
   }
 
   /**
@@ -162,16 +170,18 @@ export class ImportsService {
     const maxRows = await this.settings.get('imports.max_rows', tenant.businessId);
     const rows = await withTenantTx(tenant, async (tx) => {
       await this.activeWarehouseTx(tx, tenant.businessId, warehouseId);
-      return await this.stock.templateRowsTx(tx, tenant.businessId, warehouseId, maxRows);
+      // F3.15: bir satır fazla okunur; gelirse şablon kesildi demektir (sessiz kesme yok).
+      return await this.stock.templateRowsTx(tx, tenant.businessId, warehouseId, maxRows + 1);
     });
     const t = await translator(this.i18n, STOCK_TEMPLATE_KEYS, lang);
-    const body = await buildStockTemplate({ lang, t, rows });
-    return await this.files.publishTransient(tenant.businessId, {
+    const body = await buildStockTemplate({ lang, t, rows: rows.slice(0, maxRows) });
+    const link = await this.files.publishTransient(tenant.businessId, {
       purpose: 'import',
       name: `template-stock-${lang}`,
       contentType: XLSX_CONTENT_TYPE,
       body,
     });
+    return { ...link, truncated: rows.length > maxRows, maxRows };
   }
 
   /**

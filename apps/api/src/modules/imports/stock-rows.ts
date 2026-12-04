@@ -69,6 +69,7 @@ function validateRow(
   matches: ImportSkuMatches,
   counts: ReadonlyMap<string, StockCounts>,
   duplicates: ReadonlySet<string>,
+  currentStockColumn: boolean,
 ): StockOutcome {
   const issues: ImportRowIssue[] = [];
   const add = (column: ImportColumn, code: ImportRowIssue['code']) => issues.push({ column, code });
@@ -129,11 +130,15 @@ function validateRow(
     currentOnHand,
     ...(expected === undefined ? {} : { expected }),
   };
-  if (current === undefined) return { ...base, action: 'insert', issues };
-  if (compare(fromDecimalString(counted), onHand) === 0) {
+  if (compare(fromDecimalString(counted), onHand) === 0 && current !== undefined) {
     return { ...base, action: 'unchanged', issues: [{ column: 'stock', code: 'stock_unchanged' }] };
   }
-  return { ...base, action: 'update', issues };
+  // F3.15 (K1 = A): sütun var, hücre boş → satır uygulanır, S2 kontrolü yapılmadığı uyarılır.
+  const warnings: ImportRowIssue[] =
+    currentStockColumn && expected === undefined
+      ? [{ column: 'current_stock', code: 'stock_not_checked' }]
+      : [];
+  return { ...base, action: current === undefined ? 'insert' : 'update', issues: warnings };
 }
 
 /** Ürün SKU'su ile tek varyantının SKU'su aynı varyantı gösterebilir: hepsi `duplicate_in_file`. */
@@ -163,6 +168,8 @@ export function validateStockRows(
   context: {
     readonly matches: ImportSkuMatches;
     readonly counts: ReadonlyMap<string, StockCounts>;
+    /** F3.15: dosya başlığında `current_stock` sütunu var mı (K1 = A). */
+    readonly currentStockColumn?: boolean;
   },
 ): StockValidation {
   const considered = stockRows(rows);
@@ -175,14 +182,24 @@ export function validateStockRows(
     seen.add(key);
   }
   const outcomes = sameVariantAsErrors(
-    considered.map((row) => validateRow(row, context.matches, context.counts, duplicates)),
+    considered.map((row) =>
+      validateRow(
+        row,
+        context.matches,
+        context.counts,
+        duplicates,
+        context.currentStockColumn === true,
+      ),
+    ),
   );
   const stats = { insert: 0, update: 0, error: 0, warning: 0 };
   for (const outcome of outcomes) {
     if (outcome.action === 'insert') stats.insert++;
     else if (outcome.action === 'update') stats.update++;
-    else if (outcome.action === 'unchanged') stats.warning++;
-    else stats.error++;
+    else if (outcome.action === 'error') stats.error++;
+    // "Aynı" satır ve F3.15 `stock_not_checked` uyarılı satır (ürün türündeki gibi; sonuç raporu
+    // da uyarılı her satırı sayar).
+    if (outcome.action !== 'error' && outcome.issues.length > 0) stats.warning++;
   }
   return { outcomes, stats };
 }

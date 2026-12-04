@@ -259,6 +259,11 @@ export const IMPORT_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     'Посчитанное количество совпадает с системным; изменений нет.',
     'Sayılan miktar sistemdekiyle aynı; değişiklik yok.',
   ),
+  'imports.row.stock_not_checked': t(
+    '"Cari qalıq" xanası boşdur; şablondan sonra qalığın dəyişib-dəyişmədiyi yoxlanılmadı.',
+    'Ячейка «текущий остаток» пуста; изменение остатка после скачивания шаблона не проверялось.',
+    '"Mevcut stok" hücresi boş; şablondan sonra stoğun değişip değişmediği kontrol edilmedi.',
+  ),
   // İş notları (V3).
   'imports.note.stock_column_ignored': t(
     'Stok izlənmədiyi üçün stok sütunu nəzərə alınmır.',

@@ -81,6 +81,20 @@ describe('F3.5a şablon ve rapor', () => {
     ).toEqual({
       ok: true,
       rows: [],
+      // F3.15: başlıktaki sütunlar da döner (boş hücreli sütunu ayırt etmek için).
+      columns: [
+        'sku',
+        'barcode',
+        'name_az',
+        'name_ru',
+        'name_tr',
+        'category',
+        'brand',
+        'unit',
+        'case_qty',
+        'price',
+        'stock',
+      ],
     });
   });
 

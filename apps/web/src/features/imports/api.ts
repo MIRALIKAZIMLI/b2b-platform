@@ -54,6 +54,13 @@ export function useImportJob(businessId: string | undefined, id: string | undefi
   });
 }
 
+/** Şablon bağlantısı; F3.15: dolu şablon `maxRows` satırda kesildiyse `truncated`. */
+export interface TemplateLink {
+  readonly url: string;
+  readonly truncated: boolean;
+  readonly maxRows: number;
+}
+
 export function useImportMutations(businessId: string | undefined) {
   const queryClient = useQueryClient();
   const store = (job: ImportJob) => {
@@ -62,12 +69,12 @@ export function useImportMutations(businessId: string | undefined) {
 
   /** US-031 AC1: şablonun süreli bağlantısı (kullanıcının dilinde). */
   const template = useMutation({
-    mutationFn: async (target: ImportTarget): Promise<string> => {
+    mutationFn: async (target: ImportTarget): Promise<TemplateLink> => {
       const { data, error, response } = await webApi.client.GET('/api/v1/imports/template', {
         params: { header: header(businessId), query: targetQuery(target) },
       });
       if (data === undefined) throw new ApiError(error, response.status);
-      return data.url;
+      return { url: data.url, truncated: data.truncated, maxRows: data.maxRows };
     },
   });
 

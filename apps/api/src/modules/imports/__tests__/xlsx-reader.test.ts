@@ -1,4 +1,5 @@
 // F3.5a (R32, kart K12): .xlsx okuyucu sınırları ve hücre dönüşümü.
+import { PassThrough } from 'node:stream';
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -103,6 +104,46 @@ describe('F3.5a xlsx okuyucu', () => {
     expect(
       await readProductRows(body, { ...LIMITS, maxUncompressedBytes: (total ?? 0) - 1 }),
     ).toMatchObject({ ok: false, failure: 'FILE_INVALID', reason: 'zip' });
+  });
+
+  it('F3.15-AC2 aynı dosya 1.500 kez art arda okunur: sonuç hep aynı (zip sonu erken bitmez)', async () => {
+    // Eski okuyucu bu dosyada okumaların yaklaşık binde 2'sinde (CI yükünde daha sık)
+    // `workbook.xml`'i kaybedip FILE_INVALID dönüyordu: sharedStrings sayfadan sonra geldiği için
+    // sayfa geçici dosyaya yazılırken unzipper zip'i bitmiş sayıyordu. 1.500 okuma eski hatayı
+    // büyük olasılıkla yakalar; yeni okuyucuda geçici dosya ve zip sonu beklemesi yok.
+    const rows = Array.from({ length: 3 }, (_, i) => [`S-${String(i)}`, 'Ad', '', '', 'K', 'H87']);
+    const body = await workbook(rows);
+    const failures: unknown[] = [];
+    for (let i = 0; i < 750; i++) {
+      const tooMany = await readProductRows(body, { ...LIMITS, maxRows: 2 });
+      if (tooMany.ok || tooMany.failure !== 'IMPORT_TOO_MANY_ROWS') failures.push(tooMany);
+      const fits = await readProductRows(body, { ...LIMITS, maxRows: 3 });
+      if (!fits.ok || fits.rows.length !== 3) failures.push(fits);
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('F3.15-AC2 sharedStrings olmayan (satır içi metin) dosya okunur; sayfasız zip FILE_INVALID', async () => {
+    const out = new PassThrough();
+    const chunks: Buffer[] = [];
+    out.on('data', (chunk: Buffer) => chunks.push(chunk));
+    const book = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: out, useSharedStrings: false });
+    const sheet = book.addWorksheet('products');
+    sheet.addRow(HEADER).commit();
+    sheet.addRow(['A-1', 'Ad', '', '', 'K', 'H87', '5']).commit();
+    sheet.commit();
+    await book.commit();
+    const result = await readProductRows(Buffer.concat(chunks), LIMITS);
+    expect(result.ok && result.rows.map((row) => row.cells)).toEqual([
+      { sku: 'A-1', name_az: 'Ad', category: 'K', unit: 'H87', price: '5' },
+    ]);
+
+    const empty = new ExcelJS.Workbook();
+    const noSheet = Buffer.from(await empty.xlsx.writeBuffer());
+    expect(await readProductRows(noSheet, LIMITS)).toMatchObject({
+      ok: false,
+      failure: 'FILE_INVALID',
+    });
   });
 
   it('F3.5a-R32 hücre metni: tam sayı üstelsiz (barkod), zengin metin, hata değeri boş', () => {

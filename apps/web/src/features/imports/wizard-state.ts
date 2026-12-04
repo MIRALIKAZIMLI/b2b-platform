@@ -44,6 +44,17 @@ export function targetMissing(target: ImportTarget): boolean {
   return false;
 }
 
+/**
+ * F3.15: şablon kesildiyse ekranda gösterilecek satır sınırı (`template_truncated` metni);
+ * kesilmediyse `null` (uyarı yok).
+ */
+export function templateTruncatedAt(link: {
+  readonly truncated: boolean;
+  readonly maxRows: number;
+}): number | null {
+  return link.truncated ? link.maxRows : null;
+}
+
 /** Seçili sayfadan gelen tür (`?type=`); bilinmeyen tür ürün. */
 export function kindOf(value: string | undefined): ImportKind {
   return value === 'customer_prices' || value === 'stock' ? value : 'products';
