@@ -24,7 +24,7 @@ async function shot(page: Page, name: string): Promise<void> {
   }
 }
 
-async function sellerWithBranchedCustomer(entitled: boolean) {
+async function sellerWithBranchedCustomer(entitled: boolean, extraCustomers = 0) {
   const id = randomUUID().replaceAll('-', '').slice(0, 8);
   const sellerAdmin = await createUser('az');
   const buyerAdmin = await createUser('az');
@@ -44,7 +44,24 @@ async function sellerWithBranchedCustomer(entitled: boolean) {
   await addSubscription(buyerId, 'buyer_free');
   await createBranch(buyerId, `Mərkəz ${id}`);
   await createBranch(buyerId, `Gəncə ${id}`);
-  await createActiveConnection(sellerId, buyerId, sellerAdmin.id, buyerAdmin.id);
+  // Liste `id desc` sıralı: hedef bağlantının kimliği en küçük, ek müşteriler önce görünür.
+  await createActiveConnection(
+    sellerId,
+    buyerId,
+    sellerAdmin.id,
+    buyerAdmin.id,
+    extraCustomers > 0 ? `00000000-0000-4000-8000-${id}0000` : undefined,
+  );
+  for (let index = 0; index < extraCustomers; index += 1) {
+    const otherAdmin = await createUser('az');
+    const { businessId: otherId } = await addMembership(
+      otherAdmin.id,
+      'buyer_business_admin',
+      `E2E Digər ${id} ${String(index)}`,
+    );
+    await addSubscription(otherId, 'buyer_free');
+    await createActiveConnection(sellerId, otherId, sellerAdmin.id, otherAdmin.id);
+  }
   return { id, sellerAdmin, buyerId, buyerName };
 }
 
@@ -178,4 +195,18 @@ test('F3.8b-S5 planda hak yoksa şerit; açar ve ekleme kapalı', async ({ page 
   await expect(page.getByTestId('branch-pricing-switch')).toBeDisabled();
   await expect(page.getByTestId('branch-discount-add')).toHaveCount(0);
   await shot(page, '6-hak-yok');
+});
+
+test('F3.8b-M1 21. müşteride de bağlantı bulunur, anahtar çalışır (Müfettiş #103)', async ({
+  page,
+}) => {
+  const { sellerAdmin, buyerId, buyerName } = await sellerWithBranchedCustomer(true, 20);
+  await loginThroughUi(page, 'az', sellerAdmin.phone);
+  await page.waitForURL('**/az/seller');
+  await page.goto(`/az/seller/customers/${buyerId}/branches`);
+  await expect(page.getByText(buyerName)).toBeVisible();
+  const toggle = page.getByTestId('branch-pricing-switch');
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
 });

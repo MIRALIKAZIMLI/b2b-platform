@@ -337,9 +337,10 @@ export async function createActiveConnection(
   buyerId: string,
   sentByUserId: string,
   respondedByUserId: string,
+  /** F3.8b: liste `id desc` sıralı; küçük kimlik kaydı son sayfaya iter. */
+  connectionId: string = randomUUID(),
 ): Promise<string> {
   const requestId = randomUUID();
-  const connectionId = randomUUID();
   await withMigrator(async (client) => {
     await client.query('begin');
     await client.query("select set_config('app.business_id', $1, true)", [sellerId]);

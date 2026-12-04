@@ -9,6 +9,7 @@ import {
   branchDiscountUpdateBody,
   branchDiscountUpdateSchema,
   normalizeDiscountPercent,
+  pagedLookup,
 } from '../branch-pricing';
 
 const base = {
@@ -166,5 +167,31 @@ describe('F3.8b şube indirimi formu', () => {
     // Bakı UTC+4: 2027-01-01 00:00 yerel = 2026-12-31T20:00Z → son gün 31 Aralık.
     expect(branchDiscountLastDay('2026-12-31T20:00:00.000Z', 'Asia/Baku')).toBe('2026-12-31');
     expect(branchDiscountLastDay('2027-01-01T00:00:00.000Z', 'UTC')).toBe('2026-12-31');
+  });
+});
+
+describe('F3.8b bağlantı arama (Müfettiş #103 M1)', () => {
+  const match = (item: { buyerId: string }) => item.buyerId === 'b21';
+  const page = Array.from({ length: 20 }, (_, i) => ({ buyerId: `b${String(i + 1)}` }));
+
+  it('F3.8b-M1 ilk 20 müşteride yoksa sonraki sayfa beklenir, bulununca döner', () => {
+    expect(pagedLookup(undefined, match, { hasNextPage: false, isError: false })).toEqual({
+      state: 'loading',
+    });
+    expect(pagedLookup(page, match, { hasNextPage: true, isError: false })).toEqual({
+      state: 'loading',
+    });
+    expect(
+      pagedLookup([...page, { buyerId: 'b21' }], match, { hasNextPage: false, isError: false }),
+    ).toEqual({ state: 'found', item: { buyerId: 'b21' } });
+  });
+
+  it('F3.8b-M1 sayfalar bitti veya hata varsa missing', () => {
+    expect(pagedLookup(page, match, { hasNextPage: false, isError: false })).toEqual({
+      state: 'missing',
+    });
+    expect(pagedLookup(page, match, { hasNextPage: true, isError: true })).toEqual({
+      state: 'missing',
+    });
   });
 });

@@ -8449,6 +8449,16 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Чтобы менять переключатель, нужно право управлять условиями связи.',
     tr: 'Anahtarı değiştirmek için bağlantı koşullarını yönetme izni gerekir.',
   },
+  'branchPricing.switch.no_connections_view': {
+    az: 'Açarı dəyişmək üçün müştərilərə baxmaq icazəsi də lazımdır.',
+    ru: 'Чтобы менять переключатель, нужно также право просматривать клиентов.',
+    tr: 'Anahtarı değiştirmek için müşterileri görme izni de gerekir.',
+  },
+  'branchPricing.switch.connection_unavailable': {
+    az: 'Müştəri ilə əlaqə tapılmadı; səhifəni yeniləyin.',
+    ru: 'Связь с клиентом не найдена; обновите страницу.',
+    tr: 'Müşteriyle bağlantı bulunamadı; sayfayı yenileyin.',
+  },
   'branchPricing.discount.title': {
     az: 'Filial endirimləri',
     ru: 'Скидки филиала',

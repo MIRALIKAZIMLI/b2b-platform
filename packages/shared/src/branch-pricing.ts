@@ -297,3 +297,20 @@ export function branchDiscountLastDay(validTo: string, timeZone: string): string
     day: '2-digit',
   }).format(new Date(Date.parse(validTo) - 1));
 }
+
+/**
+ * İmleçli listede bir kaydı arar (Müfettiş #103 M1): bulunana kadar sonraki sayfa istenir.
+ * `items` gelmediyse veya bulunmadı ama sonraki sayfa varsa `loading` (çağıran `fetchNextPage`
+ * çağırır); sayfa bitti veya hata varsa `missing`.
+ */
+export function pagedLookup<T>(
+  items: readonly T[] | undefined,
+  match: (item: T) => boolean,
+  paging: { readonly hasNextPage: boolean; readonly isError: boolean },
+): { readonly state: 'found'; readonly item: T } | { readonly state: 'loading' | 'missing' } {
+  const item = items?.find(match);
+  if (item !== undefined) return { state: 'found', item };
+  if (paging.isError) return { state: 'missing' };
+  if (items === undefined || paging.hasNextPage) return { state: 'loading' };
+  return { state: 'missing' };
+}

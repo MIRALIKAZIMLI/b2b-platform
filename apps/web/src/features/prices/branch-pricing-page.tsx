@@ -27,6 +27,7 @@ import {
   categoryOptions,
   formatDate,
   formatTierDecimal,
+  pagedLookup,
   pickLocalizedText,
   priceListFailureKey,
   pricingAccess,
@@ -86,13 +87,23 @@ export function BranchPricingPage({ buyerId }: { buyerId: string }) {
   const codes = (shell.me?.activeBusiness?.permissions ?? []).map((p) => p.code);
   const access = pricingAccess(codes);
   const summary = useBranchPricing(access.view ? businessId : undefined, buyerId);
-  const connections = useConnections(
-    codes.includes('connections.view') ? businessId : undefined,
-    'active',
+  const canViewConnections = codes.includes('connections.view');
+  const connections = useConnections(canViewConnections ? businessId : undefined, 'active');
+  // Müfettiş #103 M1: bağlantı ilk sayfada (20) değilse bulunana kadar sonraki sayfalar çekilir.
+  const lookup = pagedLookup(
+    connections.data?.pages.flatMap((page) => page.items),
+    (item) => item.buyerId === buyerId,
+    { hasNextPage: connections.hasNextPage, isError: connections.isError },
   );
-  const connection = (connections.data?.pages ?? [])
-    .flatMap((page) => page.items)
-    .find((item) => item.buyerId === buyerId);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = connections;
+  useEffect(() => {
+    if (lookup.state === 'loading' && hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
+  }, [lookup.state, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const connection = lookup.state === 'found' ? lookup.item : undefined;
+  // N1: `connections.view` yoksa bağlantı aranamaz; anahtar nedenini söyler.
+  const connectionState = canViewConnections ? lookup.state : 'no_permission';
   const lists = usePriceLists(businessId, access.view);
   const currency =
     (lists.data ?? []).find((list) => list.isDefault && list.status === 'active')?.currency ?? '';
@@ -177,6 +188,7 @@ export function BranchPricingPage({ buyerId }: { buyerId: string }) {
             enabled={summary.data.branchPricingEnabled}
             entitled={summary.data.entitled}
             connectionId={connection?.id}
+            connectionState={connectionState}
             canSwitch={codes.includes('connections.terms.manage')}
           />
           {branches.length === 0 || branch === undefined ? (
@@ -219,11 +231,13 @@ function SwitchCard({
   enabled,
   entitled,
   connectionId,
+  connectionState,
   canSwitch,
 }: {
   enabled: boolean;
   entitled: boolean;
   connectionId: string | undefined;
+  connectionState: 'found' | 'loading' | 'missing' | 'no_permission';
   canSwitch: boolean;
 }) {
   const t = useTranslations('branchPricing');
@@ -289,7 +303,19 @@ function SwitchCard({
           />
         </button>
       </div>
-      {!canSwitch && <p className="mt-3 text-xs text-slate-400">{t('switch.no_permission')}</p>}
+      {!canSwitch ? (
+        <p className="mt-3 text-xs text-slate-400">{t('switch.no_permission')}</p>
+      ) : connectionState === 'loading' ? (
+        <p className="mt-3 text-xs text-slate-400" data-testid="branch-pricing-switch-loading">
+          {t('loading')}
+        </p>
+      ) : connectionState !== 'found' ? (
+        <p className="mt-3 text-xs text-slate-500" data-testid="branch-pricing-switch-unavailable">
+          {connectionState === 'no_permission'
+            ? t('switch.no_connections_view')
+            : t('switch.connection_unavailable')}
+        </p>
+      ) : null}
       {error !== undefined && (
         <p role="alert" className="mt-3 text-sm text-rose-700">
           {error}
