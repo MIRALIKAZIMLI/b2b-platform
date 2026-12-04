@@ -354,6 +354,7 @@ Onayımı bekle.
 - **Dosyalar:** `m/catalog/units.*` (`units`, `unit_conversions`), seed (US-028 başlangıç listesi), admin ekranı.
 - **Kabul:** US-028 AC1–AC4.
 - **Test:** Entegrasyon.
+- **Durum:** ✅ Tamamlandı (PR #74).
 
 ### F3.2 — Kategori, marka, faaliyet alanı
 
@@ -363,6 +364,7 @@ Onayımı bekle.
 - **Test:** Entegrasyon.
 
 > **Bölündü (Mimar, 2026-11-16):** F3.2a — API + migration `0033` + seed (kategori, marka, faaliyet alanı; marka talebi). F3.2b — admin katalog ekranları. Kart: `docs/tasks/F3.2a.md`; faz spesifikasyonu `docs/tasks/F3-faz-spesifikasyonu.md`.
+- **Durum:** ✅ Tamamlandı (PR #75, #76).
 
 ### F3.3 — Ürün, varyant, ambalaj
 
@@ -372,6 +374,7 @@ Onayımı bekle.
 - **Test:** Birim (ambalaj dönüşümü) + entegrasyon + izolasyon.
 
 > **Bölündü (Mimar, 2026-11-16):** F3.3a — API + migration `0034` (ürün, varyant, ambalaj, görünürlük; S3 satıcı kategorileri). F3.3b — web ürün listesi ve formu. Kart: `docs/tasks/F3.3a.md`.
+- **Durum:** ✅ Tamamlandı (PR #77, #78).
 
 ### F3.4 — Ürün görselleri
 
@@ -381,6 +384,7 @@ Onayımı bekle.
 - **Test:** Entegrasyon.
 
 > **Bölündü (Usta, 2026-11-26):** F3.4a — API + migration `0035` + worker küçültme işi (`catalog` kuyruğu). F3.4b — web görsel yükleyici. Kart: `docs/tasks/F3.4a.md`.
+- **Durum:** ✅ Tamamlandı (PR #79, #80).
 
 ### F3.5 — Excel içe aktarma
 
@@ -390,6 +394,7 @@ Onayımı bekle.
 - **Test:** Entegrasyon (5.000 satırlık sentetik dosya, süre ölçümü).
 
 > **Bölündü (Mimar, 2026-11-26, S5 = B):** F3.5a — şablon, yükleme, doğrulama/önizleme, hata raporu, 24 saat silme, SKU harf duyarsızlığı (`0037`). F3.5c — uygulama, fiyat yazımı, sonuç raporu, AC5. F3.5b — web sihirbazı (F3.5c'den sonra). Kartlar: `docs/tasks/F3.5a.md`, `docs/tasks/F3.5c.md` (`0038`).
+- **Durum:** ✅ Tamamlandı (PR #83, #84, #85).
 
 ### F3.6 — Fiyat listeleri ve PriceResolver
 
@@ -399,6 +404,7 @@ Onayımı bekle.
 - **Test:** Birim (P1–P11) + entegrasyon.
 
 > **Bölündü (Mimar, 2026-11-16):** F3.6a — tablolar (`0036`), `PriceResolver` çekirdeği + P1–P11, `/price-lists*`, `/prices/explain`, bağlantıya liste atama. F3.6b — web fiyat ekranları. F3.6a, F3.5a'dan önce (Excel şablonundaki fiyat varsayılan listeye yazılır). Kartlar: `docs/tasks/F3.6a.md`, `docs/tasks/F3.6b.md`.
+- **Durum:** ✅ Tamamlandı (PR #81, #82).
 
 ### F3.7 — Müşteri fiyatı
 
@@ -407,6 +413,7 @@ Onayımı bekle.
 - **Kabul:** US-035 AC1–AC2.
 - **Test:** Entegrasyon + P3.
 - **Bölme (H7):** F3.7a = API, migration `0039`, Excel `customer_prices` türü (`docs/tasks/F3.7a.md`); F3.7b = web "Özel fiyatlar" sekmesi ve sihirbazda müşteri fiyatı türü.
+- **Durum:** ✅ Tamamlandı (PR #86, #87).
 
 ### F3.8 — Şube fiyatı ve şube indirimi
 
@@ -414,7 +421,7 @@ Onayımı bekle.
 - **Dosyalar:** `customer_prices.branch_id`, `connections.branch_pricing_enabled`, `branch_discounts`, `/api/v1/branch-discounts`, web ekranları.
 - **Kabul:** US-036 AC1–AC2; P4, P5, P8.
 - **Test:** Birim + entegrasyon.
-- **Durum:** Bölündü (boyut). **F3.8a** (`docs/tasks/F3.8a.md`): migration 0047, `customer_prices.branch_id`, `branch_discounts`, `GET /branch-pricing`, `/branch-discounts`, `/customer-prices?branchId=`, terms `branchPricingEnabled` (plan hakkı), `buyer_price_inputs` şube parametresi (kullanıcı kararları S1–S5 = A). **F3.8b** (`docs/tasks/F3.8b.md`): web ekranları (API değişikliği yok); F3 tamam.
+- **Durum:** ✅ Tamamlandı (PR #102, #103). Bölündü (boyut). **F3.8a** (`docs/tasks/F3.8a.md`): migration 0047, `customer_prices.branch_id`, `branch_discounts`, `GET /branch-pricing`, `/branch-discounts`, `/customer-prices?branchId=`, terms `branchPricingEnabled` (plan hakkı), `buyer_price_inputs` şube parametresi (kullanıcı kararları S1–S5 = A). **F3.8b** (`docs/tasks/F3.8b.md`): web ekranları (API değişikliği yok); F3 tamam.
 
 ### F3.9 — Kademeli fiyat
 
@@ -422,7 +429,7 @@ Onayımı bekle.
 - **Dosyalar:** `tier_prices`, `PUT /api/v1/tier-prices`.
 - **Kabul:** US-037 AC1; P7.
 - **Test:** Birim.
-- **Durum:** Tek PR (`docs/tasks/F3.9.md`): migration `0041`, `GET/PUT /tier-prices`, `/prices/explain?qty=`, web ürün formunda kademe kartı (kullanıcı kararı S1 = A); kurallar S2 = A.
+- **Durum:** ✅ Tamamlandı (PR #88). Tek PR (`docs/tasks/F3.9.md`): migration `0041`, `GET/PUT /tier-prices`, `/prices/explain?qty=`, web ürün formunda kademe kartı (kullanıcı kararı S1 = A); kurallar S2 = A.
 
 ### F3.10 — Stok modları 0–1
 
@@ -430,7 +437,7 @@ Onayımı bekle.
 - **Dosyalar:** `seller_profiles.stock_mode` ayar ekranı, `PUT /api/v1/variants/{id}/availability`.
 - **Kabul:** US-038 AC1–AC2.
 - **Test:** Entegrasyon.
-- **Durum:** Tek PR (`docs/tasks/F3.10.md`): migration yok; `GET /stock-mode`, `PUT /variants/{id}/availability` (`modules/inventory`), satıcı profilinde `stockMode`; web "Stok" sekmesi + ürün formunda var/yok kartı. Perakendeci etiketi F3.12a, sepet engeli F4.1.
+- **Durum:** ✅ Tamamlandı (PR #89). Tek PR (`docs/tasks/F3.10.md`): migration yok; `GET /stock-mode`, `PUT /variants/{id}/availability` (`modules/inventory`), satıcı profilinde `stockMode`; web "Stok" sekmesi + ürün formunda var/yok kartı. Perakendeci etiketi F3.12a, sepet engeli F4.1.
 
 ### F3.11 — Miktarlı stok ve hareketler
 
@@ -438,7 +445,7 @@ Onayımı bekle.
 - **Dosyalar:** `m/inventory/*` (`stock`, `stock_movements`), `StockService` (receipt, adjustment), `/api/v1/stock*`, depo ekranı (web + mobil), `imports` modülüne `stock` türü.
 - **Kabul:** Belirtilen AC'ler; hareket olmadan stok değişmez.
 - **Test:** Entegrasyon.
-- **Durum:** F3.11a (`docs/tasks/F3.11a.md`): migration 0042, `StockService`, `/stock*`, `POST /stock-mode/quantity`. Excel `stock` türü ve ürün şablonu stok sütunu (V3) boyut nedeniyle **F3.11c**'ye ayrıldı; depo ekranları F3.11b (`docs/tasks/F3.11b.md`, web) ve **F3.11d** (mobil, boyut). F3.11c (`docs/tasks/F3.11c.md`): migration 0043, Excel `stock` türü (S3 = A bir dosya bir depo, S2 = B şablondan sonra değişen stok uygulanmaz) + ürün şablonu stok sütunu (V3) + web sihirbazında "Anbar qalığı". F3.11d (`docs/tasks/F3.11d.md`): mobil depo ekranı, API değişikliği yok.
+- **Durum:** ✅ Tamamlandı (PR #90–#94). F3.11a (`docs/tasks/F3.11a.md`): migration 0042, `StockService`, `/stock*`, `POST /stock-mode/quantity`. Excel `stock` türü ve ürün şablonu stok sütunu (V3) boyut nedeniyle **F3.11c**'ye ayrıldı; depo ekranları F3.11b (`docs/tasks/F3.11b.md`, web) ve **F3.11d** (mobil, boyut). F3.11c (`docs/tasks/F3.11c.md`): migration 0043, Excel `stock` türü (S3 = A bir dosya bir depo, S2 = B şablondan sonra değişen stok uygulanmaz) + ürün şablonu stok sütunu (V3) + web sihirbazında "Anbar qalığı". F3.11d (`docs/tasks/F3.11d.md`): mobil depo ekranı, API değişikliği yok.
 
 ### F3.12 — Ürün arama ve perakendeci ürün listesi
 
@@ -446,7 +453,7 @@ Onayımı bekle.
 - **Dosyalar:** Meilisearch `products` indeksi (tüm dillerde ad, eş anlamlılar Kiril/Latin), outbox tüketicisi, `buyer_visible_products` fonksiyonu (aktif bağlantı kontrolü), `GET /api/v1/browse/products`, perakendeci ürün listesi ve filtreler (mobil + web).
 - **Kabul:** US-032 AC1–AC4; bağlantısı olmayan satıcının ürünü hiçbir yolla dönmez (izolasyon testi).
 - **Test:** Entegrasyon + izolasyon + E2E-05.
-- **Durum:** Bölündü (boyut). **F3.12a** (`docs/tasks/F3.12a.md`): migration 0044, `buyer_visible_products` / `buyer_price_inputs` / `buyer_browse_sellers` DEFINER, `GET /browse/products` (`q` hariç), `product_visibility.price_list_id` (kullanıcı kararları S1 = A en küçük satış birimi, S2 = A etkin liste). **F3.12a2** (`docs/tasks/F3.12a2.md`): migration 0045, Meilisearch `products` indeksi (yalnız aday; Kiril/Latin harf çevirisi), outbox `product.search_changed`, gece işi + `search:reindex`, `q` (US-032 AC3). **F3.12b** (`docs/tasks/F3.12b.md`): web liste + E2E-05 (kısmi: E2E'de worker ve arama indeksi yok) + ürün formunda fiyat listesi görünürlük alanı + `GET /browse/options` (şube ve toptancı seçenekleri). **F3.12c** (`docs/tasks/F3.12c.md`): mobil liste (yeni uç ve migration yok).
+- **Durum:** ✅ Tamamlandı (PR #95, #97, #98, #99). Bölündü (boyut). **F3.12a** (`docs/tasks/F3.12a.md`): migration 0044, `buyer_visible_products` / `buyer_price_inputs` / `buyer_browse_sellers` DEFINER, `GET /browse/products` (`q` hariç), `product_visibility.price_list_id` (kullanıcı kararları S1 = A en küçük satış birimi, S2 = A etkin liste). **F3.12a2** (`docs/tasks/F3.12a2.md`): migration 0045, Meilisearch `products` indeksi (yalnız aday; Kiril/Latin harf çevirisi), outbox `product.search_changed`, gece işi + `search:reindex`, `q` (US-032 AC3). **F3.12b** (`docs/tasks/F3.12b.md`): web liste + E2E-05 (kısmi: E2E'de worker ve arama indeksi yok) + ürün formunda fiyat listesi görünürlük alanı + `GET /browse/options` (şube ve toptancı seçenekleri). **F3.12c** (`docs/tasks/F3.12c.md`): mobil liste (yeni uç ve migration yok).
 
 ### F3.13 — Barkod tarama
 
@@ -454,6 +461,7 @@ Onayımı bekle.
 - **Dosyalar:** `mob/src/features/browse/barcode-scanner.tsx` (expo-camera), `gtin` sorgu parametresi.
 - **Kabul:** US-033 AC1.
 - **Test:** Elle (fiziksel cihaz) + entegrasyon (`gtin` filtresi).
+- **Durum:** ✅ Tamamlandı (PR #100).
 
 ### F3.14 — Favoriler
 
@@ -461,6 +469,7 @@ Onayımı bekle.
 - **Dosyalar:** `favorites`, `/api/v1/favorites/{productId}`, "Favorilerim" filtresi.
 - **Kabul:** US-045 AC2.
 - **Test:** Entegrasyon.
+- **Durum:** ✅ Tamamlandı (PR #101).
 
 ### F3.15 — F3 temizlik (kapanış borçları)
 
@@ -468,6 +477,7 @@ Onayımı bekle.
 - **Dosyalar:** `.gitignore` (`dump.rdb`), `imports/xlsx-reader.ts` (kararsız okuma), `imports/stock-rows.ts` (boş `current_stock`, K1 = A), şablon `truncated`/`maxRows` + web uyarısı, `catalog/units.service.ts` (sıralı birim kilidi).
 - **Kabul:** F3.15-AC1–AC5.
 - **Test:** Birim + entegrasyon (eşzamanlı birim dönüşümü).
+- **Durum:** ✅ Tamamlandı (PR #104).
 
 ---
 
