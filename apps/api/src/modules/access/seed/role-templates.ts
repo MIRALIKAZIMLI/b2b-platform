@@ -23,8 +23,8 @@ export interface SeedRoleTemplate {
 
 /**
  * İşletme Admini: yeteneğine açık her izin. Kapsam `all` verilebiliyorsa `all`, değilse iznin tek
- * kapsamı (`assigned`). Yalnızca `branch` kapsamlı perakendeci izinleri (sepet, kendi siparişini
- * iptal, teslim onayı) admin şablonuna girmez (fark 1).
+ * kapsamı (`assigned`). F4.1a (S7 = A): sepet, kendi siparişini iptal ve teslim onayı `all` kapsamı
+ * aldığı için perakendeci admin şablonuna girer (fark 1 kalktı).
  */
 function adminPermissions(
   capability: 'seller' | 'buyer',

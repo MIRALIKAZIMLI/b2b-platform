@@ -4665,6 +4665,11 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Поиск товаров: время блокировки (с)',
     tr: 'Ürün araması: kilit süresi (sn)',
   },
+  'adminSettings.key.cart.max_items': {
+    az: 'Səbət: maksimum sətir sayı',
+    ru: 'Корзина: макс. число позиций',
+    tr: 'Sepet: en çok satır',
+  },
   'adminSettings.key.catalog.image_retry_delays_minutes': {
     az: 'Şəkil emalı üçün təkrar cəhd gözləmələri (dəq)',
     ru: 'Задержки повторной обработки изображения (мин)',

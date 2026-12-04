@@ -60,6 +60,10 @@ export const ERROR_CODES = [
   'STOCK_MODE_MISMATCH',
   // F3.11a (S2 = A): miktarlı stok açılırken sayılmamış varyant var; onayla tekrar gönderilir.
   'STOCK_UNCOUNTED_VARIANTS',
+  // F4.1a: sepet onay beklerken düzenlenemez; satır sınırı (`cart.max_items`); pasif şube (V12).
+  'CART_NOT_OPEN',
+  'CART_ITEM_LIMIT',
+  'BRANCH_INACTIVE',
   'INTERNAL_ERROR',
 ] as const;
 

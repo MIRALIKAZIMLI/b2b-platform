@@ -251,6 +251,7 @@ Varsayılan değerler (alt ve üst sınır dahil; ADR-0009 §4, kayıt `packages
 | `catalog.search_reindex_hour_utc` | 2 (ürün arama indeksinin gece tam yeniden indekslendiği saat, UTC; worker açılışında okunur, ADR-0011, F3.12a2) | tamsayı | 0 | 23 |
 | `catalog.search_reindex_batch_size` | 500 (ürün yeniden indekslemesinde bir turda okunan ürün sayısı, F3.12a2) | tamsayı | 50 | 1000 |
 | `catalog.search_reindex_lock_seconds` | 1800 (ürün yeniden indeksleme Redis kilidinin ömrü; aynı anda tek çalışma, ADR-0011 §4, F3.12a2) | tamsayı | 60 | 7200 |
+| `cart.max_items` | 200 (bir şube sepetindeki en çok satır; aşılırsa `422 CART_ITEM_LIMIT`, F4.1a) | tamsayı | 10 | 500 |
 | `connection.request_ttl_days` | 14 | tamsayı | 1 | 90 |
 | `connection.cooldown_after_reject_days` | 30 | tamsayı | 7 | 365 |
 | `connection.cooldown_after_buyer_cancel_days` | 30 | tamsayı | 7 | 365 |

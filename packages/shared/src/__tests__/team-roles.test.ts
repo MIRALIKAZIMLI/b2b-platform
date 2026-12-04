@@ -32,7 +32,7 @@ describe('F2.8 özel rol kuralları', () => {
       code: 'orders.approve',
       reason: 'capability',
     });
-    expect(rolePermissionError('buyer', [{ code: 'cart.edit', scope: 'all' }])?.reason).toBe(
+    expect(rolePermissionError('buyer', [{ code: 'cart.edit', scope: 'warehouse' }])?.reason).toBe(
       'scope',
     );
     expect(rolePermissionError('seller', [{ code: 'nope.x', scope: 'all' }])?.reason).toBe(

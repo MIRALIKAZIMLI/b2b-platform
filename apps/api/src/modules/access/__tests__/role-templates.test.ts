@@ -83,7 +83,7 @@ describe('rol şablonları (seed/role-templates.ts)', () => {
         capability: 'buyer',
         isBusinessAdmin: false,
         name: { az: 'x', ru: 'x', tr: 'x' },
-        permissions: { 'cart.edit': 'all' },
+        permissions: { 'cart.edit': 'warehouse' },
       });
     }).toThrow();
   });
