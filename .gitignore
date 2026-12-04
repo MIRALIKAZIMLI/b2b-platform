@@ -23,3 +23,7 @@ apps/mobile/android/
 # Playwright (F1.13a)
 apps/web/test-results/
 apps/web/playwright-report/
+
+# Redis döküm dosyası (F3.15)
+dump.rdb
+*.rdb

@@ -5947,6 +5947,10 @@ export interface paths {
          *     satılabilir varyantlarla dolu gelir (`sku`, `name`, `base_unit`, `current_stock` = şablon anındaki
          *     `on_hand`, sayılmamışsa 0; `stock` boş). `sku`, `current_stock`, `stock` okunur; `stock` boş satır
          *     atlanır; `current_stock` bugünkü stoktan farklıysa satır uygulanmaz (`stock_changed`, S2 = B).
+         *     F3.15 (K1 = A): `current_stock` sütunu var ama hücresi boşsa satır uygulanır, uyarı
+         *     `stock_not_checked` (şablondan sonraki değişiklik kontrol edilmedi). Sütun hiç yoksa uyarı yok.
+         *     F3.15: dolu şablon `imports.max_rows` satırla sınırlıdır; aşılırsa `truncated: true` ve yalnız ilk
+         *     `maxRows` satır şablona girer (ekran uyarı gösterir). Ürün şablonu boş gelir, `truncated` hep `false`.
          */
         get: {
             parameters: {
@@ -5976,6 +5980,10 @@ export interface paths {
                             url: string;
                             /** Format: date-time */
                             expiresAt: string;
+                            /** @description F3.15 dolu şablon `maxRows` satırda kesildi (fazlası şablona girmedi) */
+                            truncated: boolean;
+                            /** @description F3.15 şablona girebilen en çok satır (`imports.max_rows`) */
+                            maxRows: number;
                         };
                     };
                 };
@@ -9799,7 +9807,9 @@ export interface components {
              *     (stok satırı yok), `update` = değişen, `warning` = aynı (`stock_unchanged`, hareket yazılmaz);
              *     hatalar `below_reserved` (sayılan < rezerve), `stock_changed` (`current_stock` sütununda; şablondan
              *     sonra stok değişti, S2 = B); V3 ürün türünde `no_default_warehouse`, uyarı
-             *     `stock_ignored_no_permission`.
+             *     `stock_ignored_no_permission`. F3.15 (K1 = A) uyarısı `stock_not_checked`: `current_stock`
+             *     sütunu var, hücre boş; satır uygulanır (`insert`/`update` sayısına ve uyarılı satır olarak
+             *     `warning` sayısına girer).
              */
             problems: {
                 /** @description Excel satır numarası (başlık 1) */

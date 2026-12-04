@@ -206,7 +206,12 @@ export class ValidateImportJob {
 
     // 3. Doğrula (salt okuma; aynı işlemde tutarlı görüntü) ve 4. önizleme raporu.
     if (job.type === 'stock') {
-      const stockPreview = await this.stockPreview(ctx, job, read.rows);
+      const stockPreview = await this.stockPreview(
+        ctx,
+        job,
+        read.rows,
+        read.columns.includes('current_stock'),
+      );
       if (stockPreview === null) return await this.fail(ctx, job.id, 'WAREHOUSE_INACTIVE');
       return await this.finish(ctx, job, stockPreview);
     }
@@ -316,6 +321,7 @@ export class ValidateImportJob {
     ctx: { businessId: string; userId: string },
     job: ImportJobRow,
     rows: readonly RawImportRow[],
+    currentStockColumn: boolean,
   ): Promise<Preview | null> {
     const warehouseId = job.warehouseId;
     if (warehouseId === null) return null;
@@ -323,7 +329,7 @@ export class ValidateImportJob {
       validateStockTx(
         tx,
         { catalog: this.catalog, stock: this.stock },
-        { sellerId: ctx.businessId, warehouseId, rows },
+        { sellerId: ctx.businessId, warehouseId, rows, currentStockColumn },
       ),
     );
     if (result === null) return null;

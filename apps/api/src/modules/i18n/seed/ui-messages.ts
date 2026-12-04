@@ -7257,6 +7257,12 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Шаблон заполнен товарами выбранного склада и текущими остатками. Впишите в столбец «stock» общее количество, посчитанное на полке.',
     tr: 'Şablon seçilen deponun ürünleri ve bugünkü stoğuyla dolu iner. "stock" sütununa rafta saydığınız toplamı yazın.',
   },
+  // F3.15: dolu şablon `imports.max_rows` satırda kesildi.
+  'imports.wizard.template_truncated': {
+    az: 'Şablona yalnız ilk {count} sətir daxil edildi, qalanları şablonda yoxdur. Qalan sətirlər üçün dəstək xidmətinə yazın.',
+    ru: 'В шаблон вошли только первые {count} строк, остальных в нём нет. По остальным строкам напишите в поддержку.',
+    tr: 'Şablona yalnız ilk {count} satır girdi, kalanlar şablonda yok. Kalan satırlar için destek ekibine yazın.',
+  },
   'imports.wizard.warehouse_label': { az: 'Anbar', ru: 'Склад', tr: 'Depo' },
   'imports.wizard.warehouse_choose': {
     az: 'Anbar seçin',

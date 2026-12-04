@@ -93,6 +93,39 @@ describe('F3.11c stok satırı doğrulayıcı', () => {
     expect(issues(result)[3]).toEqual(['sku:not_found']);
   });
 
+  it('F3.15-AC3 K1 = A: current_stock sütunu var, hücre boş → satır uyarıyla uygulanır', () => {
+    const rows = [
+      raw({ sku: 'A-1', stock: '37' }),
+      raw({ sku: 'B-1', stock: '2' }),
+      raw({ sku: 'C-1', stock: '6', current_stock: '5' }),
+      raw({ sku: 'R-1', stock: '20' }),
+    ];
+    const withColumn = validateStockRows(rows, {
+      matches: MATCHES,
+      counts: COUNTS,
+      currentStockColumn: true,
+    });
+    expect(withColumn.outcomes.map((outcome) => outcome.action)).toEqual([
+      'update',
+      'insert',
+      'update',
+      'unchanged',
+    ]);
+    expect(issues(withColumn)).toEqual([
+      ['current_stock:stock_not_checked'],
+      ['current_stock:stock_not_checked'],
+      [],
+      ['stock:stock_unchanged'],
+    ]);
+    // Uyarılı satır uygulanır (insert/update) ve `warning` sayısına da girer (sonuç raporuyla aynı).
+    expect(withColumn.stats).toEqual({ insert: 1, update: 2, error: 0, warning: 3 });
+    expect(withColumn.outcomes[0]?.expected).toBeUndefined();
+
+    // Sütunun hiç olmadığı dosya bugünkü gibi: uyarı yok.
+    const withoutColumn = validateStockRows(rows, { matches: MATCHES, counts: COUNTS });
+    expect(issues(withoutColumn)).toEqual([[], [], [], ['stock:stock_unchanged']]);
+  });
+
   it('F3.11c-V miktar ve SKU hataları; arşivli varyant; çift satır; rezerve altı', () => {
     const result = validateStockRows(
       [

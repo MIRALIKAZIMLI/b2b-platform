@@ -15,6 +15,7 @@ import {
   sameOriginUrl,
   stepOf,
   targetMissing,
+  templateTruncatedAt,
   uploadErrorKey,
   XLSX_CONTENT_TYPE,
 } from '../wizard-state';
@@ -121,5 +122,10 @@ describe('F3.11c sihirbazda stok sayımı türü (birim)', () => {
     expect(kindOf('customer_prices')).toBe('customer_prices');
     expect(kindOf('other')).toBe('products');
     expect(kindOf(undefined)).toBe('products');
+  });
+
+  it('F3.15-AC4 şablon kesildiyse uyarı sınırı (satır sayısı) döner; kesilmediyse uyarı yok', () => {
+    expect(templateTruncatedAt({ truncated: true, maxRows: 5000 })).toBe(5000);
+    expect(templateTruncatedAt({ truncated: false, maxRows: 5000 })).toBeNull();
   });
 });

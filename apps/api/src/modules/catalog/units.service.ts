@@ -180,9 +180,16 @@ export class UnitsService {
     context: AuditRequestContext,
   ): Promise<UnitConversionView> {
     if (input.fromCode === input.toCode) throw invalid('toCode', 'same_unit');
-    const from = await this.repository.lockUnit(tx, input.fromCode);
+    // F3.15 (#74): iki birim her zaman kod sırasıyla kilitlenir. A→B ve B→A aynı anda kaydedilince
+    // ters sırada kilitleyip birbirini bekleyen iki işlem (deadlock → 500) olmaz; ikinci istek
+    // birincinin bitmesini bekler, sonra `reverse_exists` (422) alır.
+    const locked = new Map<string, UnitRow | undefined>();
+    for (const code of [input.fromCode, input.toCode].sort()) {
+      locked.set(code, await this.repository.lockUnit(tx, code));
+    }
+    const from = locked.get(input.fromCode);
     if (from === undefined) throw invalid('fromCode', 'not_found');
-    const to = await this.repository.lockUnit(tx, input.toCode);
+    const to = locked.get(input.toCode);
     if (to === undefined) throw invalid('toCode', 'not_found');
     if (from.kind !== to.kind) throw invalid('toCode', 'kind_mismatch');
     const existing = await this.repository.lockConversionPair(tx, input.fromCode, input.toCode);

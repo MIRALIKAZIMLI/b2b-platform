@@ -135,6 +135,9 @@ export const IMPORT_ROW_WARNING_CODES = [
   'stock_unchanged',
   // F3.11c (V3): ürün şablonunda stok sütunu var, işi açanın stok yazma hakkı yok; sütun yok sayılır.
   'stock_ignored_no_permission',
+  // F3.15 (K1 = A): stok dosyasında `current_stock` sütunu var ama hücre boş; satır uygulanır,
+  // şablondan sonra stok değişti mi kontrolü (S2 = B) yapılmadı.
+  'stock_not_checked',
 ] as const;
 export type ImportRowWarningCode = (typeof IMPORT_ROW_WARNING_CODES)[number];
 
@@ -191,6 +194,13 @@ export interface ImportJobView {
 export interface ImportTemplateLink {
   readonly url: string;
   readonly expiresAt: string;
+  /**
+   * F3.15: dolu şablonda (müşteri fiyatı, stok) satır `imports.max_rows` sınırını aştı; yalnız ilk
+   * `maxRows` satır şablona girdi. Ürün şablonu boş gelir, her zaman `false`.
+   */
+  readonly truncated: boolean;
+  /** F3.15: şablona girebilen en çok satır (`imports.max_rows`). */
+  readonly maxRows: number;
 }
 
 export const importCreateSchema = z.strictObject({

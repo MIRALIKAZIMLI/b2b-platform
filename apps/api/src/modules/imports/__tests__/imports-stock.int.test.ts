@@ -391,6 +391,30 @@ describe('F3.11c Excel stok sayımı içe aktarma (entegrasyon)', () => {
     ]);
   });
 
+  it('F3.15-AC4 stok şablonu imports.max_rows satırı aşınca kesildiğini bildirir (truncated, maxRows); aşmayınca false', async () => {
+    const small = await template(warehouseId);
+    expect(small.status).toBe(200);
+    expect(small.body).toMatchObject({ truncated: false, maxRows: 5000 });
+
+    // Ayrı satıcı: sınır en küçük değere (100) indirilir, 101 varyant açılır.
+    const big = await newSeller(region);
+    const bigWarehouse = await newWarehouse(big, 'Böyük anbar');
+    await app.get(SettingsService).set(
+      'imports.max_rows',
+      100,
+      { scope: 'business', businessId: big.businessId },
+      {
+        userId: big.admin.userId,
+      },
+    );
+    for (let i = 0; i < 101; i++) await product(big);
+    const cut = await template(bigWarehouse, big);
+    expect(cut.status, JSON.stringify(cut.body)).toBe(200);
+    expect(cut.body).toMatchObject({ truncated: true, maxRows: 100 });
+    const rows = await download((cut.body as { url: string }).url);
+    expect(rows).toHaveLength(1 + 100);
+  });
+
   it('F3.11c-AC2 F3.11c-AC3 önizleme (ilk sayım / değişen / aynı / hatalı) ve onay: yalnız adjustment hareketi, fark sistemce; sonuç raporu; audit', async () => {
     const changed = await product();
     const fresh = await product();
@@ -423,10 +447,12 @@ describe('F3.11c Excel stok sayımı içe aktarma (entegrasyon)', () => {
       type: 'stock',
       warehouseId,
       status: 'preview_ready',
-      stats: { insert: 2, update: 1, error: 3, warning: 1 },
+      stats: { insert: 2, update: 1, error: 3, warning: 2 },
       canApply: true,
     });
     expect(ready.problems.map((problem) => [problem.row, problem.issues])).toEqual([
+      // F3.15 K1 = A: `current_stock` sütunu var, hücre boş → uygulanır, uyarı.
+      [3, [{ column: 'current_stock', code: 'stock_not_checked' }]],
       [4, [{ column: 'stock', code: 'stock_unchanged' }]],
       [6, [{ column: 'sku', code: 'not_found' }]],
       [7, [{ column: 'stock', code: 'below_reserved' }]],
@@ -463,7 +489,7 @@ describe('F3.11c Excel stok sayımı içe aktarma (entegrasyon)', () => {
     const done = await getJob(ready.id);
     expect(done).toMatchObject({
       status: 'done',
-      stats: { insert: 2, update: 1, error: 3, warning: 1 },
+      stats: { insert: 2, update: 1, error: 3, warning: 2 },
     });
     expect((await stockOf(changed.variantId))?.on_hand).toBe('37.000');
     expect((await stockOf(fresh.variantId))?.on_hand).toBe('3.500');
@@ -493,7 +519,7 @@ describe('F3.11c Excel stok sayımı içe aktarma (entegrasyon)', () => {
       `select after from audit_logs where action = 'import.applied' and target_id = $1`,
       [ready.id],
     );
-    expect(audit?.after).toEqual({ insert: 2, update: 1, error: 3, warning: 1, warehouseId });
+    expect(audit?.after).toEqual({ insert: 2, update: 1, error: 3, warning: 2, warehouseId });
   });
 
   it('F3.11c-S2 şablondan sonra değişen stok uygulanmaz (S2 = B): önizlemede ve onayla uygulama arasında', async () => {
