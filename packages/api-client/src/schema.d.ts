@@ -9808,7 +9808,8 @@ export interface components {
              *     hatalar `below_reserved` (sayılan < rezerve), `stock_changed` (`current_stock` sütununda; şablondan
              *     sonra stok değişti, S2 = B); V3 ürün türünde `no_default_warehouse`, uyarı
              *     `stock_ignored_no_permission`. F3.15 (K1 = A) uyarısı `stock_not_checked`: `current_stock`
-             *     sütunu var, hücre boş; satır uygulanır (`insert`/`update` sayısına girer).
+             *     sütunu var, hücre boş; satır uygulanır (`insert`/`update` sayısına ve uyarılı satır olarak
+             *     `warning` sayısına girer).
              */
             problems: {
                 /** @description Excel satır numarası (başlık 1) */
