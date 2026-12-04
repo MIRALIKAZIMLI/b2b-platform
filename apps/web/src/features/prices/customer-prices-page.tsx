@@ -42,10 +42,23 @@ const linkClass =
 const secondaryLink = `${linkClass} border border-slate-200/80 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:shadow-md`;
 const primaryLink = `${linkClass} bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/20 hover:shadow-lg hover:shadow-indigo-500/30`;
 
-/** Yazma hatası → çeviri anahtarı; 404 = bağlantı yok veya fiyat zaten silinmiş. */
+/**
+ * Yazma hatası → çeviri anahtarı; 404 = bağlantı yok veya fiyat zaten silinmiş. F3.8b: şube fiyatında
+ * plan hakkı yok (403) ve şube/anahtar hataları (`422 branchId`).
+ */
 function writeErrorKey(error: unknown): string {
   if (error instanceof ApiError && error.code === 'NOT_FOUND')
     return 'customerPrices.not_connected';
+  if (error instanceof ApiError && error.code === 'ENTITLEMENT_LIMIT_REACHED')
+    return 'branchPricing.not_entitled';
+  if (error instanceof ApiError && error.code === 'VALIDATION_FAILED') {
+    const reason = ((error.details ?? {}) as Record<string, unknown>).branchId;
+    if (Array.isArray(reason)) {
+      return reason[0] === 'branch_pricing_disabled'
+        ? 'branchPricing.prices.disabled'
+        : 'branchPricing.branch_unavailable';
+    }
+  }
   return priceListFailureKey(error);
 }
 
@@ -172,18 +185,21 @@ export function CustomerPricesPage({ buyerId }: { buyerId: string }) {
   );
 }
 
-function PriceRow({
+/** Müşteri fiyatı satırı; F3.8b: `branchId` verilirse aynı satır şube fiyatını yönetir. */
+export function PriceRow({
   item,
   buyerId,
   businessId,
   currency,
   canManage,
+  branchId,
 }: {
   item: CustomerPriceItem;
   buyerId: string;
   businessId: string | undefined;
   currency: string;
   canManage: boolean;
+  branchId?: string | undefined;
 }) {
   const t = useTranslations('customerPrices');
   const tProducts = useTranslations('products');
@@ -217,7 +233,7 @@ function PriceRow({
       return;
     }
     set.mutate(
-      { buyerId, ...result.body },
+      { buyerId, ...(branchId === undefined ? {} : { branchId }), ...result.body },
       {
         onSuccess: () => {
           setEditing(false);
@@ -228,6 +244,10 @@ function PriceRow({
         onError: (e) => {
           if (e instanceof ApiError && e.code === 'VALIDATION_FAILED') {
             const details = (e.details ?? {}) as Record<string, unknown>;
+            if ('branchId' in details) {
+              setError(tAll(writeErrorKey(e)));
+              return;
+            }
             const day = 'validFrom' in details;
             setInvalid({ price: !day, day });
             return;
@@ -241,7 +261,7 @@ function PriceRow({
   function confirmRemove() {
     setError(undefined);
     remove.mutate(
-      { buyerId, packagingId: item.packagingId },
+      { buyerId, packagingId: item.packagingId, branchId },
       {
         onSuccess: () => {
           setConfirming(false);
@@ -292,7 +312,11 @@ function PriceRow({
           <div className="flex shrink-0 flex-wrap gap-2">
             {confirming ? (
               <>
-                <span className="self-center text-sm text-slate-600">{t('remove_confirm')}</span>
+                <span className="self-center text-sm text-slate-600">
+                  {branchId === undefined
+                    ? t('remove_confirm')
+                    : tAll('branchPricing.prices.remove_confirm')}
+                </span>
                 <Button
                   variant="danger"
                   disabled={remove.isPending}

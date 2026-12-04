@@ -337,9 +337,10 @@ export async function createActiveConnection(
   buyerId: string,
   sentByUserId: string,
   respondedByUserId: string,
+  /** F3.8b: liste `id desc` sıralı; küçük kimlik kaydı son sayfaya iter. */
+  connectionId: string = randomUUID(),
 ): Promise<string> {
   const requestId = randomUUID();
-  const connectionId = randomUUID();
   await withMigrator(async (client) => {
     await client.query('begin');
     await client.query("select set_config('app.business_id', $1, true)", [sellerId]);
@@ -495,6 +496,24 @@ export async function createSellerProfile(sellerId: string): Promise<void> {
     await client.query(
       'insert into seller_profiles (business_id) values ($1) on conflict do nothing',
       [sellerId],
+    );
+    await client.query('commit');
+  });
+}
+
+/** F3.8b: işletmeye plan hakkı istisnası (ör. `feature.branch_pricing` = false; platform bağlamı). */
+export async function addEntitlementOverride(
+  businessId: string,
+  key: string,
+  value: unknown,
+): Promise<void> {
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.is_platform', 'true', true)");
+    await client.query(
+      `insert into entitlement_overrides (business_id, key, value, reason)
+       values ($1, $2, $3::jsonb, 'e2e')`,
+      [businessId, key, JSON.stringify(value)],
     );
     await client.query('commit');
   });

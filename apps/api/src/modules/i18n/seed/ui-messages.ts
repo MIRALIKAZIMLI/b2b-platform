@@ -8294,4 +8294,444 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Нет в наличии',
     tr: 'Stokta yok',
   },
+  'customers.row.branches': {
+    az: 'Filiallar',
+    ru: 'Филиалы',
+    tr: 'Şubeler',
+  },
+  'prices.explain.branch': {
+    az: 'Filial',
+    ru: 'Филиал',
+    tr: 'Şube',
+  },
+  'prices.explain.branch_none': {
+    az: 'Filialsız (ümumi)',
+    ru: 'Без филиала (общая)',
+    tr: 'Şubesiz (genel)',
+  },
+  'prices.explain.branch_inactive': {
+    az: '{name} (passiv)',
+    ru: '{name} (неактивен)',
+    tr: '{name} (pasif)',
+  },
+  'prices.explain.branch_discount': {
+    az: 'filial endirimi −{percent}%',
+    ru: 'скидка филиала −{percent}%',
+    tr: 'şube indirimi −{percent}%',
+  },
+  'prices.customer.branch_saved': {
+    az: 'Filial qiyməti saxlanıldı',
+    ru: 'Цена филиала сохранена',
+    tr: 'Şube fiyatı kaydedildi',
+  },
+  'prices.customer.branch_price_for': {
+    az: '{label} üçün filial qiyməti',
+    ru: 'Цена филиала для {label}',
+    tr: '{label} için şube fiyatı',
+  },
+  'prices.customer.branch_placeholder': {
+    az: 'Filial qiyməti',
+    ru: 'Цена филиала',
+    tr: 'Şube fiyatı',
+  },
+  'prices.customer.branch_save': {
+    az: 'Filiala saxla',
+    ru: 'Сохранить для филиала',
+    tr: 'Şubeye kaydet',
+  },
+  'branchPricing.title': {
+    az: 'Filial qiymətləri və endirimləri',
+    ru: 'Цены и скидки филиалов',
+    tr: 'Şube fiyatları ve indirimleri',
+  },
+  'branchPricing.description': {
+    az: 'Müştərinin ayrı-ayrı filialları üçün xüsusi qiymət və faiz endirimi. Qiymət sifarişə köçürülür; dəyişiklik köhnə sifarişlərə təsir etmir.',
+    ru: 'Особые цены и процентные скидки для отдельных филиалов клиента. Цена копируется в заказ; изменение не влияет на старые заказы.',
+    tr: 'Müşterinin şubelerine özel fiyat ve yüzde indirim. Fiyat siparişe kopyalanır; değişiklik eski siparişleri etkilemez.',
+  },
+  'branchPricing.back': {
+    az: 'Müştərilər',
+    ru: 'Клиенты',
+    tr: 'Müşteriler',
+  },
+  'branchPricing.customer_prices': {
+    az: 'Xüsusi qiymətlər',
+    ru: 'Особые цены',
+    tr: 'Özel fiyatlar',
+  },
+  'branchPricing.no_access': {
+    az: 'Qiymətlərə baxmaq icazəniz yoxdur.',
+    ru: 'У вас нет доступа к ценам.',
+    tr: 'Fiyatları görme izniniz yok.',
+  },
+  'branchPricing.not_connected': {
+    az: 'Bu müştəri ilə aktiv əlaqə yoxdur.',
+    ru: 'С этим клиентом нет активной связи.',
+    tr: 'Bu müşteriyle aktif bağlantı yok.',
+  },
+  'branchPricing.retry': {
+    az: 'Yenidən cəhd edin',
+    ru: 'Повторить',
+    tr: 'Tekrar dene',
+  },
+  'branchPricing.loading': {
+    az: 'Yüklənir…',
+    ru: 'Загрузка…',
+    tr: 'Yükleniyor…',
+  },
+  'branchPricing.more': {
+    az: 'Daha çox',
+    ru: 'Ещё',
+    tr: 'Daha fazla',
+  },
+  'branchPricing.not_entitled_banner': {
+    az: 'Planınızda filial qiyməti yoxdur. Mövcud qiymət və endirimlər işləməyə davam edir, amma yenisini əlavə etmək və dəyişmək olmur.',
+    ru: 'В вашем тарифе нет цен филиалов. Существующие цены и скидки продолжают действовать, но добавлять и менять их нельзя.',
+    tr: 'Planınızda şube fiyatı yok. Mevcut fiyat ve indirimler çalışmaya devam eder, ancak yenisi eklenemez ve değiştirilemez.',
+  },
+  'branchPricing.not_entitled': {
+    az: 'Filial qiyməti planınıza daxil deyil.',
+    ru: 'Цены филиалов не входят в ваш тариф.',
+    tr: 'Şube fiyatı planınıza dahil değil.',
+  },
+  'branchPricing.branch_unavailable': {
+    az: 'Filial aktiv deyil və ya tapılmadı.',
+    ru: 'Филиал неактивен или не найден.',
+    tr: 'Şube aktif değil veya bulunamadı.',
+  },
+  'branchPricing.branch_inactive': {
+    az: 'Passiv',
+    ru: 'Неактивен',
+    tr: 'Pasif',
+  },
+  'branchPricing.branch_inactive_note': {
+    az: 'Bu filial passivdir: mövcud qaydalar saxlanılır, yenisi yazılmır.',
+    ru: 'Филиал неактивен: существующие правила сохраняются, новые не добавляются.',
+    tr: 'Bu şube pasif: mevcut kurallar saklanır, yenisi yazılamaz.',
+  },
+  'branchPricing.branches': {
+    az: 'Filiallar',
+    ru: 'Филиалы',
+    tr: 'Şubeler',
+  },
+  'branchPricing.no_branches_title': {
+    az: 'Müştərinin filialı yoxdur',
+    ru: 'У клиента нет филиалов',
+    tr: 'Müşterinin şubesi yok',
+  },
+  'branchPricing.no_branches_body': {
+    az: 'Müştəri filial əlavə etdikdə burada görünəcək.',
+    ru: 'Филиалы появятся здесь, когда клиент их добавит.',
+    tr: 'Müşteri şube ekleyince burada görünecek.',
+  },
+  'branchPricing.switch.title': {
+    az: 'Filial qiyməti',
+    ru: 'Цена филиала',
+    tr: 'Şube fiyatı',
+  },
+  'branchPricing.switch.on_hint': {
+    az: 'Açıqdır: filial qiyməti olan məhsulda həmin filial bu qiyməti görür.',
+    ru: 'Включено: для товаров с ценой филиала этот филиал видит её.',
+    tr: 'Açık: şube fiyatı olan üründe o şube bu fiyatı görür.',
+  },
+  'branchPricing.switch.off_hint': {
+    az: 'Bağlıdır: filial qiymətləri saxlanılır, amma tətbiq olunmur.',
+    ru: 'Выключено: цены филиалов сохраняются, но не применяются.',
+    tr: 'Kapalı: şube fiyatları saklanır ama uygulanmaz.',
+  },
+  'branchPricing.switch.discount_independent': {
+    az: 'Filial endirimləri bu açardan asılı deyil.',
+    ru: 'Скидки филиалов не зависят от этого переключателя.',
+    tr: 'Şube indirimleri bu anahtara bağlı değildir.',
+  },
+  'branchPricing.switch.no_permission': {
+    az: 'Açarı dəyişmək üçün əlaqə şərtlərini idarə etmək icazəsi lazımdır.',
+    ru: 'Чтобы менять переключатель, нужно право управлять условиями связи.',
+    tr: 'Anahtarı değiştirmek için bağlantı koşullarını yönetme izni gerekir.',
+  },
+  'branchPricing.switch.no_connections_view': {
+    az: 'Açarı dəyişmək üçün müştərilərə baxmaq icazəsi də lazımdır.',
+    ru: 'Чтобы менять переключатель, нужно также право просматривать клиентов.',
+    tr: 'Anahtarı değiştirmek için müşterileri görme izni de gerekir.',
+  },
+  'branchPricing.switch.connection_unavailable': {
+    az: 'Müştəri ilə əlaqə tapılmadı; səhifəni yeniləyin.',
+    ru: 'Связь с клиентом не найдена; обновите страницу.',
+    tr: 'Müşteriyle bağlantı bulunamadı; sayfayı yenileyin.',
+  },
+  'branchPricing.discount.title': {
+    az: 'Filial endirimləri',
+    ru: 'Скидки филиала',
+    tr: 'Şube indirimleri',
+  },
+  'branchPricing.discount.hint': {
+    az: 'Endirim qiymətə pilləli endirimdən sonra tətbiq olunur. Bir məhsula bir neçə qayda uyğun gəlsə, ən böyüyü tətbiq olunur.',
+    ru: 'Скидка применяется после ступенчатой скидки. Если к товару подходит несколько правил, действует наибольшее.',
+    tr: 'İndirim, kademe indiriminden sonra uygulanır. Bir ürüne birden çok kural uyarsa en büyüğü uygulanır.',
+  },
+  'branchPricing.discount.add': {
+    az: 'Endirim əlavə et',
+    ru: 'Добавить скидку',
+    tr: 'İndirim ekle',
+  },
+  'branchPricing.discount.empty': {
+    az: 'Bu filial üçün endirim yoxdur.',
+    ru: 'Для этого филиала скидок нет.',
+    tr: 'Bu şube için indirim yok.',
+  },
+  'branchPricing.discount.state.active': {
+    az: 'Aktiv',
+    ru: 'Действует',
+    tr: 'Aktif',
+  },
+  'branchPricing.discount.state.scheduled': {
+    az: 'Planlaşdırılıb',
+    ru: 'Запланирована',
+    tr: 'Planlandı',
+  },
+  'branchPricing.discount.state.expired': {
+    az: 'Bitib',
+    ru: 'Завершена',
+    tr: 'Bitti',
+  },
+  'branchPricing.discount.target': {
+    az: 'Nəyə tətbiq olunur',
+    ru: 'К чему применяется',
+    tr: 'Neye uygulanır',
+  },
+  'branchPricing.discount.target_all': {
+    az: 'Bütün məhsullar',
+    ru: 'Все товары',
+    tr: 'Tüm ürünler',
+  },
+  'branchPricing.discount.target_brand': {
+    az: 'Brend',
+    ru: 'Бренд',
+    tr: 'Marka',
+  },
+  'branchPricing.discount.target_category': {
+    az: 'Kateqoriya',
+    ru: 'Категория',
+    tr: 'Kategori',
+  },
+  'branchPricing.discount.target_brand_named': {
+    az: 'Brend: {name}',
+    ru: 'Бренд: {name}',
+    tr: 'Marka: {name}',
+  },
+  'branchPricing.discount.target_category_named': {
+    az: 'Kateqoriya: {name} (alt kateqoriyalar daxil)',
+    ru: 'Категория: {name} (включая подкатегории)',
+    tr: 'Kategori: {name} (alt kategoriler dahil)',
+  },
+  'branchPricing.discount.period': {
+    az: '{from} – {to}',
+    ru: '{from} – {to}',
+    tr: '{from} – {to}',
+  },
+  'branchPricing.discount.period_open': {
+    az: '{from} tarixindən, müddətsiz',
+    ru: 'С {from}, бессрочно',
+    tr: '{from} tarihinden, süresiz',
+  },
+  'branchPricing.discount.remove_confirm': {
+    az: 'Endirim silinsin?',
+    ru: 'Удалить скидку?',
+    tr: 'İndirim silinsin mi?',
+  },
+  'branchPricing.discount.percent': {
+    az: 'Endirim',
+    ru: 'Скидка',
+    tr: 'İndirim',
+  },
+  'branchPricing.discount.starts': {
+    az: 'Başlayır',
+    ru: 'Начало',
+    tr: 'Başlangıç',
+  },
+  'branchPricing.discount.mode_now': {
+    az: 'Dərhal',
+    ru: 'Сразу',
+    tr: 'Hemen',
+  },
+  'branchPricing.discount.mode_scheduled': {
+    az: 'Tarixdən',
+    ru: 'С даты',
+    tr: 'Tarihten',
+  },
+  'branchPricing.discount.start_day': {
+    az: 'Başlama günü',
+    ru: 'День начала',
+    tr: 'Başlangıç günü',
+  },
+  'branchPricing.discount.end_day': {
+    az: 'Son gün (daxil)',
+    ru: 'Последний день (включительно)',
+    tr: 'Son gün (dahil)',
+  },
+  'branchPricing.discount.end_day_hint': {
+    az: 'Boş qalsa müddətsizdir.',
+    ru: 'Если пусто — бессрочно.',
+    tr: 'Boş bırakılırsa süresizdir.',
+  },
+  'branchPricing.discount.brand_search': {
+    az: 'Brend axtar',
+    ru: 'Поиск бренда',
+    tr: 'Marka ara',
+  },
+  'branchPricing.discount.brand_search_placeholder': {
+    az: 'Brend adı',
+    ru: 'Название бренда',
+    tr: 'Marka adı',
+  },
+  'branchPricing.discount.brand': {
+    az: 'Brend',
+    ru: 'Бренд',
+    tr: 'Marka',
+  },
+  'branchPricing.discount.brand_choose': {
+    az: 'Brend seçin',
+    ru: 'Выберите бренд',
+    tr: 'Marka seçin',
+  },
+  'branchPricing.discount.category': {
+    az: 'Kateqoriya',
+    ru: 'Категория',
+    tr: 'Kategori',
+  },
+  'branchPricing.discount.category_choose': {
+    az: 'Kateqoriya seçin',
+    ru: 'Выберите категорию',
+    tr: 'Kategori seçin',
+  },
+  'branchPricing.discount.category_hint': {
+    az: 'Alt kateqoriyalar da daxildir.',
+    ru: 'Включая подкатегории.',
+    tr: 'Alt kategoriler de dahildir.',
+  },
+  'branchPricing.discount.create': {
+    az: 'Endirimi saxla',
+    ru: 'Сохранить скидку',
+    tr: 'İndirimi kaydet',
+  },
+  'branchPricing.discount.duplicate': {
+    az: 'Bu filialda eyni hədəf üçün endirim artıq var; onu dəyişin.',
+    ru: 'В этом филиале уже есть скидка на эту цель; измените её.',
+    tr: 'Bu şubede aynı hedef için indirim zaten var; onu değiştirin.',
+  },
+  'branchPricing.field.percent_invalid': {
+    az: '0-dan böyük, ən çox 100, ən çox 2 onluq rəqəm.',
+    ru: 'Больше 0, не более 100, до 2 знаков после запятой.',
+    tr: "0'dan büyük, en çok 100, en çok 2 ondalık hane.",
+  },
+  'branchPricing.field.valid_from_invalid': {
+    az: 'Günü seçin.',
+    ru: 'Выберите день.',
+    tr: 'Günü seçin.',
+  },
+  'branchPricing.field.valid_from_future': {
+    az: 'Başlama günü sabah və ya sonra olmalıdır.',
+    ru: 'День начала — завтра или позже.',
+    tr: 'Başlangıç günü yarın veya sonrası olmalı.',
+  },
+  'branchPricing.field.valid_to_invalid': {
+    az: 'Son gün başlama günündən əvvəl ola bilməz.',
+    ru: 'Последний день не может быть раньше начала.',
+    tr: 'Son gün başlangıçtan önce olamaz.',
+  },
+  'branchPricing.field.valid_to_before': {
+    az: 'Son gün başlama günündən əvvəl ola bilməz.',
+    ru: 'Последний день не может быть раньше начала.',
+    tr: 'Son gün başlangıçtan önce olamaz.',
+  },
+  'branchPricing.field.brand_invalid': {
+    az: 'Brend seçin.',
+    ru: 'Выберите бренд.',
+    tr: 'Marka seçin.',
+  },
+  'branchPricing.field.brand_not_found': {
+    az: 'Brend tapılmadı və ya aktiv deyil.',
+    ru: 'Бренд не найден или неактивен.',
+    tr: 'Marka bulunamadı veya aktif değil.',
+  },
+  'branchPricing.field.category_invalid': {
+    az: 'Kateqoriya seçin.',
+    ru: 'Выберите категорию.',
+    tr: 'Kategori seçin.',
+  },
+  'branchPricing.field.category_not_found': {
+    az: 'Kateqoriya tapılmadı və ya aktiv deyil.',
+    ru: 'Категория не найдена или неактивна.',
+    tr: 'Kategori bulunamadı veya aktif değil.',
+  },
+  'branchPricing.prices.title': {
+    az: 'Filial qiymətləri',
+    ru: 'Цены филиала',
+    tr: 'Şube fiyatları',
+  },
+  'branchPricing.prices.hint': {
+    az: 'Bu filialda müştəri qiymətinin əvəzinə tətbiq olunur. Yeni qiyməti məhsul kartındakı "Müştəri üçün yoxla" bölməsində müştəri və filial seçib yazın.',
+    ru: 'Применяются в этом филиале вместо цены клиента. Новую цену задайте на карточке товара в разделе проверки для клиента, выбрав клиента и филиал.',
+    tr: 'Bu şubede müşteri fiyatı yerine uygulanır. Yeni fiyatı ürün kartındaki müşteri kontrol bölümünde müşteri ve şube seçerek yazın.',
+  },
+  'branchPricing.prices.disabled_note': {
+    az: 'Filial qiyməti bağlıdır: bu qiymətlər saxlanılır, amma tətbiq olunmur.',
+    ru: 'Цены филиалов выключены: эти цены сохраняются, но не применяются.',
+    tr: 'Şube fiyatı kapalı: bu fiyatlar saklanır ama uygulanmaz.',
+  },
+  'branchPricing.prices.disabled': {
+    az: 'Bu müştəri üçün filial qiyməti bağlıdır. Müştərinin "Filiallar" səhifəsində açın.',
+    ru: 'Для этого клиента цены филиалов выключены. Включите их на странице «Филиалы» клиента.',
+    tr: 'Bu müşteri için şube fiyatı kapalı. Müşterinin "Şubeler" sayfasında açın.',
+  },
+  'branchPricing.prices.empty': {
+    az: 'Bu filial üçün xüsusi qiymət yoxdur.',
+    ru: 'Для этого филиала особых цен нет.',
+    tr: 'Bu şube için özel fiyat yok.',
+  },
+  'branchPricing.prices.go_products': {
+    az: 'Məhsullara keç',
+    ru: 'К товарам',
+    tr: 'Ürünlere git',
+  },
+  'branchPricing.prices.remove_confirm': {
+    az: 'Filial yenidən müştəri qiymətini görəcək.',
+    ru: 'Филиал снова будет видеть цену клиента.',
+    tr: 'Şube yeniden müşteri fiyatını görecek.',
+  },
+  'branchPricing.edit': {
+    az: 'Dəyiş',
+    ru: 'Изменить',
+    tr: 'Değiştir',
+  },
+  'branchPricing.remove': {
+    az: 'Sil',
+    ru: 'Удалить',
+    tr: 'Sil',
+  },
+  'branchPricing.remove_yes': {
+    az: 'Bəli, sil',
+    ru: 'Да, удалить',
+    tr: 'Evet, sil',
+  },
+  'branchPricing.removing': {
+    az: 'Silinir…',
+    ru: 'Удаление…',
+    tr: 'Siliniyor…',
+  },
+  'branchPricing.cancel': {
+    az: 'Ləğv et',
+    ru: 'Отмена',
+    tr: 'Vazgeç',
+  },
+  'branchPricing.save': {
+    az: 'Yadda saxla',
+    ru: 'Сохранить',
+    tr: 'Kaydet',
+  },
+  'branchPricing.saving': {
+    az: 'Saxlanılır…',
+    ru: 'Сохранение…',
+    tr: 'Kaydediliyor…',
+  },
 };

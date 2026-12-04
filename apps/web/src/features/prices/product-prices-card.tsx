@@ -13,6 +13,9 @@
 // - F3.9: açıklamada isteğe bağlı miktar kutusu; ulaşılan kademe indirimi fiyatın yanında yeşil.
 // - F3.7b: müşteri seçiliyken `pricing.manage` ile her satırda "Müştəri qiyməti" kutusu: o müşteriye
 //   hemen geçerli özel fiyat yazar (ileri tarih ve kaldırma müşterinin "Xüsusi qiymətlər" sayfasında).
+// - F3.8b: müşteri seçilince şube seçici ("Filialsız" + perakendecinin şubeleri, R31). Şube seçiliyken
+//   açıklama şube fiyatı ve şube indirimini (yeşil, kademeden sonra) gösterir; satır kutusu o şubeye
+//   şube fiyatı yazar. Bağlantıda şube fiyatı kapalıysa kutu yerine kısa not (P4).
 import {
   addDays,
   formatDate,
@@ -40,6 +43,7 @@ import type { Product, Unit } from '../products/api';
 import { Button, Card, Field, SelectInput, TextInput } from '../ui/primitives';
 import {
   type PriceExplanation,
+  useBranchPricing,
   useCustomerPriceMutations,
   useListPrices,
   usePriceExplanations,
@@ -182,11 +186,17 @@ function PricesCardBody({
   // F3.9: miktar (satış birimi) girilirse açıklama ulaşılan kademe indirimini de gösterir.
   const [qtyInput, setQtyInput] = useState('');
   const qty = explainQty(qtyInput);
+  // F3.8b: şube (boş = şubesiz bakış). Müşteri değişince sıfırlanır.
+  const branchPricing = useBranchPricing(businessId, buyerId === '' ? undefined : buyerId);
+  const branches = branchPricing.data?.branches ?? [];
+  const [branchId, setBranchId] = useState('');
+  const branchSelected = branchId !== '' && branches.some((item) => item.id === branchId);
   const explanations = usePriceExplanations(
     businessId,
     buyerId === '' ? undefined : buyerId,
     packagingIds,
     qty.kind === 'ok' ? qty.value : undefined,
+    branchSelected ? branchId : undefined,
   );
 
   function onSave() {
@@ -346,14 +356,23 @@ function PricesCardBody({
                     {buyerId !== '' && (
                       <Explanation result={explanations[index]} currency={list.currency} />
                     )}
-                    {buyerId !== '' && canManage && product.status !== 'archived' && (
-                      <CustomerPriceInline
-                        businessId={businessId}
-                        buyerId={buyerId}
-                        packagingId={row.packagingId}
-                        label={`${row.variantSku} ${row.label}`}
-                      />
-                    )}
+                    {buyerId !== '' &&
+                      canManage &&
+                      product.status !== 'archived' &&
+                      (branchSelected && branchPricing.data?.branchPricingEnabled !== true ? (
+                        <p className="text-xs text-slate-500" data-testid="branch-price-disabled">
+                          {tAll('branchPricing.prices.disabled')}
+                        </p>
+                      ) : (
+                        <CustomerPriceInline
+                          key={branchSelected ? branchId : 'customer'}
+                          businessId={businessId}
+                          buyerId={buyerId}
+                          branchId={branchSelected ? branchId : undefined}
+                          packagingId={row.packagingId}
+                          label={`${row.variantSku} ${row.label}`}
+                        />
+                      ))}
                   </div>
                   {editable && (
                     <div className="sm:w-40">
@@ -490,6 +509,7 @@ function PricesCardBody({
                     value={buyerId}
                     onChange={(event) => {
                       setBuyerId(event.target.value);
+                      setBranchId('');
                     }}
                   >
                     <option value="">{t('explain.choose')}</option>
@@ -508,6 +528,29 @@ function PricesCardBody({
                   >
                     {t('explain.more')}
                   </Button>
+                )}
+                {buyerId !== '' && branches.length > 0 && (
+                  <div className="w-full sm:max-w-56">
+                    <label htmlFor="price-explain-branch" className="sr-only">
+                      {t('explain.branch')}
+                    </label>
+                    <SelectInput
+                      id="price-explain-branch"
+                      value={branchSelected ? branchId : ''}
+                      onChange={(event) => {
+                        setBranchId(event.target.value);
+                      }}
+                    >
+                      <option value="">{t('explain.branch_none')}</option>
+                      {branches.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.status === 'active'
+                            ? item.name
+                            : t('explain.branch_inactive', { name: item.name })}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </div>
                 )}
                 <div className="w-full sm:w-40">
                   <label htmlFor="price-explain-qty" className="sr-only">
@@ -603,19 +646,30 @@ function Explanation({
           · {t('explain.tier', { percent: formatTierDecimal(data.tierDiscountPercent) })}
         </span>
       )}
+      {data.branchDiscountPercent !== null && (
+        <span data-testid="price-explain-branch-discount" className="font-medium text-emerald-700">
+          ·{' '}
+          {t('explain.branch_discount', { percent: formatTierDecimal(data.branchDiscountPercent) })}
+        </span>
+      )}
     </p>
   );
 }
 
-/** F3.7b: seçili müşteriye tek ambalaj için hemen geçerli özel fiyat (US-035 AC1). */
+/**
+ * F3.7b: seçili müşteriye tek ambalaj için hemen geçerli özel fiyat (US-035 AC1). F3.8b: `branchId`
+ * verilirse o şubeye şube fiyatı (US-036 AC1).
+ */
 function CustomerPriceInline({
   businessId,
   buyerId,
+  branchId,
   packagingId,
   label,
 }: {
   businessId: string | undefined;
   buyerId: string;
+  branchId: string | undefined;
   packagingId: string;
   label: string;
 }) {
@@ -634,38 +688,53 @@ function CustomerPriceInline({
       return;
     }
     set.mutate(
-      { buyerId, ...result.body },
+      { buyerId, ...(branchId === undefined ? {} : { branchId }), ...result.body },
       {
         onSuccess: () => {
           setValue('');
-          setState({ tone: 'ok', text: t('customer.saved') });
+          setState({
+            tone: 'ok',
+            text: branchId === undefined ? t('customer.saved') : t('customer.branch_saved'),
+          });
         },
         onError: (error) => {
-          setState({
-            tone: 'error',
-            text:
-              error instanceof ApiError && error.code === 'VALIDATION_FAILED'
-                ? t('card.invalid_price')
-                : error instanceof ApiError && error.code === 'NOT_FOUND'
-                  ? tAll('customerPrices.not_connected')
-                  : tAll(priceListFailureKey(error)),
-          });
+          setState({ tone: 'error', text: inlineErrorText(error) });
         },
       },
     );
+  }
+
+  function inlineErrorText(error: unknown): string {
+    if (!(error instanceof ApiError)) return tAll(priceListFailureKey(error));
+    if (error.code === 'NOT_FOUND') return tAll('customerPrices.not_connected');
+    if (error.code === 'ENTITLEMENT_LIMIT_REACHED') return tAll('branchPricing.not_entitled');
+    if (error.code === 'VALIDATION_FAILED') {
+      const reason = ((error.details ?? {}) as Record<string, unknown>).branchId;
+      if (Array.isArray(reason)) {
+        return reason[0] === 'branch_pricing_disabled'
+          ? tAll('branchPricing.prices.disabled')
+          : tAll('branchPricing.branch_unavailable');
+      }
+      return t('card.invalid_price');
+    }
+    return tAll(priceListFailureKey(error));
   }
 
   return (
     <div className="space-y-1 pt-1" data-testid="customer-price-inline">
       <div className="flex max-w-sm items-center gap-2">
         <label htmlFor={inputId} className="sr-only">
-          {t('customer.price_for', { label })}
+          {branchId === undefined
+            ? t('customer.price_for', { label })
+            : t('customer.branch_price_for', { label })}
         </label>
         <TextInput
           id={inputId}
           inputMode="decimal"
           autoComplete="off"
-          placeholder={t('customer.placeholder')}
+          placeholder={
+            branchId === undefined ? t('customer.placeholder') : t('customer.branch_placeholder')
+          }
           value={value}
           invalid={state?.tone === 'error'}
           onChange={(event) => {
@@ -674,7 +743,11 @@ function CustomerPriceInline({
           }}
         />
         <Button variant="secondary" disabled={set.isPending || value.trim() === ''} onClick={save}>
-          {set.isPending ? t('card.saving') : t('customer.save')}
+          {set.isPending
+            ? t('card.saving')
+            : branchId === undefined
+              ? t('customer.save')
+              : t('customer.branch_save')}
         </Button>
       </div>
       {state !== undefined && (

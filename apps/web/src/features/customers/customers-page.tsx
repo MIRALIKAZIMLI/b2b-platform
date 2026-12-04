@@ -137,6 +137,16 @@ function CustomerRow({
             {t('row.prices')}
           </Link>
         )}
+        {active && pricesHref !== undefined && (
+          // F3.8b: şube fiyatı ve şube indirimi yalnız aktif bağlantıda (R31).
+          <Link
+            href={`/${locale}/seller/customers/${item.buyerId}/branches`}
+            data-testid="customer-branches-link"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:border-slate-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:outline-none"
+          >
+            {t('row.branches')}
+          </Link>
+        )}
         {active && canManage && (
           <Button
             variant={item.termsAssigned ? 'secondary' : 'primary'}
