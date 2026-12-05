@@ -92,3 +92,4 @@
 - F3.15: F3 temizlik (dump.rdb yok sayılır, Excel okuyucu kararsızlığı, boş current_stock uyarısı, şablon kesilme uyarısı, birim dönüşümü kilit sırası)
 - F4.1a: şube sepeti API (carts, cart_items, GET /cart, PUT /cart/items); S1 = B sıfır fiyat "fiyat yok"; S7 = A perakendeci İşletme Admini sepet izinleri
 - F4.1b: şube sepeti web ekranı (toptancıya göre gruplu sepet, en az tutar ve kredi limiti uyarıları, miktar seçici) ve ürün kartında "Səbətə at"
+- F4.1c: şube sepeti mobil ekranı (toptancıya göre gruplu sepet, uyarılar, satır bazlı miktar seçici) ve ürün kartında "Səbətə at"; mobil ürün ekranında 503 arama ve şube değişimi düzeltmesi

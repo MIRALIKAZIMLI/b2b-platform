@@ -8942,4 +8942,20 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Цены обновляются при каждом открытии корзины. Корзина общая для всех сотрудников филиала.',
     tr: 'Fiyatlar sepet her açıldığında yenilenir. Sepet şubenin tüm çalışanları için ortaktır.',
   },
+  // F4.1c: mobil sepet (onay bekliyor).
+  'cart.add.pending_approval': {
+    az: 'Səbət filial təsdiqini gözləyir; indi əlavə etmək olmaz',
+    ru: 'Корзина ожидает подтверждения филиала; добавить сейчас нельзя',
+    tr: 'Sepet şube onayını bekliyor; şimdi eklenemez',
+  },
+  'cart.no_access': {
+    az: 'Bu səbətə girişiniz yoxdur',
+    ru: 'Нет доступа к этой корзине',
+    tr: 'Bu sepete erişiminiz yok',
+  },
+  'cart.no_access_hint': {
+    az: 'Səbət yalnız səbət icazəsi olan və bu filiala bağlı işçilərə açıqdır. İcazə üçün müəssisə adminə müraciət edin.',
+    ru: 'Корзина доступна только сотрудникам этого филиала с правом на корзину. Обратитесь к администратору компании.',
+    tr: 'Sepet yalnız sepet izni olan ve bu şubeye bağlı çalışanlara açıktır. İzin için işletme yöneticisine başvurun.',
+  },
 };

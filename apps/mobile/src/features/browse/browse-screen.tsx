@@ -12,6 +12,9 @@
 //   barkod modu: arama ve süzgeç satırı yerine "Barkod: …" şeridi ("Yenidən skan et", "Təmizlə");
 //   sorgu yalnız şube + `gtin`, eşleşme yoksa "Məhsul tapılmadı". Şerit kapanınca eski arama ve
 //   süzgeçler aynen geri gelir (barkod modu onları silmez).
+// - F4.1c: `cart.edit` izninde başlıkta satır sayılı "Səbət" düğmesi (seçili şubeyle sepete gider)
+//   ve kartın altında "Səbətə at" / miktar seçici. Onay bekleyen sepette ekleme kapalı; bekleme ve
+//   hata yalnız ilgili kartta. Arama 503'te metin sorgudan düşer; şube değişince eski liste kalmaz.
 import {
   activeBrowseFilterCount,
   type BrowseFilters,
@@ -36,6 +39,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, pressed, radius, softShadow, space, touchTarget } from '../../lib/theme';
 import { useUnits } from '../inventory/queries';
+import { AddToCart } from '../cart/add-to-cart';
+import { addBlockReason, canEditCart, cartLineCount, cartQtyByPackaging } from '../cart/cart-state';
+import { useCart, useCartEditor } from '../cart/queries';
 import { useShell } from '../shell/use-shell';
 import { barcodeResultState } from './barcode';
 import { BarcodeScanner } from './barcode-scanner';
@@ -43,6 +49,7 @@ import {
   browseErrorCode,
   browseFooter,
   browseScreenState,
+  effectiveSearch,
   isSearchUnavailable,
   resolveBranch,
   shouldLoadMore,
@@ -121,6 +128,7 @@ export function BrowseScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [barcode, setBarcode] = useState<string | null>(null);
+  const [searchOffFor, setSearchOffFor] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -133,7 +141,7 @@ export function BrowseScreen() {
 
   const branches = options.data?.branches ?? [];
   const branchId = resolveBranch(branches, selectedBranch);
-  const filters: BrowseFilters = { ...draft.filters, q };
+  const filters: BrowseFilters = { ...draft.filters, q: effectiveSearch(q, searchOffFor) };
   const params =
     branchId === undefined || barcode !== null ? undefined : browseQueryParams(branchId, filters);
   const browse = useBrowseProducts(businessId, params);
@@ -146,7 +154,15 @@ export function BrowseScreen() {
       ? (browse.data?.pages.flatMap((page) => page.items) ?? [])
       : (scan.data?.pages.flatMap((page) => page.page.items) ?? []);
   const count = activeBrowseFilterCount(draft.filters);
-  const searchDown = barcode === null && isSearchUnavailable(browse.error);
+  const searchDown = barcode === null && (searchOffFor === q || isSearchUnavailable(browse.error));
+  useEffect(() => {
+    if (q !== '' && isSearchUnavailable(browse.error)) setSearchOffFor(q);
+  }, [browse.error, q]);
+  // F4.1c: sepet yalnız `cart.edit` izninde (S7 = A).
+  const canEdit = canEditCart(shell.me?.activeBusiness?.permissions ?? []);
+  const cart = useCart(canEdit ? businessId : undefined, branchId);
+  const cartEditor = useCartEditor(businessId, branchId);
+  const inCart = cartQtyByPackaging(cart.data);
   const state = browseScreenState({
     options: options.data,
     optionsError: options.isError,
@@ -194,6 +210,23 @@ export function BrowseScreen() {
         {t('browse.title')}
       </Text>
       <Text style={styles.meta}>{t('browse.description')}</Text>
+      {canEdit && branchId !== undefined && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            router.push({ pathname: '/cart', params: { branch: branchId } });
+          }}
+          style={({ pressed: isPressed }) => [styles.cartButton, isPressed && pressed]}
+          testID="browse-cart-link"
+        >
+          <Text style={styles.cartButtonText}>{t('cart.title')}</Text>
+          {cartLineCount(cart.data) > 0 && (
+            <View style={styles.cartBadge}>
+              <Text style={styles.cartBadgeText}>{cartLineCount(cart.data)}</Text>
+            </View>
+          )}
+        </Pressable>
+      )}
       {branches.length > 1 && (
         <ScrollView
           horizontal
@@ -432,6 +465,21 @@ export function BrowseScreen() {
               item={item}
               unitLabel={unitText(item.salesUnit)}
               onToggleFavorite={toggleFavorite}
+              {...(canEdit && cart.data !== undefined
+                ? {
+                    cartAction: (
+                      <AddToCart
+                        item={item}
+                        unitLabel={unitText(item.salesUnit)}
+                        qtyInCart={inCart.get(item.packagingId) ?? null}
+                        blockReason={addBlockReason(item, cart.data)}
+                        busy={cartEditor.pending.has(item.packagingId)}
+                        errorCode={cartEditor.errors.get(item.packagingId) ?? null}
+                        onChange={cartEditor.change}
+                      />
+                    ),
+                  }
+                : {})}
             />
           </View>
         )}
@@ -588,6 +636,27 @@ const styles = StyleSheet.create({
   link: { minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: space.sm },
   linkText: { fontSize: 15, fontWeight: '600', color: colors.accent },
   stale: { opacity: 0.6 },
+  cartButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: touchTarget,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.text,
+    ...softShadow(1),
+  },
+  cartButtonText: { fontSize: 15, fontWeight: '700', color: colors.onAccent },
+  cartBadge: {
+    minWidth: 22,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+  },
+  cartBadgeText: { fontSize: 12, fontWeight: '700', color: colors.onAccent },
   info: {
     alignItems: 'center',
     gap: space.sm,

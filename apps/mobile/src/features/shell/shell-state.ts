@@ -43,7 +43,7 @@ export function mobileMenu(me: Pick<Me, 'activeBusiness'>, area: MobileArea): Me
 /**
  * Hazır menü öğesinin mobil adresi (expo-router; grup adı adreste yoktur). Yalnız mobilde ekranı
  * olan öğeler; diğerleri bağlantısız kalır. F2.4: perakendeci profili. F2.11b: dizin. F2.12b: istekler.
- * F3.11d: depo stoğu (Müfettiş #91: menüdeki "Stok" mobilde rotasızdı). F3.12c: ürünler.
+ * F3.11d: depo stoğu (Müfettiş #91: menüdeki "Stok" mobilde rotasızdı). F3.12c: ürünler. F4.1c: sepet.
  */
 type MobileRoute =
   | '/business-profile'
@@ -53,7 +53,8 @@ type MobileRoute =
   | '/suppliers'
   | '/branches'
   | '/stock'
-  | '/products';
+  | '/products'
+  | '/cart';
 
 const MOBILE_ROUTES: Readonly<Record<string, MobileRoute>> = {
   'buyer:profile': '/business-profile',
@@ -71,6 +72,8 @@ const MOBILE_ROUTES: Readonly<Record<string, MobileRoute>> = {
   'seller:stock': '/stock',
   // F3.12c: perakendecinin ürün ekranı (US-032).
   'buyer:products': '/products',
+  // F4.1c: şube sepeti (US-040).
+  'buyer:cart': '/cart',
 };
 
 /** Menü `path`'i → mobil adres (push dokunuşu için; `MOBILE_ROUTES` ile aynı ekranlar). */

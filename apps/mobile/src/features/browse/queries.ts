@@ -2,7 +2,6 @@
 import type { BrowseQueryParams } from '@b2b/shared';
 import {
   type InfiniteData,
-  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -18,7 +17,7 @@ import {
   setFavorite,
 } from './api';
 import { type BarcodePage, fetchBarcodeFirstPage } from './barcode';
-import { markFavorite, nextBrowseCursor } from './browse-state';
+import { keepPreviousForBranch, markFavorite, nextBrowseCursor } from './browse-state';
 
 type Pages<P> = InfiniteData<P> | undefined;
 
@@ -37,7 +36,10 @@ export function useBrowseOptions(businessId: string | undefined) {
   });
 }
 
-/** Ürün listesi; süzgeç değişirken önceki sonuç ekranda kalır (liste yanıp sönmez). */
+/**
+ * Ürün listesi; süzgeç değişirken önceki sonuç ekranda kalır (liste yanıp sönmez). Şube değişince
+ * kalmaz: eski şubenin fiyatları soluk da olsa gösterilmez (F4.1c, Müfettiş #98/#99 notu).
+ */
 export function useBrowseProducts(
   businessId: string | undefined,
   params: BrowseQueryParams | undefined,
@@ -46,7 +48,6 @@ export function useBrowseProducts(
     queryKey: [...BROWSE_KEY, 'products', businessId ?? null, params ?? null],
     enabled: businessId !== undefined && params !== undefined,
     retry: false,
-    placeholderData: keepPreviousData,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       fetchBrowseProducts(
@@ -56,6 +57,8 @@ export function useBrowseProducts(
         pageParam,
       ),
     getNextPageParam: nextBrowseCursor,
+    placeholderData: (previous, previousQuery) =>
+      keepPreviousForBranch(previousQuery?.queryKey, params?.branchId) ? previous : undefined,
   });
 }
 
