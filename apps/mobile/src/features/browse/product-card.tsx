@@ -1,10 +1,10 @@
 // Perakendeci ürün kartı — mobil (F3.12c; US-032 AC1; S1 = A en küçük satış birimi; V7).
 // Görsel (yoksa sakin yer tutucu) + toptancı etiketi → ad → marka ve özellikler → SKU →
 // büyük yazıyla fiyat "/ birim", indirimde eski fiyat üstü çizili → ƏDV notu, en az sipariş, stok.
-// Kart dokunulamaz: ayrıntı ekranı ve sepete ekleme F4.1'de. F3.14: görselin sağ üstünde kalp
+// Kart dokunulamaz (ayrıntı ekranı yok); F4.1c: `cart.edit` izninde altta "Səbətə at" (`cartAction`). F3.14: görselin sağ üstünde kalp
 // düğmesi (44 pt dokunma alanı, basınca küçülür; favori kullanıcıya özel, ürün düzeyinde).
 import { browseCurrency, browsePriceDisplay, formatMoney, type MoneyView } from '@b2b/shared';
-import { memo } from 'react';
+import { memo, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, pressed, radius, softShadow, space, touchTarget } from '../../lib/theme';
@@ -66,12 +66,15 @@ function BrowseProductCardView({
   item,
   unitLabel,
   onToggleFavorite,
+  cartAction,
 }: {
   readonly item: BrowseProduct;
   /** Satış biriminin kısa adı (kullanıcının dilinde). */
   readonly unitLabel: string;
   /** F3.14: verilmezse kalp gösterilmez. */
   readonly onToggleFavorite?: (productId: string, favorite: boolean) => void;
+  /** F4.1c: "Səbətə at" / miktar seçici; verilmezse gösterilmez. */
+  readonly cartAction?: ReactElement;
 }) {
   const { t, i18n } = useTranslation();
   const price = browsePriceDisplay(item.price);
@@ -153,6 +156,7 @@ function BrowseProductCardView({
             </Text>
             <StockBadge stock={item.stock} unit={unitLabel} />
           </View>
+          {cartAction}
         </View>
       </View>
     </View>

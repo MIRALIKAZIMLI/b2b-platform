@@ -122,3 +122,30 @@ export function markFavorite(page: BrowsePage, productId: string, isFavorite: bo
     ),
   };
 }
+
+/**
+ * F4.1c (Müfettiş #98/#99 notu): arama dizini kapalıyken (503) arama metni sorgudan düşer ve liste
+ * gerçekten aramasız sürer. `searchOffFor` 503 alınan metindir; kullanıcı metni değiştirince arama
+ * yeniden denenir.
+ */
+export function effectiveSearch(q: string, searchOffFor: string | null): string {
+  return searchOffFor !== null && searchOffFor === q ? '' : q;
+}
+
+/**
+ * F4.1c (Müfettiş #98/#99 notu): süzgeç değişirken önceki liste soluk kalır, ama şube değişince
+ * kalmaz (eski şubenin fiyatı yeni şubede görünmesin). `previousKey` önceki sorgunun anahtarı
+ * (`[..., params]`, son öğe sorgu parametreleri).
+ */
+export function keepPreviousForBranch(
+  previousKey: readonly unknown[] | undefined,
+  branchId: string | undefined,
+): boolean {
+  const previousParams = previousKey?.[previousKey.length - 1];
+  return (
+    typeof previousParams === 'object' &&
+    previousParams !== null &&
+    'branchId' in previousParams &&
+    previousParams.branchId === branchId
+  );
+}
