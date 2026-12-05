@@ -484,6 +484,59 @@ describe('F4.1a şube sepeti (entegrasyon)', () => {
     expect(gone[0]?.total).toBe('0');
   });
 
+  // #106 Müfettiş notu (F4.1b'de eklendi): miktarlı stokta satılabilir 0 ise ekleme reddi.
+  it('F4.1a-AC7b miktarlı stokta satılabilir stok 0 olan varyant eklenemez (422 VARIANT_UNAVAILABLE)', async () => {
+    const who = await w.buyerWithBranch();
+    const counted = await newSeller(w.region);
+    const listId = await w.newList(counted);
+    const product = await w.publish(counted);
+    await w.setPrice(counted, listId, product.caseId, '10');
+    const api = await w.seller$(counted);
+    const warehouse = await api.post('/api/v1/warehouses', { name: 'Əsas' });
+    expect(warehouse.status, JSON.stringify(warehouse.body)).toBe(201);
+    expect((await api.post('/api/v1/stock-mode/quantity', { confirmUncounted: true })).status).toBe(
+      200,
+    );
+    await activeConnection(counted, who.buyer, NOW);
+
+    const blocked = await w.putItem(who, product.caseId, '1');
+    expect(blocked.status, JSON.stringify(blocked.body)).toBe(422);
+    expect(blocked.body).toMatchObject({ code: 'VARIANT_UNAVAILABLE' });
+    expect((await cart(who)).groups).toEqual([]);
+  });
+
+  // #106 Müfettiş notu (F4.1b'de eklendi): sepet satırı kilidi eşzamanlı yeni satırları sıraya sokar.
+  it('F4.1a-LIM eşzamanlı iki yeni satır sınırı aşamaz: biri 200, diğeri 422 CART_ITEM_LIMIT', async () => {
+    const who = await w.buyerWithBranch();
+    const first = await w.connectedProduct(who, { at: NOW });
+    const second = await w.publish(first.seller);
+    await w.setPrice(first.seller, first.listId, second.caseId, '1');
+    const settings = app.get(SettingsService);
+    const original = settings.get.bind(settings);
+    const spy = vi
+      .spyOn(settings, 'get')
+      .mockImplementation(((key: Parameters<SettingsService['get']>[0], ...rest: unknown[]) =>
+        key === 'cart.max_items'
+          ? Promise.resolve(1)
+          : (original as (...args: unknown[]) => Promise<unknown>)(
+              key,
+              ...rest,
+            )) as SettingsService['get']);
+    try {
+      const results = await Promise.all([
+        w.putItem(who, first.product.caseId, '2'),
+        w.putItem(who, second.caseId, '2'),
+      ]);
+      expect(results.map((res) => res.status).sort()).toEqual([200, 422]);
+      expect(results.find((res) => res.status === 422)?.body).toMatchObject({
+        code: 'CART_ITEM_LIMIT',
+      });
+      expect(onlyGroup(await cart(who)).items).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('F4.1a-DEF DEFINER fonksiyonları: search_path, kolon listesi, app_user yetkisi', async () => {
     const rows = await platformRows<{ proname: string; definer: boolean; config: string[] }>(
       `select proname, prosecdef as definer, proconfig as config from pg_proc

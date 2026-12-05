@@ -518,3 +518,32 @@ export async function addEntitlementOverride(
     await client.query('commit');
   });
 }
+
+/**
+ * F4.1b: sepet uyarıları için toptancının en az sipariş tutarı (`seller_profiles`) ve bağlantının
+ * kredi limiti (`connections`); `null` verilen alan değişmez. Profil `createSellerProfile` ile açık olmalı.
+ */
+export async function setCartTerms(
+  sellerId: string,
+  buyerId: string,
+  terms: { minOrderAmount?: string; creditLimit?: string },
+): Promise<void> {
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.business_id', $1, true)", [sellerId]);
+    if (terms.minOrderAmount !== undefined) {
+      await client.query(
+        'update seller_profiles set min_order_amount = $2 where business_id = $1',
+        [sellerId, terms.minOrderAmount],
+      );
+    }
+    if (terms.creditLimit !== undefined) {
+      await client.query(
+        `update connections set credit_limit = $3
+          where seller_id = $1 and buyer_id = $2 and status = 'active'`,
+        [sellerId, buyerId, terms.creditLimit],
+      );
+    }
+    await client.query('commit');
+  });
+}

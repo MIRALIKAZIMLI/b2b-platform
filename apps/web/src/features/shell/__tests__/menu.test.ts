@@ -179,4 +179,14 @@ describe('İzinden menü', () => {
       'products',
     );
   });
+  it('F4.1b-AC1 perakendeci "Səbət" menüsü cart.edit ile hazır ve cart yoluna gider', () => {
+    expect(MENUS.buyer.find((entry) => entry.key === 'cart')).toMatchObject({
+      ready: true,
+      path: 'cart',
+      anyOf: ['cart.edit'],
+    });
+    expect(visibleMenu('buyer', ['catalog.browse']).map((entry) => entry.key)).not.toContain(
+      'cart',
+    );
+  });
 });

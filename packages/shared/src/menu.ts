@@ -156,7 +156,8 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
     },
     // F3.12b: perakendecinin ürün listesi ve süzgeçler (US-032); mobil F3.12c.
     { key: 'products', anyOf: ['catalog.browse'], ready: true, path: 'products' },
-    soon('cart', ['cart.edit']),
+    // F4.1b: şube sepeti (US-040); mobil F4.1c.
+    { key: 'cart', anyOf: ['cart.edit'], ready: true, path: 'cart' },
     soon('approvals', ['cart.approve']),
     soon('orders', ['orders.view']),
     // F2.15b: bağlı toptancılar ve iptal (US-025).
