@@ -2,8 +2,10 @@
 // Perakendeci ürün kartı (F3.12b, US-032 AC1; S1 = A en küçük satış birimi; V7 fiyatsız ürün).
 // Görsel → toptancı → ad → marka ve özellikler → fiyat (indirimde eski fiyat üstü çizili) + stok.
 // F3.14: görselin sağ üstünde kalp düğmesi (favori kullanıcıya özel, ürün düzeyinde; US-045 AC2).
+// F4.1b: kartın en altında "Səbətə at" alanı (`cartAction`; içerik cart özelliğinden).
 import { browseCurrency, browsePriceDisplay, formatMoney, type MoneyView } from '@b2b/shared';
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import type { BrowseProduct } from './api';
 
 function attributeText(attributes: BrowseProduct['attributes']): string {
@@ -85,12 +87,15 @@ export function BrowseProductCard({
   item,
   unitLabel,
   onToggleFavorite,
+  cartAction,
 }: {
   item: BrowseProduct;
   /** Satış biriminin kısa adı (kullanıcının dilinde). */
   unitLabel: string;
   /** F3.14: verilmezse kalp gösterilmez. */
   onToggleFavorite?: (favorite: boolean) => void;
+  /** F4.1b: "Səbətə at" alanı (yalnız `cart.edit` izninde verilir). */
+  cartAction?: ReactNode;
 }) {
   const t = useTranslations('browse');
   const locale = useLocale();
@@ -174,6 +179,7 @@ export function BrowseProductCard({
             </span>
             <StockLabel stock={item.stock} unit={unitLabel} />
           </div>
+          {cartAction}
         </div>
       </div>
     </li>

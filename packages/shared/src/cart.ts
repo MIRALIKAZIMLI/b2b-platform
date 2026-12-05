@@ -137,3 +137,30 @@ export function roundCartQty(qty: string, rule: CartQtyRule): RoundedCartQty {
 export function cartQtyText(value: string): string {
   return fromMilli(toMilli(value));
 }
+
+/**
+ * F4.1b: "+" / "−" düğmesinin yazacağı miktar (satış biriminde). Adım sipariş katıdır (kat yoksa 1).
+ * "+": en az miktarın altındaysa en az miktara çıkar. "−": en az miktarın altına inerse `0` (satırı
+ * sil). Sonuç sunucuda yine `roundCartQty` ile yuvarlanır; bu yalnız düğmenin önerisidir.
+ */
+export function stepCartQty(qty: string, rule: CartQtyRule, direction: 1 | -1): string {
+  const current = toMilli(qty);
+  const multiple = toMilli(rule.orderMultiple);
+  const minimum = toMilli(rule.minOrderQty);
+  const step = multiple > 0n ? multiple : QTY_SCALE;
+  if (direction === 1) {
+    const next = current + step;
+    return fromMilli(next < minimum ? minimum : next);
+  }
+  const next = current - step;
+  return fromMilli(next < minimum || next <= 0n ? 0n : next);
+}
+
+/**
+ * F4.1b: kullanıcının yazdığı miktar metni → istek miktarı (virgül nokta sayılır, boşluk atılır).
+ * `CART_QTY_PATTERN`'e uymuyorsa `null`.
+ */
+export function parseCartQtyInput(text: string): string | null {
+  const value = text.replace(/\s/g, '').replace(',', '.');
+  return CART_QTY_PATTERN.test(value) ? cartQtyText(value) : null;
+}

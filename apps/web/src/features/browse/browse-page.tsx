@@ -10,6 +10,8 @@
 //   Müfettiş #95 notu). Süzgeç değişirken önceki sonuç soluk kalır (yanıp sönme yok).
 // - Boş durumlar ayrı: bağlı toptancı yok, süzgeçle sonuç yok (temizle), aktif şube yok; arama
 //   geçici olarak kapalıysa (503) uyarı, liste aramasız çalışmaya devam eder.
+// - F4.1b: `cart.edit` izninde kartın altında "Səbətə at" / miktar seçici, başlıkta sepet bağlantısı
+//   (satır sayısıyla). Sepet seçili şubeninkidir; hata yalnız ilgili kartta görünür.
 import {
   activeBrowseFilterCount,
   type BrowseFilters,
@@ -20,8 +22,11 @@ import {
   pickLocalizedText,
 } from '@b2b/shared';
 import { useLocale, useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { errorCodeOf } from '../../lib/error-code';
+import { cartLineCount, cartQtyByPackaging, useCart, useSetCartItem } from '../cart/api';
+import { AddToCart } from '../cart/add-to-cart';
 import { useBrandOptions, useCategories, useUnits } from '../products/api';
 import { LoadFailed } from '../seller-settings/status';
 import { useShell } from '../shell/use-shell';
@@ -63,6 +68,25 @@ export function BrowsePage() {
   const params = branch === undefined ? undefined : browseQueryParams(branch, debounced);
   const products = useBrowseProducts(businessId, params);
   const favoriteToggle = useToggleFavorite(businessId);
+  // F4.1b: "Səbətə at" yalnız `cart.edit` izninde (S7 = A: İşletme Admini her şubede).
+  const canEditCart = (shell.me?.activeBusiness?.permissions ?? []).some(
+    (permission) => permission.code === 'cart.edit',
+  );
+  const cart = useCart(canEditCart ? businessId : undefined, branch);
+  const setCartItem = useSetCartItem(businessId, branch);
+  const [cartError, setCartError] = useState<{ packagingId: string; error: unknown } | null>(null);
+  const inCart = cartQtyByPackaging(cart.data);
+  const changeCart = (packagingId: string, qty: string) => {
+    setCartError(null);
+    setCartItem.mutate(
+      { packagingId, qty },
+      {
+        onError: (error) => {
+          setCartError({ packagingId, error });
+        },
+      },
+    );
+  };
 
   const unitText = useMemo(() => {
     const map = new Map(
@@ -92,23 +116,33 @@ export function BrowsePage() {
       title={t('title')}
       description={t('description')}
       action={
-        branches.length > 1 ? (
-          <div className="w-full sm:w-64">
-            <Field id="browse-branch" label={t('branch')}>
-              <SelectInput
-                id="browse-branch"
-                value={branch ?? ''}
-                onChange={(event) => {
-                  setBranchId(event.target.value);
-                }}
-              >
-                {branches.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
+        branches.length > 1 || (canEditCart && branch !== undefined) ? (
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+            {branches.length > 1 && (
+              <div className="w-full sm:w-64">
+                <Field id="browse-branch" label={t('branch')}>
+                  <SelectInput
+                    id="browse-branch"
+                    value={branch ?? ''}
+                    onChange={(event) => {
+                      setBranchId(event.target.value);
+                    }}
+                  >
+                    {branches.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </SelectInput>
+                </Field>
+              </div>
+            )}
+            {canEditCart && branch !== undefined && (
+              <CartLink
+                href={`/${locale}/buyer/cart?branch=${branch}`}
+                count={cartLineCount(cart.data)}
+              />
+            )}
           </div>
         ) : undefined
       }
@@ -272,6 +306,27 @@ export function BrowsePage() {
                   onToggleFavorite={(favorite) => {
                     favoriteToggle.mutate({ productId: item.productId, favorite });
                   }}
+                  {...(canEditCart && cart.data !== undefined
+                    ? {
+                        cartAction: (
+                          <AddToCart
+                            item={item}
+                            unitLabel={unitText(item.salesUnit)}
+                            qtyInCart={inCart.get(item.packagingId) ?? null}
+                            pending={
+                              setCartItem.isPending &&
+                              setCartItem.variables.packagingId === item.packagingId
+                            }
+                            error={
+                              cartError?.packagingId === item.packagingId ? cartError.error : null
+                            }
+                            onChange={(qty) => {
+                              changeCart(item.packagingId, qty);
+                            }}
+                          />
+                        ),
+                      }
+                    : {})}
                 />
               ))}
             </ul>
@@ -318,6 +373,37 @@ export function BrowsePage() {
         </section>
       </div>
     </Shell>
+  );
+}
+
+/** F4.1b: başlıkta sepete geçiş (satır sayısı rozetli). */
+function CartLink({ href, count }: { href: string; count: number }) {
+  const t = useTranslations('cart');
+  return (
+    <Link
+      href={href}
+      data-testid="browse-cart-link"
+      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:border-slate-300 hover:text-slate-900 hover:shadow-md focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:outline-none"
+    >
+      <svg
+        viewBox="0 0 20 20"
+        aria-hidden
+        className="h-4 w-4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.75}
+      >
+        <path d="M3 4h2l1.6 8.2a1.5 1.5 0 0 0 1.5 1.3h6.3a1.5 1.5 0 0 0 1.4-1.1L17 7H6" />
+        <circle cx="8.5" cy="16.5" r="1" />
+        <circle cx="14.5" cy="16.5" r="1" />
+      </svg>
+      {t('title')}
+      {count > 0 && (
+        <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+          {count}
+        </span>
+      )}
+    </Link>
   );
 }
 

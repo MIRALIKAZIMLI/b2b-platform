@@ -6,7 +6,8 @@
 // F2.14b: toptancı müşterileri ve bağlantı koşulları; F2.15b: bağlantı iptali, toptancılarım;
 // F2.5b: şubeler ve onay kuralı; F3.1: birim kataloğu; F3.2b: kategori, marka, faaliyet alanı;
 // F3.3b: toptancı ürün listesi ve formu; F3.6b: fiyat ekranları; F3.5b: Excel içe aktarma sihirbazı;
-// F3.11c: Excel stok sayımı; F3.11d: mobil depo ekranı; F3.12b: perakendeci ürün ekranı).
+// F3.11c: Excel stok sayımı; F3.11d: mobil depo ekranı; F3.12b: perakendeci ürün ekranı; F4.1b:
+// şube sepeti).
 // Taslak AI tarafından yazıldı; platform sahibi PR'da gözden geçirir (az/ru/tr onayı bekliyor).
 // Yer tutucular next-intl (ICU) biçiminde: {phone}.
 import type { ErrorMessageText } from './error-messages';
@@ -8744,5 +8745,201 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Saxlanılır…',
     ru: 'Сохранение…',
     tr: 'Kaydediliyor…',
+  },
+  // F4.1b: perakendeci şube sepeti (web; mobil F4.1c aynı anahtarları kullanabilir).
+  'cart.eyebrow': {
+    az: 'Sifariş',
+    ru: 'Заказ',
+    tr: 'Sipariş',
+  },
+  'cart.title': {
+    az: 'Səbət',
+    ru: 'Корзина',
+    tr: 'Sepet',
+  },
+  'cart.description': {
+    az: 'Şöbənin ortaq səbəti. Məhsullar topdançıya görə qruplanır; hər topdançı ayrıca sifariş olacaq.',
+    ru: 'Общая корзина филиала. Товары сгруппированы по поставщикам; каждый поставщик станет отдельным заказом.',
+    tr: 'Şubenin ortak sepeti. Ürünler toptancıya göre gruplanır; her toptancı ayrı sipariş olur.',
+  },
+  'cart.branch': {
+    az: 'Filial',
+    ru: 'Филиал',
+    tr: 'Şube',
+  },
+  'cart.back_to_products': {
+    az: 'Məhsullara qayıt',
+    ru: 'К товарам',
+    tr: 'Ürünlere dön',
+  },
+  'cart.empty.title': {
+    az: 'Səbət boşdur',
+    ru: 'Корзина пуста',
+    tr: 'Sepet boş',
+  },
+  'cart.empty.body': {
+    az: 'Məhsullar səhifəsində “Səbətə at” düyməsi ilə məhsul əlavə edin.',
+    ru: 'Добавьте товары кнопкой «В корзину» на странице товаров.',
+    tr: 'Ürünler sayfasında “Sepete ekle” düğmesiyle ürün ekleyin.',
+  },
+  'cart.empty.action': {
+    az: 'Məhsullara bax',
+    ru: 'Перейти к товарам',
+    tr: 'Ürünlere göz at',
+  },
+  'cart.empty.no_branch': {
+    az: 'Aktiv filial yoxdur',
+    ru: 'Нет активного филиала',
+    tr: 'Aktif şube yok',
+  },
+  'cart.empty.no_branch_hint': {
+    az: 'Səbət filiala bağlıdır. Filial əlavə edin və ya aktivləşdirin.',
+    ru: 'Корзина привязана к филиалу. Добавьте или активируйте филиал.',
+    tr: 'Sepet şubeye bağlıdır. Şube ekleyin veya etkinleştirin.',
+  },
+  'cart.pending_approval': {
+    az: 'Səbət filial təsdiqini gözləyir; bu müddətdə dəyişdirilə bilməz.',
+    ru: 'Корзина ожидает подтверждения филиала; пока её нельзя изменить.',
+    tr: 'Sepet şube onayını bekliyor; bu sürede değiştirilemez.',
+  },
+  'cart.qty.decrease': {
+    az: 'Azalt',
+    ru: 'Уменьшить',
+    tr: 'Azalt',
+  },
+  'cart.qty.increase': {
+    az: 'Artır',
+    ru: 'Увеличить',
+    tr: 'Artır',
+  },
+  'cart.qty.label': {
+    az: 'Miqdar ({unit})',
+    ru: 'Количество ({unit})',
+    tr: 'Miktar ({unit})',
+  },
+  'cart.add.button': {
+    az: 'Səbətə at',
+    ru: 'В корзину',
+    tr: 'Sepete ekle',
+  },
+  'cart.add.adding': {
+    az: 'Əlavə edilir…',
+    ru: 'Добавляется…',
+    tr: 'Ekleniyor…',
+  },
+  'cart.add.in_cart': {
+    az: 'Səbətdə',
+    ru: 'В корзине',
+    tr: 'Sepette',
+  },
+  'cart.add.no_price': {
+    az: 'Qiymət olmadığı üçün əlavə edilə bilməz',
+    ru: 'Нельзя добавить: нет цены',
+    tr: 'Fiyatı olmadığı için eklenemez',
+  },
+  'cart.add.out_of_stock': {
+    az: 'Stokda olmadığı üçün əlavə edilə bilməz',
+    ru: 'Нельзя добавить: нет в наличии',
+    tr: 'Stokta olmadığı için eklenemez',
+  },
+  'cart.status.unavailable': {
+    az: 'Artıq alına bilməz',
+    ru: 'Больше недоступен',
+    tr: 'Artık alınamaz',
+  },
+  'cart.status.no_price': {
+    az: 'Qiymət yoxdur',
+    ru: 'Нет цены',
+    tr: 'Fiyat yok',
+  },
+  'cart.status.blocked_by_stock': {
+    az: 'Stokda yoxdur',
+    ru: 'Нет в наличии',
+    tr: 'Stokta yok',
+  },
+  'cart.price_changed': {
+    az: 'Qiymət dəyişib',
+    ru: 'Цена изменилась',
+    tr: 'Fiyat değişti',
+  },
+  'cart.tier_applied': {
+    az: 'Pilləli endirim',
+    ru: 'Скидка за объём',
+    tr: 'Kademe indirimi',
+  },
+  'cart.added_by': {
+    az: 'Əlavə etdi: {name}',
+    ru: 'Добавил(а): {name}',
+    tr: 'Ekleyen: {name}',
+  },
+  'cart.stock_warning': {
+    az: 'Stokda {qty} {unit} var. Artıq miqdarı topdançı təsdiqdə azalda bilər.',
+    ru: 'В наличии {qty} {unit}. Поставщик может уменьшить количество при подтверждении.',
+    tr: 'Stokta {qty} {unit} var. Fazlasını toptancı onayda azaltabilir.',
+  },
+  'cart.rounded': {
+    az: '{requested} {unit} sifariş misilinə görə {qty} {unit} edildi.',
+    ru: '{requested} {unit} округлено до {qty} {unit} по кратности заказа.',
+    tr: '{requested} {unit}, sipariş katına göre {qty} {unit} yapıldı.',
+  },
+  'cart.remove': {
+    az: 'Səbətdən sil: {name}',
+    ru: 'Удалить из корзины: {name}',
+    tr: 'Sepetten çıkar: {name}',
+  },
+  'cart.line_count': {
+    az: '{count} məhsul',
+    ru: '{count, plural, one {# товар} few {# товара} many {# товаров} other {# товара}}',
+    tr: '{count} ürün',
+  },
+  'cart.connection_inactive': {
+    az: 'Bu topdançı ilə əlaqə aktiv deyil; bu qrup sifarişə çevrilməyəcək.',
+    ru: 'Связь с этим поставщиком неактивна; эта группа не станет заказом.',
+    tr: 'Bu toptancıyla bağlantı aktif değil; bu grup siparişe dönüşmez.',
+  },
+  'cart.below_minimum': {
+    az: 'Minimum sifariş məbləği {amount} (ƏDV daxil). Bu qrup hələ minimuma çatmayıb.',
+    ru: 'Минимальная сумма заказа {amount} (с НДС). Эта группа ещё не достигла минимума.',
+    tr: 'En az sipariş tutarı {amount} (KDV dahil). Bu grup henüz en az tutara ulaşmadı.',
+  },
+  'cart.credit_limit_warning': {
+    az: 'Kredit limiti ({amount}) aşılır. Bu yalnız xəbərdarlıqdır.',
+    ru: 'Кредитный лимит ({amount}) превышен. Это только предупреждение.',
+    tr: 'Kredi limiti ({amount}) aşılıyor. Bu yalnız bir uyarıdır.',
+  },
+  'cart.subtotal': {
+    az: 'Ara cəm (ƏDV xaric)',
+    ru: 'Подытог (без НДС)',
+    tr: 'Ara toplam (KDV hariç)',
+  },
+  'cart.vat': {
+    az: 'ƏDV',
+    ru: 'НДС',
+    tr: 'KDV',
+  },
+  'cart.total': {
+    az: 'Ödəniləcək',
+    ru: 'К оплате',
+    tr: 'Ödenecek',
+  },
+  'cart.summary.title': {
+    az: 'Xülasə',
+    ru: 'Итог',
+    tr: 'Özet',
+  },
+  'cart.summary.counts': {
+    az: '{sellers} topdançı · {lines} məhsul',
+    ru: 'Поставщиков: {sellers} · товаров: {lines}',
+    tr: '{sellers} toptancı · {lines} ürün',
+  },
+  'cart.summary.warnings': {
+    az: '{count} qrupda xəbərdarlıq var',
+    ru: 'Предупреждения в группах: {count}',
+    tr: '{count} grupta uyarı var',
+  },
+  'cart.summary.note': {
+    az: 'Qiymətlər səbət hər açılanda yenilənir. Səbət filialın bütün işçiləri üçün ortaqdır.',
+    ru: 'Цены обновляются при каждом открытии корзины. Корзина общая для всех сотрудников филиала.',
+    tr: 'Fiyatlar sepet her açıldığında yenilenir. Sepet şubenin tüm çalışanları için ortaktır.',
   },
 };
