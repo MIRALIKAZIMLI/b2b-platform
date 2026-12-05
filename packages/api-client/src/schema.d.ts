@@ -4457,7 +4457,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Şube sepeti (US-040) */
+        /**
+         * Şube sepeti (US-040)
+         * @description F4.1a. İzin `cart.edit`; `branch` kapsamlı üye yalnız kendi şubesi, `all` kapsamlı (perakendeci
+         *     İşletme Admini, S7 = A) işletmenin her şubesi. Başka işletmenin veya kapsam dışı şubenin sepeti
+         *     `404`. Sepet her okumada güncel fiyatla yeniden hesaplanır (US-040 AC4); sepete fiyat yazılmaz.
+         *     Sepeti hiç açılmamış şube boş sepet (`groups: []`) döner. Pasif şubenin sepeti okunabilir.
+         */
         get: {
             parameters: {
                 query: {
@@ -4480,6 +4486,8 @@ export interface paths {
                         "application/json": components["schemas"]["Cart"];
                     };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -4498,7 +4506,19 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Kalem ekle / miktar güncelle (0 = sil) */
+        /**
+         * Kalem ekle / miktar güncelle (0 = sil)
+         * @description F4.1a (US-040 AC3, AC6; US-038 AC2; S1 = B, S2 = A; V1, V2, V12). Ambalaj çağırana görünür bir
+         *     varyantın satış birimi olmalı (aksi `404`; bağlantısız toptancı ve olmayan ambalaj aynı yanıt).
+         *     Miktar satış biriminde; geçersiz miktar en yakın sipariş katına yuvarlanır (eşitlikte yukarı,
+         *     en az sipariş miktarının altına inmez) ve yazılan satır `qtyRounded`, `requestedQty` ile
+         *     işaretlenir. `qty = 0` satırı siler (yoksa da `200`). Aynı ambalaj ikinci kez yazılırsa satır
+         *     güncellenir; ekleyen kişi ilk ekleyendir. Fiyatı yok veya 0 → `422 PRICE_NOT_AVAILABLE`; stokta
+         *     yok (var/yok işareti veya miktarlı stokta 0) → `422 VARIANT_UNAVAILABLE`; miktarlı stokta
+         *     satılabilirden fazlası yazılır, satırda `stockWarning`. Yeni satır `cart.max_items` sınırını
+         *     aşarsa `422 CART_ITEM_LIMIT`. Pasif şube `409 BRANCH_INACTIVE`; onay bekleyen sepet `409
+         *     CART_NOT_OPEN`.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -4530,6 +4550,8 @@ export interface paths {
                     };
                 };
                 403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
                 422: components["responses"]["Error"];
             };
         };
@@ -8518,7 +8540,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "INTERNAL_ERROR";
         /** @example +994501234567 */
         PhoneE164: string;
         Voen: string;
@@ -9646,32 +9668,78 @@ export interface components {
             entitled: boolean;
             branches: components["schemas"]["BuyerBranch"][];
         };
+        /**
+         * @description F4.1a (US-040). Gruplar satıcı adına göre, satırlar eklenme sırasına göre. Tutarlar yalnız `ok`
+         *     durumundaki satırlardan; satır tutarı = son birim fiyat × miktar (2 hane yarım yukarı). KDV
+         *     dahil listede satır tutarı brüttür, KDV ayrıştırılır; hariç listede KDV eklenir (V4).
+         *     `belowMinimum`: KDV dahil `total` < `minOrderAmount` (S5 = A; eşitlik geçer).
+         *     `creditLimitWarning`: `total` > `creditLimit` (S4 = A; yalnız uyarı; açık siparişler F4.3a'da,
+         *     cari bakiye F5.6'da eklenir). Satıcının para birimi yoksa tutarlar `null`.
+         */
         Cart: {
             /** Format: uuid */
-            branchId?: string;
+            branchId: string;
             /** @enum {string} */
-            status?: "open" | "pending_approval";
-            approvalRequired?: boolean;
-            groups?: {
+            status: "open" | "pending_approval";
+            /** @description Şube onayı F4.2a; F4.1a'da her zaman false. */
+            approvalRequired: boolean;
+            groups: {
                 /** Format: uuid */
-                sellerId?: string;
-                sellerName?: string;
-                connectionActive?: boolean;
-                subtotal?: components["schemas"]["Money"];
-                minOrderAmount?: components["schemas"]["Money"] | null;
-                belowMinimum?: boolean;
-                creditLimitWarning?: boolean;
-                items?: {
-                    /** Format: uuid */
-                    packagingId?: string;
-                    name?: string;
-                    qty?: components["schemas"]["Decimal"];
-                    price?: components["schemas"]["ResolvedPrice"];
-                    lineTotal?: components["schemas"]["Money"];
-                    priceChanged?: boolean;
-                    addedBy?: string;
-                }[];
+                sellerId: string;
+                sellerName: string;
+                connectionActive: boolean;
+                currency: components["schemas"]["CurrencyCode"] | null;
+                /** @description İndirimler sonrası KDV hariç ara toplam. */
+                subtotal: components["schemas"]["Money"] | null;
+                vatTotal: components["schemas"]["Money"] | null;
+                /** @description İndirimler sonrası KDV dahil ödenecek toplam. */
+                total: components["schemas"]["Money"] | null;
+                minOrderAmount: components["schemas"]["Money"] | null;
+                belowMinimum: boolean;
+                creditLimit: components["schemas"]["Money"] | null;
+                creditLimitWarning: boolean;
+                items: components["schemas"]["CartLine"][];
             }[];
+        };
+        /**
+         * @description `status`: `ok` sipariş edilebilir; `unavailable` artık alınamaz (görünmez: bağlantı bitti, ürün
+         *     arşivli, bölge dışı; ürün kimliği ve birim kuralı `null`, ad görünür); `no_price` fiyat yok veya
+         *     0 (S1 = B); `blocked_by_stock` stokta yok. `priceChanged`: birim fiyat satır yazıldığından beri
+         *     değişti (V5; satır yeniden yazılınca söner), `previousUnitPrice` o zamanki fiyat. `qtyRounded`
+         *     ve `requestedQty` yalnız `PUT` yanıtında yazılan satırda.
+         */
+        CartLine: {
+            /** Format: uuid */
+            packagingId: string;
+            /** Format: uuid */
+            productId: string | null;
+            /** Format: uuid */
+            variantId: string | null;
+            name: string;
+            sku: string | null;
+            salesUnit: string | null;
+            minOrderQty: components["schemas"]["Decimal"] | null;
+            orderMultiple: components["schemas"]["Decimal"] | null;
+            qty: components["schemas"]["Decimal"];
+            /** @enum {string} */
+            status: "ok" | "unavailable" | "no_price" | "blocked_by_stock";
+            price: components["schemas"]["ResolvedPrice"];
+            lineTotal: components["schemas"]["Money"] | null;
+            priceChanged: boolean;
+            previousUnitPrice: components["schemas"]["Money"] | null;
+            /** @description US-037 AC1: kademe indirimi bu miktarda uygulandı. */
+            tierApplied: boolean;
+            /** @description S2 = A; miktarlı stokta istenen miktar satılabilirden fazla. */
+            stockWarning: {
+                availableQty: components["schemas"]["Decimal"];
+            } | null;
+            qtyRounded: boolean;
+            requestedQty: components["schemas"]["Decimal"] | null;
+            addedBy: {
+                /** Format: uuid */
+                userId: string;
+                name: string;
+            };
         };
         SubmitResult: {
             orders?: {

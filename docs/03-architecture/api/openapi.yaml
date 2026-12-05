@@ -2444,6 +2444,11 @@ paths:
     get:
       tags: [cart]
       summary: Şube sepeti (US-040)
+      description: |
+        F4.1a. İzin `cart.edit`; `branch` kapsamlı üye yalnız kendi şubesi, `all` kapsamlı (perakendeci
+        İşletme Admini, S7 = A) işletmenin her şubesi. Başka işletmenin veya kapsam dışı şubenin sepeti
+        `404`. Sepet her okumada güncel fiyatla yeniden hesaplanır (US-040 AC4); sepete fiyat yazılmaz.
+        Sepeti hiç açılmamış şube boş sepet (`groups: []`) döner. Pasif şubenin sepeti okunabilir.
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { name: branchId, in: query, required: true, schema: { type: string, format: uuid } } ]
       responses:
         '200':
@@ -2451,10 +2456,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Cart' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/v1/cart/items:
     put:
       tags: [cart]
       summary: Kalem ekle / miktar güncelle (0 = sil)
+      description: |
+        F4.1a (US-040 AC3, AC6; US-038 AC2; S1 = B, S2 = A; V1, V2, V12). Ambalaj çağırana görünür bir
+        varyantın satış birimi olmalı (aksi `404`; bağlantısız toptancı ve olmayan ambalaj aynı yanıt).
+        Miktar satış biriminde; geçersiz miktar en yakın sipariş katına yuvarlanır (eşitlikte yukarı,
+        en az sipariş miktarının altına inmez) ve yazılan satır `qtyRounded`, `requestedQty` ile
+        işaretlenir. `qty = 0` satırı siler (yoksa da `200`). Aynı ambalaj ikinci kez yazılırsa satır
+        güncellenir; ekleyen kişi ilk ekleyendir. Fiyatı yok veya 0 → `422 PRICE_NOT_AVAILABLE`; stokta
+        yok (var/yok işareti veya miktarlı stokta 0) → `422 VARIANT_UNAVAILABLE`; miktarlı stokta
+        satılabilirden fazlası yazılır, satırda `stockWarning`. Yeni satır `cart.max_items` sınırını
+        aşarsa `422 CART_ITEM_LIMIT`. Pasif şube `409 BRANCH_INACTIVE`; onay bekleyen sepet `409
+        CART_NOT_OPEN`.
       parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
       requestBody:
         content:
@@ -2473,6 +2491,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Cart' }
         '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /api/v1/cart/submit:
     post:
@@ -4328,6 +4348,9 @@ components:
         - PRICE_LIST_DEFAULT_PROTECTED
         - STOCK_MODE_MISMATCH
         - STOCK_UNCOUNTED_VARIANTS
+        - CART_NOT_OPEN
+        - CART_ITEM_LIMIT
+        - BRANCH_INACTIVE
         - INTERNAL_ERROR
     PhoneE164:
       type: string
@@ -5494,34 +5517,83 @@ components:
         branches: { type: array, items: { $ref: '#/components/schemas/BuyerBranch' } }
     Cart:
       type: object
+      description: |
+        F4.1a (US-040). Gruplar satıcı adına göre, satırlar eklenme sırasına göre. Tutarlar yalnız `ok`
+        durumundaki satırlardan; satır tutarı = son birim fiyat × miktar (2 hane yarım yukarı). KDV
+        dahil listede satır tutarı brüttür, KDV ayrıştırılır; hariç listede KDV eklenir (V4).
+        `belowMinimum`: KDV dahil `total` < `minOrderAmount` (S5 = A; eşitlik geçer).
+        `creditLimitWarning`: `total` > `creditLimit` (S4 = A; yalnız uyarı; açık siparişler F4.3a'da,
+        cari bakiye F5.6'da eklenir). Satıcının para birimi yoksa tutarlar `null`.
+      required: [branchId, status, approvalRequired, groups]
       properties:
         branchId: { type: string, format: uuid }
         status: { type: string, enum: [open, pending_approval] }
-        approvalRequired: { type: boolean }
+        approvalRequired: { type: boolean, description: 'Şube onayı F4.2a; F4.1a''da her zaman false.' }
         groups:
           type: array
           items:
             type: object
+            required: [sellerId, sellerName, connectionActive, currency, subtotal, vatTotal, total, minOrderAmount, belowMinimum, creditLimit, creditLimitWarning, items]
             properties:
               sellerId: { type: string, format: uuid }
               sellerName: { type: string }
               connectionActive: { type: boolean }
-              subtotal: { $ref: '#/components/schemas/Money' }
+              currency: { oneOf: [ { $ref: '#/components/schemas/CurrencyCode' }, { type: 'null' } ] }
+              subtotal:
+                description: İndirimler sonrası KDV hariç ara toplam.
+                oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ]
+              vatTotal: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+              total:
+                description: İndirimler sonrası KDV dahil ödenecek toplam.
+                oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ]
               minOrderAmount: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
               belowMinimum: { type: boolean }
+              creditLimit: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
               creditLimitWarning: { type: boolean }
               items:
                 type: array
-                items:
-                  type: object
-                  properties:
-                    packagingId: { type: string, format: uuid }
-                    name: { type: string }
-                    qty: { $ref: '#/components/schemas/Decimal' }
-                    price: { $ref: '#/components/schemas/ResolvedPrice' }
-                    lineTotal: { $ref: '#/components/schemas/Money' }
-                    priceChanged: { type: boolean }
-                    addedBy: { type: string }
+                items: { $ref: '#/components/schemas/CartLine' }
+    CartLine:
+      type: object
+      description: |
+        `status`: `ok` sipariş edilebilir; `unavailable` artık alınamaz (görünmez: bağlantı bitti, ürün
+        arşivli, bölge dışı; ürün kimliği ve birim kuralı `null`, ad görünür); `no_price` fiyat yok veya
+        0 (S1 = B); `blocked_by_stock` stokta yok. `priceChanged`: birim fiyat satır yazıldığından beri
+        değişti (V5; satır yeniden yazılınca söner), `previousUnitPrice` o zamanki fiyat. `qtyRounded`
+        ve `requestedQty` yalnız `PUT` yanıtında yazılan satırda.
+      required: [packagingId, productId, variantId, name, sku, salesUnit, minOrderQty, orderMultiple, qty, status, price, lineTotal, priceChanged, previousUnitPrice, tierApplied, stockWarning, qtyRounded, requestedQty, addedBy]
+      properties:
+        packagingId: { type: string, format: uuid }
+        productId: { type: [string, 'null'], format: uuid }
+        variantId: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        sku: { type: [string, 'null'] }
+        salesUnit: { type: [string, 'null'] }
+        minOrderQty: { oneOf: [ { $ref: '#/components/schemas/Decimal' }, { type: 'null' } ] }
+        orderMultiple: { oneOf: [ { $ref: '#/components/schemas/Decimal' }, { type: 'null' } ] }
+        qty: { $ref: '#/components/schemas/Decimal' }
+        status: { type: string, enum: [ok, unavailable, no_price, blocked_by_stock] }
+        price: { $ref: '#/components/schemas/ResolvedPrice' }
+        lineTotal: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        priceChanged: { type: boolean }
+        previousUnitPrice: { oneOf: [ { $ref: '#/components/schemas/Money' }, { type: 'null' } ] }
+        tierApplied: { type: boolean, description: 'US-037 AC1: kademe indirimi bu miktarda uygulandı.' }
+        stockWarning:
+          description: S2 = A; miktarlı stokta istenen miktar satılabilirden fazla.
+          oneOf:
+            - type: object
+              required: [availableQty]
+              properties:
+                availableQty: { $ref: '#/components/schemas/Decimal' }
+            - type: 'null'
+        qtyRounded: { type: boolean }
+        requestedQty: { oneOf: [ { $ref: '#/components/schemas/Decimal' }, { type: 'null' } ] }
+        addedBy:
+          type: object
+          required: [userId, name]
+          properties:
+            userId: { type: string, format: uuid }
+            name: { type: string }
     SubmitResult:
       type: object
       properties:

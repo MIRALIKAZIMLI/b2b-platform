@@ -178,11 +178,11 @@ export class BrowsePriceAdapter implements BrowsePricePort, ProductPriceListPort
     now: Date,
   ): ResolvedPriceView {
     try {
-      return resolvedPriceView(
+      const view = resolvedPriceView(
         resolvePackagingPrice({
           now,
           currency,
-          qty: '1',
+          qty: request.qty ?? '1',
           branchPricingEnabled: inputs.branch !== undefined,
           branchPrice: inputs.branch,
           branchDiscountPercents: inputs.branchDiscounts,
@@ -192,6 +192,12 @@ export class BrowsePriceAdapter implements BrowsePricePort, ProductPriceListPort
           tiers: inputs.tiers,
         }),
       );
+      // F4.1a (kullanıcı kararı S1 = B): son fiyatı 0 olan ambalaj (ör. %100 şube indirimi) "fiyat
+      // yok" gibi davranır: listede fiyatsız görünür, sepete eklenemez (PRICE_NOT_AVAILABLE).
+      if (view.finalUnitPrice !== null && /^0+(\.0+)?$/.test(view.finalUnitPrice.amount)) {
+        return NO_PRICE;
+      }
+      return view;
     } catch (error) {
       // Liste para birimi satıcınınkinden farklıysa (K6 dışı eski veri) yalnız bu ürün fiyatsız
       // görünür; liste bütünüyle düşmez. Diğer hatalar yukarı gider.

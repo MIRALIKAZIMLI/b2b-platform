@@ -919,25 +919,36 @@ Miktarlı moda geçiş (S5 = B, iki adım; yeni kolon yok): stok her modda yazı
 
 | Alan | Tip | Kısıt | Not |
 | --- | --- | --- | --- |
-| buyer_id | uuid | | |
-| branch_id | uuid | unique | Şube başına tek sepet |
+| id | uuid | PK | UUIDv7 |
+| buyer_id | uuid | FK businesses | |
+| branch_id | uuid | unique; bileşik FK `(buyer_id, branch_id)` → `branches (business_id, id)` | Şube başına tek sepet |
 | status | text | `open` / `pending_approval` | |
-| submitted_by_user_id | uuid | null | |
-| submitted_at | timestamptz | null | |
-| return_note | text | null | |
+| submitted_by_user_id | uuid | null; FK users | F4.2a |
+| submitted_at | timestamptz | null | F4.2a |
+| return_note | text | null, ≤ 500 | F4.2a |
+| created_at, updated_at | timestamptz | | `Clock` |
 
 #### `cart_items` (T)
 
 | Alan | Tip | Kısıt | Not |
 | --- | --- | --- | --- |
-| cart_id | uuid | | |
+| id | uuid | PK | UUIDv7 |
+| cart_id | uuid | bileşik FK `(cart_id, buyer_id)` → `carts`, ON DELETE CASCADE | |
 | buyer_id | uuid | | |
-| seller_id | uuid | | |
-| packaging_id | uuid | | |
+| seller_id | uuid | FK businesses; bileşik FK `(packaging_id, seller_id)` → `product_packaging`, ON DELETE CASCADE | |
+| packaging_id | uuid | | Görünür varyantın satış birimi (V2) |
 | qty | numeric(14,3) | > 0 | Satış biriminde |
-| added_by_user_id | uuid | | |
+| last_seen_unit_price | numeric(14,4) | null, ≥ 0 | V5: satır yazıldığında görülen son birim fiyat; **fiyat değildir** |
+| added_by_user_id | uuid | FK users | İlk ekleyen |
+| created_at, updated_at | timestamptz | | `Clock` |
 
 Benzersiz: `(cart_id, packaging_id)`.
+
+**F4.1a (`0048_cart.sql`; US-040, ADR-0015, R42, R50, R52).** RLS ENABLE + FORCE, `rls:T`: `carts_tenant`, `cart_items_tenant` (FOR ALL, `buyer_id = app.business_id`), `*_platform_select` (platform yalnız okur; check-rls yasak listesi), yalnız migrator'a `*_definer_select` ve `*_definer_archive` (DELETE). Toptancıya politika yoktur: satıcı sepeti göremez. `app_user`: `carts` SELECT + INSERT, UPDATE yalnız `status`, `submitted_*`, `return_note`, `updated_at` (sepet silinmez); `cart_items` SELECT + INSERT + DELETE, UPDATE yalnız `qty`, `last_seen_unit_price`, `added_by_user_id`, `updated_at` (ambalaj ve satıcı değişmez). **Sepete fiyat yazılmaz** (F4 §6 madde 1): fiyat her okumada `PriceResolver` ile (perakendeci portu `BROWSE_PRICE_PORT`, satır miktarıyla kademe, V3) hesaplanır. Kullanıcı kararı V5 (kolon): `priceChanged` = güncel son birim fiyat ≠ `last_seen_unit_price`; satır yazılınca (PUT) yenilenir, okuma (GET) veriye yazmaz; F4.3a gönderimde sıfırlar.
+
+DEFINER fonksiyonları (migrator sahipli, `connection_assert_buyer_caller`, `search_path = pg_catalog, public, pg_temp`, PUBLIC EXECUTE yok, app_user EXECUTE): `buyer_cart_packagings(p_packaging_ids uuid[])` (≤ 500) — görünürlüğün tek tanımı `browse_visible_variants` ile görünür varyantın **satış birimi** ambalajları `is_visible = true` (ad, SKU, birim, ondalık izni, katlar, var/yok, aktif depoların satılabilir toplamı); görünmeyen ambalaj yalnız çağıranın kendi sepetinde varsa `is_visible = false` (yalnız ad ve SKU; "artık alınamaz" satırı). `buyer_cart_sellers(p_seller_ids uuid[])` (≤ 500) — yalnız çağıranla bağlantı kaydı olan satıcılar: ad, para birimi, stok modu, "Son X" eşiği, `min_order_amount`, `connection_active` (aktif bağlantı + aktif onaylı satıcı), aktif bağlantının `credit_limit`'i.
+
+Arşiv ve silme (R40, R52): `businesses_archived_clear_carts` tetikleyicisi (favori deseni) arşivlenen perakendecinin kalemlerini ve sepetlerini siler; `business_purge_rows` sepet tablolarını şubelerden önce siler. Kullanıcı kararı S7 = A: `cart.edit`, `cart.submit`, `cart.approve`, `orders.cancel_own`, `orders.confirm_delivery` `all` kapsamı da alır; migration perakendeci İşletme Admini şablonuna ve var olan admin rollerine `all` ile ekler, rol `permissions_version` artar.
 
 #### `cart_approvals` (T) — `cart_id`, `buyer_id`, `action (submitted/approved/returned)`, `user_id`, `note`, `order_ids uuid[]`
 

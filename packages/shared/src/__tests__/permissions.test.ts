@@ -56,7 +56,9 @@ describe('izin kataloğu (shared/permissions.ts)', () => {
 
   it('F1.8-AC6: kapsam ve yetenek denetimi', () => {
     expect(isScopeAllowed('cart.edit', 'branch')).toBe(true);
-    expect(isScopeAllowed('cart.edit', 'all')).toBe(false);
+    // F4.1a (S7 = A): sepet izinleri `all` kapsamı da alır; `warehouse` hâlâ geçersiz.
+    expect(isScopeAllowed('cart.edit', 'all')).toBe(true);
+    expect(isScopeAllowed('cart.edit', 'warehouse')).toBe(false);
     expect(isPermissionForCapability('team.manage', 'buyer')).toBe(true);
     expect(isPermissionForCapability('catalog.manage', 'buyer')).toBe(false);
     expect(isPermissionCode('orders.delete')).toBe(false);

@@ -68,6 +68,8 @@ flowchart LR
     cart --> inventory
     cart --> connections
     cart --> orders
+    cart --> businesses
+    cart --> identity
 
     ledger --> businesses
     delivery --> orders
@@ -188,15 +190,15 @@ flowchart LR
 | `pricing.manage` | seller | all | Fiyat listesi, müşteri/şube fiyatı, indirim, kademe (US-034–US-037) |
 | `inventory.view` | seller | all, warehouse | Stok |
 | `inventory.manage` | seller | all, warehouse | Mal girişi, sayım, var/yok (US-038, US-039) |
-| `cart.edit` | buyer | branch | Sepete ekleme (US-040) |
-| `cart.submit` | buyer | branch | Onaya gönderme (US-041) |
-| `cart.approve` | buyer | branch | Şube onayı (US-041) |
+| `cart.edit` | buyer | all, branch | Sepete ekleme (US-040) |
+| `cart.submit` | buyer | all, branch | Onaya gönderme (US-041) |
+| `cart.approve` | buyer | all, branch | Şube onayı (US-041) |
 | `orders.view` | any | all, branch, assigned | Sipariş listesi ve detay |
 | `orders.approve` | seller | all | Onay, kısmi onay, red (US-043) |
 | `orders.prepare` | seller | all, warehouse | Hazırlanıyor (US-043 AC5) |
 | `orders.cancel` | seller | all | Onaylı siparişi iptal |
-| `orders.cancel_own` | buyer | branch | `submitted` siparişi iptal |
-| `orders.confirm_delivery` | buyer | branch | Teslim onayı / itiraz (US-048) |
+| `orders.cancel_own` | buyer | all, branch | `submitted` siparişi iptal |
+| `orders.confirm_delivery` | buyer | all, branch | Teslim onayı / itiraz (US-048) |
 | `orders.resolve_dispute` | seller | all | İtiraz çözümü (US-048 AC4) |
 | `orders.create_on_behalf` | seller | assigned | Müşteri adına sipariş (US-061, Could) |
 | `delivery.view` | seller | all, warehouse | Teslimat ekranı |
@@ -218,7 +220,7 @@ flowchart LR
 | `seller_accountant` | Muhasebe | seller | — | `catalog.view`, `pricing.view`, `inventory.view`, `orders.view`, `ledger.view`, `ledger.payment.create`, `ledger.payment.review`, `ledger.courier_cash.manage`, `ledger.export`, `reports.view`, `documents.generate` |
 | `seller_warehouse` | Depo Sorumlusu | seller | — | `catalog.view`, `inventory.view` (warehouse), `inventory.manage` (warehouse), `orders.prepare` (warehouse), `delivery.view` (warehouse), `delivery.assign` (warehouse), `reports.view` (warehouse) |
 | `seller_courier` | Kargocu | seller | — | `delivery.update_own` (assigned), `orders.view` (assigned), `ledger.payment.create` (assigned) |
-| `buyer_business_admin` | İşletme Admini | buyer | evet | `business.manage`, `team.manage`, `audit.view`, `reports.view`, `documents.generate`, `connections.view`, `connections.request.respond`, `connections.block`, `connections.cancel`, `catalog.browse`, `orders.view`, `ledger.view` |
+| `buyer_business_admin` | İşletme Admini | buyer | evet | `business.manage`, `team.manage`, `audit.view`, `reports.view`, `documents.generate`, `connections.view`, `connections.request.respond`, `connections.block`, `connections.cancel`, `catalog.browse`, `cart.edit`, `cart.submit`, `cart.approve`, `orders.view`, `orders.cancel_own`, `orders.confirm_delivery`, `ledger.view` |
 | `buyer_branch_admin` | Şube Admini | buyer | — | `catalog.browse` (branch), `cart.edit` (branch), `cart.submit` (branch), `cart.approve` (branch), `orders.view` (branch), `orders.cancel_own` (branch), `orders.confirm_delivery` (branch) |
 | `buyer_purchaser` | Satın Alma Sorumlusu | buyer | — | `catalog.browse` (branch), `cart.edit` (branch), `cart.submit` (branch), `orders.view` (branch), `connections.view` |
 | `buyer_accountant` | Muhasebe | buyer | — | `ledger.view`, `documents.generate` |
@@ -228,7 +230,7 @@ flowchart LR
 
 | # | Fark | Seçilen varsayılan |
 | --- | --- | --- |
-| 1 | `cart.*`, `orders.cancel_own`, `orders.confirm_delivery` yalnızca `branch` kapsamlı; perakendeci İşletme Admini tüm şubeler için kullanamaz. | İşletme Admini şablonuna bu izinler verilmez (şube işleri Şube Admini / çalışanında). |
+| 1 | ~~`cart.*`, `orders.cancel_own`, `orders.confirm_delivery` yalnızca `branch` kapsamlı.~~ **Kapandı (kullanıcı kararı S7 = A, 2026-12-04, F4.1a):** bu beş izin `all` kapsamı da alır; perakendeci İşletme Admini şablonu `all` ile alır, var olan admin rolleri `0048_cart.sql` ile güncellenir. | — |
 | 2 | Şube Admini "şube kullanıcılarını görür"; katalogda `team.view` yok, `team.manage` yalnız `all`. | Verilmez. |
 | 3 | Depo Sorumlusu için `orders.view` kapsamlarında `warehouse` yok. | `orders.view` verilmez; yalnız `orders.prepare` (warehouse). |
 | 4 | Satış Temsilcisi: rapor stok, teslimat görme ve müşteri adına sipariş diyor. | Verilmez (`inventory.view`, `delivery.view`, `orders.create_on_behalf` yok); yukarıdaki örnek liste korunur. |

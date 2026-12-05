@@ -293,6 +293,21 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, ErrorMessageText>> = {
     ru: 'Остатки некоторых товаров ещё не введены. У розничных покупателей они будут показаны как «Нет в наличии».',
     tr: 'Bazı ürünlerin stoğu henüz girilmedi. Bu ürünler perakendecide "Stokta yok" görünecek.',
   },
+  CART_NOT_OPEN: {
+    az: 'Səbət təsdiq gözləyir, hazırda dəyişdirilə bilməz.',
+    ru: 'Корзина ожидает утверждения и сейчас не может быть изменена.',
+    tr: 'Sepet onay bekliyor, şu anda değiştirilemez.',
+  },
+  CART_ITEM_LIMIT: {
+    az: 'Səbətdə maksimum məhsul sayına çatılıb.',
+    ru: 'Достигнуто максимальное количество позиций в корзине.',
+    tr: 'Sepetteki en fazla satır sayısına ulaşıldı.',
+  },
+  BRANCH_INACTIVE: {
+    az: 'Filial aktiv deyil.',
+    ru: 'Филиал неактивен.',
+    tr: 'Şube aktif değil.',
+  },
   INTERNAL_ERROR: {
     az: 'Gözlənilməz xəta baş verdi. Bir az sonra yenidən cəhd edin.',
     ru: 'Произошла непредвиденная ошибка. Повторите попытку позже.',

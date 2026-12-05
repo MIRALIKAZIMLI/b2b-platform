@@ -22,6 +22,7 @@ import { AccessModule, BranchUsageGateModule } from './modules/access';
 import { AppConfigModule } from './modules/app-config';
 import { BillingModule, WarehouseLimitGateModule } from './modules/billing';
 import { BusinessesModule, LoginActivityHookModule } from './modules/businesses';
+import { CartModule } from './modules/cart';
 import { CatalogModule } from './modules/catalog';
 import { ImportsModule } from './modules/imports';
 import { DevModule, isDevModuleEnabled } from './modules/dev';
@@ -84,6 +85,7 @@ export class AppModule implements NestModule {
         PriceListAssignmentPortModule,
         CatalogPricingPortModule,
         InventoryModule,
+        CartModule,
         ImportsModule,
         SearchModule.forRoot({ url: env.MEILI_URL, apiKey: env.MEILI_MASTER_KEY }),
         DirectoryApiModule,

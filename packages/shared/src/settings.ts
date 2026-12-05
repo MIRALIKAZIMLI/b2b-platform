@@ -107,6 +107,8 @@ export const SETTING_DEFINITIONS = {
   'catalog.search_reindex_hour_utc': intSetting(2, 0, 23),
   'catalog.search_reindex_batch_size': intSetting(500, 50, 1000),
   'catalog.search_reindex_lock_seconds': intSetting(1800, 60, 7200),
+  // F4.1a: bir şube sepetindeki en çok satır (NFR-12 100 kalemi ölçer; sabit değer yok, kural 6).
+  'cart.max_items': intSetting(200, 10, 500),
   'connection.request_ttl_days': intSetting(14, 1, 90),
   'connection.cooldown_after_reject_days': layered(intSetting(30, 7, 365)),
   'connection.cooldown_after_buyer_cancel_days': layered(intSetting(30, 7, 365)),

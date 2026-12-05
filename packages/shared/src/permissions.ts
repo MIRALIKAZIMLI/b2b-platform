@@ -18,6 +18,8 @@ export interface PermissionDefinition {
   readonly scopes: readonly [PermissionScope, ...PermissionScope[]];
 }
 
+// F4.1a (kullanıcı kararı S7 = A): sepet, kendi siparişini iptal ve teslim onayı `all` kapsamı da
+// alır; perakendeci İşletme Admini bunları bütün şubelerde kullanır (F1.8a fark 1 kalktı).
 export const PERMISSIONS = {
   'business.manage': { capability: 'any', scopes: ['all'] },
   'team.manage': { capability: 'any', scopes: ['all'] },
@@ -39,15 +41,15 @@ export const PERMISSIONS = {
   'pricing.manage': { capability: 'seller', scopes: ['all'] },
   'inventory.view': { capability: 'seller', scopes: ['all', 'warehouse'] },
   'inventory.manage': { capability: 'seller', scopes: ['all', 'warehouse'] },
-  'cart.edit': { capability: 'buyer', scopes: ['branch'] },
-  'cart.submit': { capability: 'buyer', scopes: ['branch'] },
-  'cart.approve': { capability: 'buyer', scopes: ['branch'] },
+  'cart.edit': { capability: 'buyer', scopes: ['all', 'branch'] },
+  'cart.submit': { capability: 'buyer', scopes: ['all', 'branch'] },
+  'cart.approve': { capability: 'buyer', scopes: ['all', 'branch'] },
   'orders.view': { capability: 'any', scopes: ['all', 'branch', 'assigned'] },
   'orders.approve': { capability: 'seller', scopes: ['all'] },
   'orders.prepare': { capability: 'seller', scopes: ['all', 'warehouse'] },
   'orders.cancel': { capability: 'seller', scopes: ['all'] },
-  'orders.cancel_own': { capability: 'buyer', scopes: ['branch'] },
-  'orders.confirm_delivery': { capability: 'buyer', scopes: ['branch'] },
+  'orders.cancel_own': { capability: 'buyer', scopes: ['all', 'branch'] },
+  'orders.confirm_delivery': { capability: 'buyer', scopes: ['all', 'branch'] },
   'orders.resolve_dispute': { capability: 'seller', scopes: ['all'] },
   'orders.create_on_behalf': { capability: 'seller', scopes: ['assigned'] },
   'delivery.view': { capability: 'seller', scopes: ['all', 'warehouse'] },

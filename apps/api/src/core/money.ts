@@ -105,3 +105,20 @@ export function compare(a: Money, b: Money): -1 | 0 | 1 {
   assertMoney(b);
   return a.comparedTo(b) as -1 | 0 | 1;
 }
+
+/**
+ * F4.1a (V4): KDV hariç tutardan KDV: `net × oran / 100`, satır hanesine (2) yarım yukarı.
+ * Oran yüzde (0–100, `price_lists.vat_rate`).
+ */
+export function vatFromNet(net: Money, ratePercent: Money): Money {
+  assertMoney(net);
+  assertMoney(ratePercent);
+  return roundLineTotal(brand(net.times(ratePercent).dividedBy(HUNDRED)));
+}
+
+/** F4.1a (V4): KDV dahil tutardan KDV hariç tutar: `brüt × 100 / (100 + oran)`, 2 hane yarım yukarı. */
+export function netFromGross(gross: Money, ratePercent: Money): Money {
+  assertMoney(gross);
+  assertMoney(ratePercent);
+  return roundLineTotal(brand(gross.times(HUNDRED).dividedBy(HUNDRED.plus(ratePercent))));
+}
