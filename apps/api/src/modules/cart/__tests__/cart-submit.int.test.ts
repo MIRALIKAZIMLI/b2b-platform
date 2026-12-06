@@ -93,7 +93,12 @@ describe('F4.3a sepet gönderimi ve bölünme (entegrasyon)', () => {
     return res.body as CartView;
   }
 
-  async function submit(who: Who, key = randomUUID(), lang?: string, branchId = who.branchId) {
+  async function submit(
+    who: Who,
+    key: string = randomUUID(),
+    lang?: string,
+    branchId = who.branchId,
+  ) {
     const api = await w.as(who.buyer.businessId, who.buyer.admin.userId, lang);
     return await api.post('/api/v1/cart/submit', { branchId }).set('Idempotency-Key', key);
   }
