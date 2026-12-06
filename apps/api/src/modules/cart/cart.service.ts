@@ -8,6 +8,9 @@
 // - Miktar en yakın sipariş katına yuvarlanır (V1, US-040 AC3); 0 kalemi siler (AC6).
 // - S1 = B fiyatı 0/yok → `PRICE_NOT_AVAILABLE`; stokta yok → `VARIANT_UNAVAILABLE`; S2 = A miktarlı
 //   stokta fazlası uyarıyla yazılır.
+// - F4.3a gönderim (US-042, US-041 AC4, US-006 AC4–AC5; SF-04; R43, R46): tek işlemde toptancı
+//   başına siparişe bölünür; K1 = A sorunlu satır sepette kalır; onay gereken şube F4.2a'ya kadar
+//   `409 CART_APPROVAL_REQUIRED`. Kredi limiti uyarısı açık siparişleri ekler (S4 = A).
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type CartGroupView,
@@ -15,12 +18,15 @@ import {
   type CartLineStatus,
   type CartLineView,
   type CartQuery,
+  type CartSubmit,
   type CartView,
   cartQtyText,
   pickLocalizedText,
   type ResolvedPriceView,
   roundCartQty,
+  type SkippedGroupReason,
   stockDisplay,
+  type SubmitResultView,
 } from '@b2b/shared';
 import Decimal from 'decimal.js';
 import { Clock } from '../../core/clock';
@@ -28,9 +34,12 @@ import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import { IdGenerator } from '../../core/id-generator';
 import type { TenantContext } from '../../core/tenant-context';
+import { requireVoen, requiresBranchApproval } from '../businesses';
 import { BROWSE_PRICE_PORT, type BrowsePricePort } from '../catalog';
 import { I18nService } from '../i18n';
+import { type OrderDraft, OrdersService } from '../orders';
 import { SettingsService } from '../settings';
+import { add, fromDecimalString, type Money, ZERO } from '../../core/money';
 import {
   exceedsCreditLimit,
   isBelowMinimum,
@@ -45,6 +54,7 @@ import {
   CartRepository,
   type CartSellerRow,
 } from './cart.repository';
+import { type DraftLineInput, orderDraft } from './order-drafts';
 
 /** `buyer_price_inputs` bir çağrıda en çok 101 ambalaj alır (0047). */
 const PRICE_BATCH = 101;
@@ -71,6 +81,22 @@ interface Loaded {
   readonly packagings: ReadonlyMap<string, CartPackagingRow>;
   readonly sellers: ReadonlyMap<string, CartSellerRow>;
   readonly prices: ReadonlyMap<string, ResolvedPriceView>;
+  /** S4 = A: satıcı başına açık siparişlerin toplamı (kredi limiti uyarısına eklenir). */
+  readonly committed: ReadonlyMap<string, string>;
+}
+
+/** Satırın sipariş edilebilirliği (görünüm ve gönderim aynı kuralı kullanır). */
+interface LineState {
+  readonly status: CartLineStatus;
+  readonly pk: CartPackagingRow | undefined;
+  readonly price: ResolvedPriceView;
+}
+
+/** Gönderilebilir grup (bağlantı aktif, sağlam satır var, en az tutar sağlanmış). */
+interface SendableGroup {
+  readonly draft: OrderDraft;
+  readonly itemIds: readonly string[];
+  readonly total: Money;
 }
 
 function sameAmount(a: string, b: string): boolean {
@@ -106,6 +132,7 @@ export class CartService {
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(IdGenerator) private readonly ids: IdGenerator,
+    @Inject(OrdersService) private readonly orders: OrdersService,
   ) {}
 
   async get(
@@ -118,7 +145,7 @@ export class CartService {
       await this.assertBranchTx(tx, tenant, query.branchId, 'read');
       const cart = await this.repository.findCartTx(tx, query.branchId);
       if (cart === undefined) return undefined;
-      return await this.loadTx(tx, cart.status, cart.id, query.branchId, now);
+      return await this.loadTx(tx, cart.status, cart.id, query.branchId, now, tenant);
     });
     const lang = await this.i18n.language(acceptLanguage);
     if (loaded === undefined) {
@@ -160,12 +187,188 @@ export class CartService {
       }
       await this.repository.touchCartTx(tx, cart.id, now);
       return {
-        loaded: await this.loadTx(tx, cart.status, cart.id, body.branchId, now),
+        loaded: await this.loadTx(tx, cart.status, cart.id, body.branchId, now, tenant),
         mark: written,
       };
     });
     const lang = await this.i18n.language(acceptLanguage);
     return this.view(body.branchId, loaded, lang, mark);
+  }
+
+  /**
+   * `POST /api/v1/cart/submit` (F4.3a). Tek `withTenantTx` (US-042 AC5, R43): hata olursa hiçbir
+   * sipariş oluşmaz, sepet değişmez. Sıra: şube kapsamı (`cart.submit`) → VÖEN (US-006 AC4) → şube
+   * adresi → sepet `FOR UPDATE` → fiyatlar toplu → gruplar (bağlantı, K1, en az tutar) → şube onay
+   * kuralı → siparişler → gönderilen kalemler silinir.
+   */
+  async submit(
+    tenant: TenantContext,
+    body: CartSubmit,
+    acceptLanguage: string | undefined,
+  ): Promise<SubmitResultView> {
+    const now = this.clock.now();
+    const language = await this.i18n.language(acceptLanguage);
+    return await withTenantTx(tenant, async (tx) => {
+      if (tenant.permissions.get('cart.submit') !== 'all' && tenant.branchId !== body.branchId) {
+        throw new DomainError('NOT_FOUND');
+      }
+      const branch = await this.repository.submitBranchTx(tx, tenant.businessId, body.branchId);
+      if (branch === undefined) throw new DomainError('NOT_FOUND');
+      if (branch.status !== 'active') throw new DomainError('BRANCH_INACTIVE');
+      requireVoen({ voen: await this.repository.voenTx(tx, tenant.businessId) });
+      if (branch.addressLine === null || branch.addressLine.trim() === '') {
+        throw new DomainError('BRANCH_ADDRESS_REQUIRED');
+      }
+
+      const cart = await this.repository.lockCartTx(tx, body.branchId);
+      if (cart === undefined) throw new DomainError('CART_EMPTY');
+      if (cart.status !== 'open') throw new DomainError('CART_NOT_OPEN');
+      const loaded = await this.loadTx(tx, cart.status, cart.id, body.branchId, now, tenant);
+      if (loaded.items.length === 0) throw new DomainError('CART_EMPTY');
+
+      const result = this.split(loaded);
+      const cartTotal = result.sendable.reduce<Money>((sum, group) => add(sum, group.total), ZERO);
+      const currencies = new Set(result.sendable.map((group) => group.draft.currencyCode));
+      // Karışık para biriminde toplam anlamsızdır: güvenli taraf, onaya düşer.
+      if (
+        result.sendable.length > 0 &&
+        (currencies.size > 1 ||
+          requiresBranchApproval(
+            branch.approvalRule,
+            branch.approvalThreshold === null ? null : fromDecimalString(branch.approvalThreshold),
+            cartTotal,
+          ))
+      ) {
+        throw new DomainError('CART_APPROVAL_REQUIRED');
+      }
+
+      const contact = await this.repository.contactTx(tx, tenant.userId);
+      const created = await this.orders.createFromCartTx(
+        tx,
+        {
+          buyerId: tenant.businessId,
+          branchId: body.branchId,
+          cartId: cart.id,
+          userId: tenant.userId,
+          languageCode: language,
+          deliverySnapshot: {
+            branchName: branch.name,
+            addressLine: branch.addressLine,
+            regionId: branch.regionId,
+            geoLat: branch.geoLat,
+            geoLng: branch.geoLng,
+            contactName: contact.name,
+            contactPhone: contact.phone,
+          },
+          now,
+        },
+        result.sendable.map((group) => group.draft),
+      );
+      const inactive = new Set(created.inactiveSellerIds);
+      const sentItemIds = result.sendable
+        .filter((group) => !inactive.has(group.draft.sellerId))
+        .flatMap((group) => group.itemIds);
+      await this.repository.deleteItemsByIdTx(tx, cart.id, sentItemIds);
+      await this.repository.touchCartTx(tx, cart.id, now);
+
+      return {
+        orders: created.created.map((order) => ({
+          id: order.id,
+          number: order.number,
+          sellerId: order.sellerId,
+          total: { amount: order.total, currency: order.currencyCode },
+        })),
+        skippedGroups: [
+          ...result.skippedGroups,
+          ...created.inactiveSellerIds.map((sellerId) => ({
+            sellerId,
+            reason: 'CONNECTION_NOT_ACTIVE' as const,
+          })),
+        ],
+        skippedItems: result.skippedItems.filter((item) => !inactive.has(item.sellerId)),
+        priceChangedPackagingIds: result.priceChanged.filter(
+          (id) =>
+            !inactive.has(loaded.items.find((item) => item.packagingId === id)?.sellerId ?? ''),
+        ),
+      };
+    });
+  }
+
+  /**
+   * Sepeti toptancı gruplarına ayırır (US-042 AC3, AC4; K1 = A). Bağlantısı aktif olmayan grup
+   * `CONNECTION_NOT_ACTIVE`; sağlam satırı olmayan grup `PRICE_NOT_AVAILABLE`; sağlam satırların KDV
+   * dahil toplamı en az tutarın altındaysa `BELOW_MIN_ORDER_AMOUNT` (S5 = A). Gönderilen grubun
+   * sorunlu satırları `skippedItems` (sepette kalır).
+   */
+  private split(loaded: Loaded): {
+    sendable: SendableGroup[];
+    skippedGroups: { sellerId: string; reason: SkippedGroupReason }[];
+    skippedItems: SubmitResultView['skippedItems'][number][];
+    priceChanged: string[];
+  } {
+    const bySeller = new Map<string, CartItemRow[]>();
+    for (const item of loaded.items) {
+      const list = bySeller.get(item.sellerId) ?? [];
+      list.push(item);
+      bySeller.set(item.sellerId, list);
+    }
+    const sendable: SendableGroup[] = [];
+    const skippedGroups: { sellerId: string; reason: SkippedGroupReason }[] = [];
+    const skippedItems: SubmitResultView['skippedItems'][number][] = [];
+    const priceChanged: string[] = [];
+    for (const [sellerId, items] of [...bySeller].sort(([a], [b]) => a.localeCompare(b))) {
+      const seller = loaded.sellers.get(sellerId);
+      if (seller?.connectionActive !== true) {
+        skippedGroups.push({ sellerId, reason: 'CONNECTION_NOT_ACTIVE' });
+        continue;
+      }
+      const lines: DraftLineInput[] = [];
+      const itemIds: string[] = [];
+      const problems: SubmitResultView['skippedItems'][number][] = [];
+      const changed: string[] = [];
+      for (const item of items) {
+        const state = this.lineState(item, seller, loaded);
+        if (state.status !== 'ok' || state.pk === undefined) {
+          if (state.status !== 'ok') {
+            problems.push({ sellerId, packagingId: item.packagingId, status: state.status });
+          }
+          continue;
+        }
+        const { pk, price } = state;
+        if (pk.variantId === null || pk.unitCode === null || pk.baseQty === null) continue;
+        lines.push({
+          variantId: pk.variantId,
+          packagingId: item.packagingId,
+          name: pk.name,
+          unitCode: pk.unitCode,
+          baseQty: pk.baseQty,
+          qty: cartQtyText(item.qty),
+          price,
+        });
+        itemIds.push(item.id);
+        if (
+          price.finalUnitPrice !== null &&
+          item.lastSeenUnitPrice !== null &&
+          !sameAmount(price.finalUnitPrice.amount, item.lastSeenUnitPrice)
+        ) {
+          changed.push(item.packagingId);
+        }
+      }
+      if (lines.length === 0 || seller.currencyCode === null) {
+        skippedGroups.push({ sellerId, reason: 'PRICE_NOT_AVAILABLE' });
+        continue;
+      }
+      const draft = orderDraft(sellerId, seller.currencyCode, lines);
+      const total = fromDecimalString(draft.total);
+      if (isBelowMinimum(total, seller.minOrderAmount)) {
+        skippedGroups.push({ sellerId, reason: 'BELOW_MIN_ORDER_AMOUNT' });
+        continue;
+      }
+      sendable.push({ draft, itemIds, total });
+      skippedItems.push(...problems);
+      priceChanged.push(...changed);
+    }
+    return { sendable, skippedGroups, skippedItems, priceChanged };
   }
 
   /**
@@ -266,6 +469,7 @@ export class CartService {
     cartId: string,
     branchId: string,
     now: Date,
+    tenant: TenantContext,
   ): Promise<Loaded> {
     const items = await this.repository.itemsTx(tx, cartId);
     const packagings = await this.repository.packagingsTx(
@@ -294,7 +498,8 @@ export class CartService {
       );
       for (const [id, price] of batch) prices.set(id, price);
     }
-    return { status, items, packagings, sellers, prices };
+    const committed = await this.orders.openTotalsTx(tx, tenant.businessId, [...sellers.keys()]);
+    return { status, items, packagings, sellers, prices, committed };
   }
 
   private view(
@@ -315,7 +520,9 @@ export class CartService {
     const groups: CartGroupView[] = [];
     for (const [sellerId, group] of bySeller) {
       const seller = loaded.sellers.get(sellerId);
-      groups.push(this.group(sellerId, seller, group.lines, group.amounts));
+      groups.push(
+        this.group(sellerId, seller, group.lines, group.amounts, loaded.committed.get(sellerId)),
+      );
     }
     groups.sort(
       (a, b) => a.sellerName.localeCompare(b.sellerName) || a.sellerId.localeCompare(b.sellerId),
@@ -330,15 +537,9 @@ export class CartService {
     lang: string,
     mark: RoundedMark | undefined,
   ): { line: CartLineView; amounts: LineAmounts | undefined } {
-    const pk = loaded.packagings.get(item.packagingId);
-    const visible = pk?.isVisible === true && seller?.connectionActive === true;
-    const price = visible ? (loaded.prices.get(item.packagingId) ?? NO_PRICE) : NO_PRICE;
+    const { status, pk, price } = this.lineState(item, seller, loaded);
+    const visible = status !== 'unavailable' && pk !== undefined;
     const qty = cartQtyText(item.qty);
-    const blocked = visible && stockBlocked(seller, pk);
-    let status: CartLineStatus = 'ok';
-    if (!visible) status = 'unavailable';
-    else if (blocked) status = 'blocked_by_stock';
-    else if (price.finalUnitPrice === null) status = 'no_price';
 
     let amounts: LineAmounts | undefined;
     if (status === 'ok' && price.finalUnitPrice !== null) {
@@ -390,11 +591,27 @@ export class CartService {
     return { line, amounts };
   }
 
+  private lineState(
+    item: CartItemRow,
+    seller: CartSellerRow | undefined,
+    loaded: Loaded,
+  ): LineState {
+    const pk = loaded.packagings.get(item.packagingId);
+    const visible = pk?.isVisible === true && seller?.connectionActive === true;
+    const price = visible ? (loaded.prices.get(item.packagingId) ?? NO_PRICE) : NO_PRICE;
+    let status: CartLineStatus = 'ok';
+    if (!visible) status = 'unavailable';
+    else if (stockBlocked(seller, pk)) status = 'blocked_by_stock';
+    else if (price.finalUnitPrice === null) status = 'no_price';
+    return { status, pk, price };
+  }
+
   private group(
     sellerId: string,
     seller: CartSellerRow | undefined,
     lines: CartLineView[],
     amounts: readonly LineAmounts[],
+    committed: string | undefined,
   ): CartGroupView {
     const currency = seller?.currencyCode ?? null;
     const totals = sumLines(amounts);
@@ -413,7 +630,12 @@ export class CartService {
         currency !== null && isBelowMinimum(totals.total, seller?.minOrderAmount ?? null),
       creditLimit: money(seller?.creditLimit ?? null),
       creditLimitWarning:
-        currency !== null && exceedsCreditLimit(totals.total, seller?.creditLimit ?? null),
+        currency !== null &&
+        exceedsCreditLimit(
+          totals.total,
+          seller?.creditLimit ?? null,
+          committed === undefined ? ZERO : fromDecimalString(committed),
+        ),
       items: lines,
     };
   }

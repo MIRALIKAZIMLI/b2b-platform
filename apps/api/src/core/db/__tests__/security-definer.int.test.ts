@@ -23,6 +23,8 @@ const EXPECTED_FUNCTIONS = [
   'businesses_archived_clear_customer_prices',
   // F3.14 (R40): arşivlenen perakendecinin favorilerini silen tetikleyici fonksiyonu.
   'businesses_archived_clear_favorites',
+  // F4.3a (R52, K2 = A): arşivlenen perakendecinin siparişlerinden iletişim adı ve telefonu.
+  'businesses_archived_strip_order_contacts',
   // F3.12a: perakendecinin ürün listesi (R26, R30).
   'buyer_browse_sellers',
   'buyer_cart_packagings',
@@ -63,6 +65,12 @@ const EXPECTED_FUNCTIONS = [
   'import_jobs_time_out',
   'invitation_accept',
   'list_my_memberships',
+  // F4.3a: sipariş satırı ambalajı varyantın ambalajı mı (guard yardımcısı).
+  'order_item_packaging_matches',
+  // F4.3a (V7): toptancı + yıl başına sipariş numarası.
+  'order_next_number',
+  // F4.3a (US-054 "Yeni sipariş"): satıcının `orders.approve` izinli aktif üyeleri.
+  'order_submitted_recipients',
   'otp_challenge_close',
   'otp_challenge_create',
   'otp_challenge_fail',

@@ -77,6 +77,12 @@ export const OUTBOX_EVENTS = {
     queue: 'notifications',
     fields: { requestId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
   },
+  // F4.3a (US-042, US-054 "Yeni sipariş"): sepetten sipariş oluştu; satıcıda `orders.approve`
+  // izinli her aktif üye için bir olay (`userId` alıcı). Tüketici `notifications` (bildirim).
+  'order.submitted': {
+    queue: 'notifications',
+    fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
+  },
   // F2.13a (US-023 AC2, US-054 "İstek kabul"): isteği gönderen + satıcı adminlerinin her biri için
   // bir olay (`userId` alıcı). Tüketici `notifications`.
   'connection.accepted': {

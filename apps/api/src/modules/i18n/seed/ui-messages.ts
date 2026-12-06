@@ -3990,9 +3990,9 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     tr: 'Hesabı sil',
   },
   'adminBuyers.action.archive.point_1': {
-    az: 'Əlaqə, sorğu və ya bloklama tarixçəsi varsa hesab arxivlənir: şəxsi məlumatlar silinir, aktiv əlaqələr bağlanır, topdançılara bildiriş gedir.',
-    ru: 'Если есть история связей, запросов или блокировок, аккаунт архивируется: персональные данные удаляются, активные связи закрываются, оптовики получают уведомление.',
-    tr: 'Bağlantı, istek veya engel geçmişi varsa hesap arşivlenir: kişisel veriler silinir, aktif bağlantılar kapanır, toptancılara bildirim gider.',
+    az: 'Əlaqə, sorğu, bloklama və ya sifariş tarixçəsi varsa hesab arxivlənir: şəxsi məlumatlar silinir, aktiv əlaqələr bağlanır, topdançılara bildiriş gedir.',
+    ru: 'Если есть история связей, запросов, блокировок или заказов, аккаунт архивируется: персональные данные удаляются, активные связи закрываются, оптовики получают уведомление.',
+    tr: 'Bağlantı, istek, engel veya sipariş geçmişi varsa hesap arşivlenir: kişisel veriler silinir, aktif bağlantılar kapanır, toptancılara bildirim gider.',
   },
   'adminBuyers.action.archive.point_2': {
     az: 'Tarixçə yoxdursa hesab və bütün məlumatları həmişəlik silinir. Bu addım geri qaytarılmır.',

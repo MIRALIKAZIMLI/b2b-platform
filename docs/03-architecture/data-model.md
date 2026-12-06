@@ -37,7 +37,7 @@ Her istek işleminin başında uygulama `SET LOCAL app.business_id = '<uuid>'` �
 **Ek RLS kuralları:**
 
 - `withSystemTx` yalnızca bağlamsız sistem okumaları (ayar, worker) içindir; kiracı verisi göremez: `app.business_id`, `app.user_id` ve `app.is_platform` boştur, T/P/U tablolarında 0 satır döner. S tablolarına yalnızca `SECURITY DEFINER` fonksiyonlarla erişir (F1.4a).
-- Platform bağlamı (`app.is_platform = true`) `orders`, `order_items`, `ledger_entries`, `payments`, `price_lists`, `price_list_items`, `customer_prices`, `branch_discounts` (F3.8), `tier_prices` (F3.9) tablolarında **yazma** iznine sahip değildir (US-016 AC5). F3.3a (R39): `products`, `product_variants`, `product_packaging`, `product_visibility` ve F3.4a'da `product_images`, F3.5a'da `import_jobs` da bu listededir (platform yalnız okur).
+- Platform bağlamı (`app.is_platform = true`) `orders`, `order_items`, `ledger_entries`, `payments`, `price_lists`, `price_list_items`, `customer_prices`, `branch_discounts` (F3.8), `tier_prices` (F3.9) tablolarında **yazma** iznine sahip değildir (US-016 AC5). F3.3a (R39): `products`, `product_variants`, `product_packaging`, `product_visibility` ve F3.4a'da `product_images`, F3.5a'da `import_jobs`, F4.3a'da `order_status_history` ve `seller_sequences` da bu listededir (platform yalnız okur).
 - T tablolarında kiracı politikasının yanında ayrı bir platform politikası bulunur: `current_setting('app.is_platform', true) = 'true'` iken USING ve WITH CHECK (c4-component §7; `withPlatformTx` `app.business_id`'yi boş bıraktığı için kiracı politikası platforma 0 satır gösterir). İlk uygulama F1.7 (`businesses` grubu). US-016 AC5 listesindeki tablolara bu politika **asla** eklenmez. F2.18: `pnpm check-rls` bu listeyi (`PLATFORM_WRITE_FORBIDDEN_TABLES`, `check-rls.ts`) denetler: listedeki tabloda `app.is_platform` geçen veya kiracı koşulu taşımayan yazma politikası (INSERT, UPDATE, DELETE, FOR ALL) CI'ı kırar; tablo henüz yoksa kural atlanır.
 - Alıcı, satıcının ürün ve fiyat tablolarını yalnızca **aktif bağlantı** varsa okuyabilir: bu sorgular `catalog` modülünün `buyer_visible_products` fonksiyonu (ve F3.12a fiyat girdileri için `buyer_price_inputs`) üzerinden yapılır; perakendeci bağlamdan alınır, fonksiyon aktif bağlantıyı kontrol eder.
 
@@ -956,6 +956,8 @@ Arşiv ve silme (R40, R52): `businesses_archived_clear_carts` tetikleyicisi (fav
 
 #### `seller_sequences` (T) — `seller_id`, `kind ('order')`, `year smallint`, `next_value int`; PK `(seller_id, kind, year)`
 
+F4.3a (V7): satıcı yalnız kendi satırlarını okur (`seller_sequences_tenant` SELECT); `app_user`'a yalnız SELECT. Numara yalnız DEFINER `order_next_number(p_seller_id uuid, p_now timestamptz)` ile alınır: çağıran onaylı perakendeci (`connection_assert_buyer_caller`) ve satıcıyla **aktif** bağlantısı olmalı; yıl satıcının saat diliminde (`businesses.timezone`); `INSERT … ON CONFLICT DO UPDATE … RETURNING` (satır kilidi, eşzamanlı gönderimde numara tekil; boşluksuz olması şart değil); dönüş `YYYY-NNNNNN`.
+
 #### `orders` (P)
 
 | Alan | Tip | Kısıt | Not |
@@ -988,8 +990,14 @@ Arşiv ve silme (R40, R52): `businesses_archived_clear_carts` tetikleyicisi (fav
 | cancelled_at | timestamptz | null | |
 | reject_reason | text | null | |
 | einvoice_number | text | null | US-053 AC2 |
+| id, created_at, updated_at | uuid, timestamptz | | UUIDv7; `Clock` |
 
 İndeks: `(seller_id, status, submitted_at DESC)`, `(buyer_id, status, submitted_at DESC)`, `(branch_id, submitted_at DESC)`.
+
+**F4.3a (`0049_orders.sql`; US-042, ADR-0015, R43–R46, R52, R53).** `rls:P`, ENABLE + FORCE. Politikalar: `orders_party_select` (`seller_id` veya `buyer_id` = `app.business_id`), `orders_buyer_insert` (`buyer_id` = bağlam), `orders_platform_select` (platform yalnız okur; check-rls yasak listesi), migrator'a `orders_definer_select` ve `orders_definer_archive` (UPDATE; yalnız arşiv tetikleyicisi). `app_user`: SELECT + INSERT; **UPDATE politikası ve kolon izni F4.4a'da** (onay, red, hazırlık). Bileşik FK'ler: `(buyer_id, branch_id)` → `branches (business_id, id)`; `connection_id` → `connections`; benzersiz `(seller_id, number)` ve `(id, seller_id, buyer_id)` (satır FK hedefi). CHECK: durum listesi (state-machines §3), tutarlar ≥ 0, `language_code` ve `currency_code` biçimi.
+`orders_guard` (BEFORE INSERT OR UPDATE): eklemede bağlam = alıcı; `status = 'submitted'`; `connection_id` bu çiftin **aktif** bağlantısı; şube alıcının **aktif** şubesi; satıcı kararı, onay, sevk, teslim, iptal, red, e-qaimə alanları boş; `created_by_seller_user_id` boş (US-061 kapsam dışı). Güncellemede bu adımda yalnız arşiv tetikleyicisinin (migrator) `delivery_snapshot` değişikliği geçer; durum geçişleri F4.4a'da eklenir.
+`delivery_snapshot` (🔒, K2 = A kullanıcı kararı 2026-12-06): `{branchName, addressLine, regionId, geoLat, geoLng, contactName, contactPhone}`; iletişim = siparişi gönderen kullanıcının adı ve telefonu. Log, outbox ve audit'e girmez. `businesses_archived_strip_order_contacts` (DEFINER tetikleyici): perakendeci arşivlenince siparişlerinden `contactName` ve `contactPhone` silinir, adres ve konum kalır (R52, NFR-64).
+"Geçmiş": `business_has_history` ve `dormant_eligible` `orders` satırını sayar (US-027 AC5: siparişli perakendeci kalıcı silinmez, arşivlenir).
 
 #### `order_items` (P)
 
@@ -1012,10 +1020,19 @@ Arşiv ve silme (R40, R52): `businesses_archived_clear_carts` tetikleyicisi (fav
 | vat_rate | numeric(5,2) | | |
 | lot_no | text | null | |
 | expiry_date | date | null | |
+| base_unit_price | numeric(14,4) | ≥ 0 | F4.3a: indirimler öncesi birim fiyat (`ResolvedPrice.unitPrice`); `orders.discount_total` buradan |
+| vat_included | boolean | | F4.3a: fiyat listesinin KDV dahil bilgisi (V4) |
+| id, created_at | uuid, timestamptz | | |
+
+**F4.3a.** `rls:P`, ENABLE + FORCE; `order_items_party_select`, `order_items_buyer_insert`, `order_items_platform_select`. Bileşik FK `(order_id, seller_id, buyer_id)` → `orders (id, seller_id, buyer_id)` (satır siparişle aynı taraflarda); `(packaging_id, seller_id)` → `product_packaging (id, seller_id)` ve `(variant_id, seller_id)` → `product_variants (id, seller_id)` (ON DELETE yok: sipariş geçmişi ambalajın silinmesini engeller). CHECK: `qty_ordered > 0`, `qty_approved` null veya 0 ≤ `qty_approved` ≤ `qty_ordered`, fiyat ve tutarlar ≥ 0, yüzdeler 0–100, `price_source` listesi. `order_items_guard` (BEFORE INSERT): bağlam = alıcı ve sipariş `submitted`. `app_user`: SELECT + INSERT (UPDATE F4.4a'da, yalnız `qty_approved`, `lot_no`, `expiry_date`). Satır tutarı ve sipariş toplamları sunucuda `PriceResolver` çıktısından hesaplanır (`cart-totals.ts`; satır 2 hane yarım yukarı; `subtotal` = Σ net, `vat_total` = Σ KDV, `total` = Σ brüt, `discount_total` = Σ (`base_unit_price` − `unit_price`) × miktar, 2 hane); istemciden gelmez.
 
 #### `order_item_changes` (P) — `order_item_id`, `order_id`, `seller_id`, `buyer_id`, `old_qty`, `new_qty`, `reason`, `user_id`
 
 #### `order_status_history` (P, yalnızca ekleme) — `order_id`, `seller_id`, `buyer_id`, `from_status`, `to_status`, `actor_user_id null`, `actor_type (user/system)`, `note`
+
+F4.3a: `id`, `created_at` eklenir. `rls:P`, ENABLE + FORCE; `order_status_history_party_select`, `order_status_history_party_insert` (taraflardan biri), `order_status_history_platform_select`. `app_user`'a yalnız SELECT + INSERT (UPDATE/DELETE yok, NFR yalnız ekleme). Bileşik FK `(order_id, seller_id, buyer_id)` → `orders`. `order_status_history_guard` (BEFORE INSERT): `to_status` siparişin güncel durumu, `from_status` null ise `to_status = 'submitted'` ve ekleyen alıcı. Durum yalnız `OrderStateMachine` ile değişir.
+
+DEFINER `order_submitted_recipients(p_order_id uuid)` (US-054 "Yeni sipariş"): siparişin satıcısında `orders.approve` izinli rolü olan aktif üyeler; yalnız siparişin alıcısı (`connection_assert_buyer_caller`) çağırır, yalnız `submitted` sipariş; yalnız kullanıcı kimliği döner.
 
 #### `favorites` (T: `buyer_id`) — `buyer_id`, `user_id`, `product_id`, `created_at`; PK `(buyer_id, user_id, product_id)`
 

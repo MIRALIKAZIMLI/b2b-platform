@@ -268,6 +268,21 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Gönderdiğiniz marka talebi reddedildi. Ayrıntılar uygulamada.',
     },
   },
+  // F4.3a (US-054 "Yeni sipariş"). Taslak çeviri (AI); kullanıcı onayı bekliyor.
+  order_submitted: {
+    az: {
+      title: 'Yeni sifariş',
+      body: 'Müştəridən yeni sifariş gəldi. Sifarişə baxıb təsdiq edə bilərsiniz.',
+    },
+    ru: {
+      title: 'Новый заказ',
+      body: 'Поступил новый заказ от клиента. Откройте заказ, чтобы подтвердить его.',
+    },
+    tr: {
+      title: 'Yeni sipariş',
+      body: 'Müşteriden yeni sipariş geldi. Siparişi açıp onaylayabilirsiniz.',
+    },
+  },
 };
 
 export interface NotificationsSeedResult {

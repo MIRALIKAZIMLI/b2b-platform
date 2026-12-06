@@ -173,6 +173,9 @@ function evaluatePairPolicies(policies: readonly RlsPolicyInfo[]): string[] {
 export const PLATFORM_WRITE_FORBIDDEN_TABLES: readonly string[] = [
   'orders',
   'order_items',
+  // F4.3a (R44): sipariş geçmişi ve numara sayacı; platform yalnız okur.
+  'order_status_history',
+  'seller_sequences',
   'ledger_entries',
   'payments',
   'price_lists',
