@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-05 (F4.1c şube sepeti mobil ekranı).
+Son güncelleme: 2026-12-06 (F4.3a sipariş çekirdeği ve sepetin bölünmesi).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F3 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -16,7 +16,7 @@ Son güncelleme: 2026-12-05 (F4.1c şube sepeti mobil ekranı).
 
 ## 2. Klasör yapısı
 
-`apps/api/{drizzle (0000–0047), db/bootstrap, src/{core, infrastructure, modules}}` · `apps/web/src/{app/[locale]/(auth|admin|seller|buyer), features, lib}` · `apps/mobile/{app, src/{features,lib}}` · `packages/{shared, api-client, ui, config}`. Modüller: access, app-config, billing, businesses, catalog, connections, directory, files, i18n, identity, imports, inventory, notifications, onboarding, platform-admin, pricing, settings, dev (yalnız local/test/staging). Hedef yapı: [coding-guidelines](07-ai-development/coding-guidelines.md) §1.
+`apps/api/{drizzle (0000–0049), db/bootstrap, src/{core, infrastructure, modules}}` · `apps/web/src/{app/[locale]/(auth|admin|seller|buyer), features, lib}` · `apps/mobile/{app, src/{features,lib}}` · `packages/{shared, api-client, ui, config}`. Modüller: access, app-config, billing, businesses, catalog, connections, directory, files, i18n, identity, imports, inventory, notifications, onboarding, orders, platform-admin, pricing, settings, dev (yalnız local/test/staging). Hedef yapı: [coding-guidelines](07-ai-development/coding-guidelines.md) §1.
 
 ## 3. Ortak kurallar
 
@@ -52,9 +52,12 @@ Son güncelleme: 2026-12-05 (F4.1c şube sepeti mobil ekranı).
 
 | F4.1a | #106 | şube sepeti API: `carts`, `cart_items` (0048), `GET /cart`, `PUT /cart/items`; DEFINER `buyer_cart_packagings`, `buyer_cart_sellers`; S1 = B sıfır fiyat "fiyat yok"; S7 = A perakendeci İşletme Admini `cart.*`, `orders.cancel_own`, `orders.confirm_delivery` `all` |
 | F4.1b | #107 | web sepet ekranı `/buyer/cart?branch=` (toptancı grupları, uyarılar, miktar seçici, özet) + ürün kartında "Səbətə at" (`cart.edit`); `stepCartQty`, `parseCartQtyInput` (`@b2b/shared`); menü `cart` hazır; E2E `cart.spec.ts` |
-| F4.1c | — | mobil sepet `/cart?branch=` + ürün kartında "Səbətə at"; satır bazlı bekleme/hata (`cart-state.ts`); 403/404 "erişim yok"; onay bekleyen sepette ekleme kapalı; ru ICU çoğul anahtarları mobilde kullanılmaz |
+| F4.1c | #108 | mobil sepet `/cart?branch=` + ürün kartında "Səbətə at"; satır bazlı bekleme/hata (`cart-state.ts`); 403/404 "erişim yok"; onay bekleyen sepette ekleme kapalı; ru ICU çoğul anahtarları mobilde kullanılmaz |
+| F4.3a | — | sipariş çekirdeği: `orders`, `order_items`, `order_status_history` (P, guard, yalnız alıcı ekler; UPDATE F4.4a), `seller_sequences` (DEFINER `order_next_number`, `YYYY-NNNNNN`, satıcı saat dilimi) (0049); `OrderStateMachine` (tam tablo + taraf); `POST /cart/submit` tek işlemde bölünme; `order.submitted` bildirimi |
 
-Son migration `0048`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.3a → F4.2a; F4.3 ve F4.4 `Müfettiş: Zorunlu`).
+Son migration `0049`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.2a → F4.2b → F4.4a; F4.4 `Müfettiş: Zorunlu`).
+
+**F4 sipariş sözleşmeleri (F4.3a):** gönderim tek `withTenantTx`: kapsam (`cart.submit`) → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → gruplar (`CONNECTION_NOT_ACTIVE`, sağlam satır yok `PRICE_NOT_AVAILABLE`, `BELOW_MIN_ORDER_AMOUNT`; K1 = A sorunlu satır `skippedItems`, sepette kalır) → `requiresBranchApproval` (gönderilecek grupların KDV dahil toplamı; karışık para biriminde yalnız `above_amount` onaya düşer, M3 = A; onay gerekiyorsa F4.2a'ya kadar `409 CART_APPROVAL_REQUIRED`) → `OrdersService.createFromCartTx` → gönderilen kalemler silinir. Taslak/tutar `cart/order-drafts.ts` (`order_items.unit_price` = son, `base_unit_price` = indirim öncesi; `discount_total` = Σ taban − satır). `delivery_snapshot` 🔒 (K2 = A gönderen kullanıcının adı/telefonu; arşivde silinir). Durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `business_has_history` / `dormant_eligible` `orders`'ı sayar. Kredi uyarısı açık siparişleri (`OPEN_ORDER_STATUSES`) ekler.
 
 **F4 sepet sözleşmeleri (F4.1a):** sepete fiyat yazılmaz; fiyat her okumada `BROWSE_PRICE_PORT` ile satır miktarıyla (kademe). `last_seen_unit_price` yalnız `priceChanged` işareti (PUT'ta yenilenir). Tutar yardımcıları `cart/cart-totals.ts` (satır 2 hane; KDV dahil/hariç; `belowMinimum` KDV dahil toplam, `exceedsCreditLimit(total, limit, committed)` F4.3a açık siparişleri `committed` ile ekler). Yuvarlama `roundCartQty` (`@b2b/shared`). Şube kapsamı: `cart.edit` `all` değilse yalnız kendi şubesi (404). Ayar `cart.max_items`.
 
@@ -73,7 +76,7 @@ Son migration `0048`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.3a → F4.2a; F
 ## 6. Açık riskler ve borçlar
 
 - **Çeviriler (az/ru/tr) onay bekliyor** (F2.17, F3.5–F3.15 metinleri); gerçek cihaz push F6 (EAS); mobil ekranlar Expo Go'da elle denenmedi (mobil E2E elle kontrol listesi).
-- F4'te güncellenecek: `business_has_history` listesi (yeni tablolar eklenince), `archive.point_1` metni, `dormant_eligible` yalnız perakendeci koşulu.
+- F4.3a'da `business_has_history` + `orders`, `archive.point_1` metnine "sipariş" eklendi (seed `DO NOTHING`: var olan veritabanında metin elle güncellenir); F5'te cari tabloları da geçmişe eklenecek.
 - Bilinen not: zip bombası denetimi bildirilen boyuta güveniyor (sağlamlaştırma adımı); xlsx kütüphanesi yükseltmede `xlsx-reader.test.ts` koşulmalı; Next.js sürüm yükseltmesi ayrı adım; `require_admin_2fa` plan/işletmede kapatılabiliyor (uyarı).
 - Müfettiş notları ilgili kartlarda; F4 faz spesifikasyonunu Mimar hazırlar.
 

@@ -1,0 +1,74 @@
+// Sipariş (F4.3a; data-model §4.12, state-machines §3; openapi `OrderStatus`, `SubmitResult`).
+// Gönderim isteği API'de doğrulanır; ekranlar (F4.2b) aynı türleri kullanır.
+import { z } from 'zod';
+import type { CartLineStatus } from './cart';
+import type { ErrorCode } from './errors';
+import type { MoneyView } from './pricing';
+
+export const ORDER_STATUSES = [
+  'submitted',
+  'approved',
+  'rejected',
+  'cancelled',
+  'preparing',
+  'ready_to_ship',
+  'shipped',
+  'delivered_pending_confirmation',
+  'disputed',
+  'delivered',
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/**
+ * S4 = A: kredi limiti uyarısına katılan "açık" siparişler (gönderildi … teslim onayı bekliyor).
+ * `delivered` cariye geçer (F5.6), `rejected` / `cancelled` kapanmıştır.
+ */
+export const OPEN_ORDER_STATUSES: readonly OrderStatus[] = [
+  'submitted',
+  'approved',
+  'preparing',
+  'ready_to_ship',
+  'shipped',
+  'delivered_pending_confirmation',
+  'disputed',
+];
+
+/** `order_items.price_source` (ADR-0019 kaynakları; `none` siparişe girmez). */
+export const ORDER_PRICE_SOURCES = [
+  'branch_price',
+  'customer_price',
+  'price_list',
+  'default_list',
+] as const;
+export type OrderPriceSource = (typeof ORDER_PRICE_SOURCES)[number];
+
+export const cartSubmitSchema = z.strictObject({ branchId: z.uuid() });
+export type CartSubmit = z.infer<typeof cartSubmitSchema>;
+
+/** Gönderimde grubun sipariş olmama nedeni (openapi `SubmitResult.skippedGroups[].reason`). */
+export type SkippedGroupReason = Extract<
+  ErrorCode,
+  'CONNECTION_NOT_ACTIVE' | 'BELOW_MIN_ORDER_AMOUNT' | 'PRICE_NOT_AVAILABLE'
+>;
+
+export interface SubmittedOrderView {
+  readonly id: string;
+  readonly number: string;
+  readonly sellerId: string;
+  readonly total: MoneyView;
+}
+
+export interface SubmitResultView {
+  readonly orders: readonly SubmittedOrderView[];
+  readonly skippedGroups: readonly {
+    readonly sellerId: string;
+    readonly reason: SkippedGroupReason;
+  }[];
+  /** K1 = A: gönderilen grupta sepette kalan sorunlu satırlar. */
+  readonly skippedItems: readonly {
+    readonly sellerId: string;
+    readonly packagingId: string;
+    readonly status: Exclude<CartLineStatus, 'ok'>;
+  }[];
+  readonly priceChangedPackagingIds: readonly string[];
+}

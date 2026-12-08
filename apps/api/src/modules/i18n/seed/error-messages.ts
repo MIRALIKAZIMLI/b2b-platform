@@ -308,6 +308,22 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, ErrorMessageText>> = {
     ru: 'Филиал неактивен.',
     tr: 'Şube aktif değil.',
   },
+  // F4.3a. Taslak çeviri (AI); kullanıcı onayı bekliyor.
+  CART_EMPTY: {
+    az: 'Səbət boşdur.',
+    ru: 'Корзина пуста.',
+    tr: 'Sepet boş.',
+  },
+  CART_APPROVAL_REQUIRED: {
+    az: 'Bu filialda sifariş filial admininin təsdiqi ilə göndərilir.',
+    ru: 'В этом филиале заказ отправляется после одобрения администратора филиала.',
+    tr: 'Bu şubede sipariş şube admininin onayıyla gönderilir.',
+  },
+  BRANCH_ADDRESS_REQUIRED: {
+    az: 'Sifariş göndərmək üçün filialın ünvanını daxil edin.',
+    ru: 'Чтобы отправить заказ, укажите адрес филиала.',
+    tr: 'Sipariş göndermek için şubenin adresini girin.',
+  },
   INTERNAL_ERROR: {
     az: 'Gözlənilməz xəta baş verdi. Bir az sonra yenidən cəhd edin.',
     ru: 'Произошла непредвиденная ошибка. Повторите попытку позже.',

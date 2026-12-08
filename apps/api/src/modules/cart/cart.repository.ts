@@ -1,9 +1,9 @@
 // Şube sepeti okumaları ve yazımları (F4.1a). Kendi tabloları kendi RLS'iyle (T, `buyer_id`);
 // satıcının ambalaj, stok ve profil bilgisi yalnız 0048 DEFINER fonksiyonlarıyla (R42).
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
-import { branches } from '../businesses';
+import { type BranchApprovalRule, branches, businesses } from '../businesses';
 import { users } from '../identity';
 import { cartItems, carts } from './cart.schema';
 
@@ -53,6 +53,18 @@ export interface CartSellerRow {
   readonly creditLimit: string | null;
 }
 
+/** Gönderimde şube: onay kuralı ve teslim bilgisi (K2 = A). */
+export interface SubmitBranchRow {
+  readonly status: string;
+  readonly name: string;
+  readonly addressLine: string | null;
+  readonly regionId: string | null;
+  readonly geoLat: string | null;
+  readonly geoLng: string | null;
+  readonly approvalRule: BranchApprovalRule;
+  readonly approvalThreshold: string | null;
+}
+
 const uuidArray = (ids: readonly string[]) =>
   sql`ARRAY[${sql.join(
     ids.map((id) => sql`${id}::uuid`),
@@ -68,6 +80,59 @@ export class CartRepository {
       .from(branches)
       .where(and(eq(branches.id, branchId), eq(branches.businessId, businessId)));
     return rows[0]?.status;
+  }
+
+  /** Kendi işletmesinin şubesi (RLS): gönderim için onay kuralı ve adres. */
+  async submitBranchTx(
+    tx: Tx,
+    businessId: string,
+    branchId: string,
+  ): Promise<SubmitBranchRow | undefined> {
+    const rows = await tx
+      .select({
+        status: branches.status,
+        name: branches.name,
+        addressLine: branches.addressLine,
+        regionId: branches.regionId,
+        geoLat: branches.geoLat,
+        geoLng: branches.geoLng,
+        approvalRule: branches.approvalRule,
+        approvalThreshold: branches.approvalThreshold,
+      })
+      .from(branches)
+      .where(and(eq(branches.id, branchId), eq(branches.businessId, businessId)));
+    const row = rows[0];
+    return row === undefined
+      ? undefined
+      : { ...row, approvalRule: row.approvalRule as BranchApprovalRule };
+  }
+
+  /** Kendi işletmesinin VÖEN'i (US-006 AC4). */
+  async voenTx(tx: Tx, businessId: string): Promise<string | null> {
+    const rows = await tx
+      .select({ voen: businesses.voen })
+      .from(businesses)
+      .where(eq(businesses.id, businessId));
+    return rows[0]?.voen ?? null;
+  }
+
+  /** Gönderen kullanıcının adı ve telefonu (K2 = A; `users_self_select`). */
+  async contactTx(tx: Tx, userId: string): Promise<{ name: string; phone: string }> {
+    const rows = await tx
+      .select({ name: users.fullName, phone: users.phoneE164 })
+      .from(users)
+      .where(eq(users.id, userId));
+    const row = rows[0];
+    if (row === undefined) throw new Error('gönderen kullanıcı okunamadı');
+    return row;
+  }
+
+  /** Siparişe dönen kalemleri siler (gönderilemeyen gruplar ve sorunlu satırlar kalır). */
+  async deleteItemsByIdTx(tx: Tx, cartId: string, itemIds: readonly string[]): Promise<void> {
+    if (itemIds.length === 0) return;
+    await tx
+      .delete(cartItems)
+      .where(and(eq(cartItems.cartId, cartId), inArray(cartItems.id, [...itemIds])));
   }
 
   async findCartTx(tx: Tx, branchId: string): Promise<CartRow | undefined> {
@@ -106,6 +171,17 @@ export class CartRepository {
     const row = rows[0];
     if (row === undefined) throw new Error('Sepet satırı açılamadı');
     return { ...row, status: row.status as CartRow['status'] };
+  }
+
+  /** Gönderim: şubenin var olan sepeti `FOR UPDATE` (açılmaz; yoksa undefined). */
+  async lockCartTx(tx: Tx, branchId: string): Promise<CartRow | undefined> {
+    const rows = await tx
+      .select({ id: carts.id, branchId: carts.branchId, status: carts.status })
+      .from(carts)
+      .where(eq(carts.branchId, branchId))
+      .for('update');
+    const row = rows[0];
+    return row === undefined ? undefined : { ...row, status: row.status as CartRow['status'] };
   }
 
   async itemsTx(tx: Tx, cartId: string): Promise<CartItemRow[]> {

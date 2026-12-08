@@ -5,6 +5,7 @@ export * from './buyer-moderation';
 export * from './connections';
 export * from './browse';
 export * from './cart';
+export * from './orders';
 export * from './browse-view';
 export * from './buyer-registration';
 export * from './directory';

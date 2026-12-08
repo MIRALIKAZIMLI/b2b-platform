@@ -503,6 +503,8 @@ Onayımı bekle.
 - **Dosyalar:** `m/orders/*` (`orders`, `order_items`, `order_status_history`, `seller_sequences`), `order-state-machine.ts` (**önce test**: geçiş tablosu), `CartService.submit` bölünme, VÖEN kontrolü.
 - **Kabul:** US-042 AC1–AC5; NFR-12 (5 satıcı, 100 kalem) p95 < 1,5 sn.
 - **Test:** Birim (durum makinesi) + entegrasyon + performans testi.
+- **Bölündü:** F4.3a (sipariş çekirdeği + bölünme + onaysız doğrudan gönderim, API; F4.2'den önce, faz spesifikasyonu §2 madde 1); ekranı F4.2b'de. Kart [docs/tasks/F4.3a.md](../tasks/F4.3a.md).
+- **Durum:** F4.3a 🔄 PR açık.
 
 ### F4.4 — Toptancı onayı ve stok rezervasyonu
 

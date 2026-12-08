@@ -4571,7 +4571,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sepeti gönder veya onaya gönder (US-041, US-042) */
+        /**
+         * Sepeti gönder veya onaya gönder (US-041, US-042)
+         * @description F4.3a (US-042 AC1–AC5, US-041 AC4, US-006 AC4–AC5; ADR-0015; SF-04). İzin `cart.submit`;
+         *     `branch` kapsamlı üye yalnız kendi şubesi (başka şube `404`); pasif şube `409 BRANCH_INACTIVE`.
+         *     `Idempotency-Key` **zorunlu** (yoksa `422 VALIDATION_FAILED`); aynı anahtarla tekrar aynı yanıt.
+         *     VÖEN'i olmayan perakendeci `422 VOEN_REQUIRED` (doğrulanmamış VÖEN yeterli); adresi olmayan şube
+         *     `422 BRANCH_ADDRESS_REQUIRED` (data-model `branches.address_line`). Boş sepet `422
+         *     CART_EMPTY`; onay bekleyen sepet `409 CART_NOT_OPEN`. Tek veritabanı işleminde sepet toptancı
+         *     başına siparişlere bölünür (`submitted`). Bağlantısı aktif olmayan grup `CONNECTION_NOT_ACTIVE`,
+         *     en az tutarın altındaki grup `BELOW_MIN_ORDER_AMOUNT` (S5 = A: KDV dahil), sağlam satırı
+         *     kalmayan grup `PRICE_NOT_AVAILABLE` ile `skippedGroups`'a düşer ve sepette kalır. K1 = A:
+         *     gönderilen grubun sorunlu satırları (`unavailable`, `no_price`, `blocked_by_stock`)
+         *     `skippedItems` ile döner ve sepette kalır. Fiyat gönderim anında yeniden hesaplanır; son
+         *     görülenden farklı satırlar `priceChangedPackagingIds` ile bildirilir, gönderim durmaz.
+         *     Şube onay kuralı gönderilecek grupların KDV dahil toplamıyla karşılaştırılır (`none` veya eşik
+         *     altı/eşit → doğrudan gönderim); onay gerekiyorsa F4.2a'ya kadar `409 CART_APPROVAL_REQUIRED`
+         *     (sepet değişmez; `202` F4.2a'da gelir).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4600,13 +4617,16 @@ export interface paths {
                         "application/json": components["schemas"]["SubmitResult"];
                     };
                 };
-                /** @description Şube onayı bekleniyor */
+                /** @description Şube onayı bekleniyor (F4.2a) */
                 202: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
                 422: components["responses"]["Error"];
             };
         };
@@ -8540,7 +8560,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "CART_APPROVAL_REQUIRED" | "BRANCH_ADDRESS_REQUIRED" | "INTERNAL_ERROR";
         /** @example +994501234567 */
         PhoneE164: string;
         Voen: string;
@@ -9742,19 +9762,30 @@ export interface components {
             };
         };
         SubmitResult: {
-            orders?: {
+            orders: {
                 /** Format: uuid */
-                id?: string;
-                number?: string;
+                id: string;
+                number: string;
                 /** Format: uuid */
-                sellerId?: string;
-                total?: components["schemas"]["Money"];
+                sellerId: string;
+                total: components["schemas"]["Money"];
             }[];
-            skippedGroups?: {
+            skippedGroups: {
                 /** Format: uuid */
-                sellerId?: string;
-                reason?: components["schemas"]["ErrorCode"];
+                sellerId: string;
+                reason: components["schemas"]["ErrorCode"];
             }[];
+            /** @description F4.3a K1 = A — gönderilen grupta sepette kalan sorunlu satırlar */
+            skippedItems: {
+                /** Format: uuid */
+                sellerId: string;
+                /** Format: uuid */
+                packagingId: string;
+                /** @enum {string} */
+                status: "unavailable" | "no_price" | "blocked_by_stock";
+            }[];
+            /** @description F4.3a (SF-04) — gönderimde fiyatı son görülenden farklı çıkan satırlar */
+            priceChangedPackagingIds: string[];
         };
         /** @enum {string} */
         OrderStatus: "submitted" | "approved" | "rejected" | "cancelled" | "preparing" | "ready_to_ship" | "shipped" | "delivered_pending_confirmation" | "disputed" | "delivered";

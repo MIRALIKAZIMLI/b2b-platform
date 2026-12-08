@@ -20,6 +20,7 @@ export const NOTIFICATION_TYPES = [
   'dormant_warning',
   'brand_request_approved',
   'brand_request_rejected',
+  'order_submitted',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -119,6 +120,14 @@ const brandDecidedPayload = z.object({
   businessId: z.uuid(),
   userId: z.uuid(),
   decision: z.enum(['approved', 'rejected']),
+});
+
+/** F4.3a: yeni sipariş (satıcıdaki `orders.approve` izinli üye). */
+const orderSubmittedPayload = z.object({
+  orderId: z.uuid(),
+  sellerId: z.uuid(),
+  buyerId: z.uuid(),
+  userId: z.uuid(),
 });
 
 /** Outbox olay türü → bildirimler. Yük outbox'ta zaten doğrulanmıştır; burada yeniden okunur. */
@@ -282,6 +291,23 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
           businessId: event.businessId,
           type: event.decision === 'approved' ? 'brand_request_approved' : 'brand_request_rejected',
           subjectId: event.brandId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F4.3a (US-054 "Yeni sipariş"): toptancının sipariş onay izni olan üyesine; konu sipariş
+    // kimliği. Perakendecinin adı ve tutar bildirime girmez; uygulama siparişi API'den açar.
+    'order.submitted',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderSubmittedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.sellerId,
+          type: 'order_submitted',
+          subjectId: event.orderId,
           params: {},
         },
       ];

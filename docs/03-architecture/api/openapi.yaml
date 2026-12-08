@@ -2498,6 +2498,22 @@ paths:
     post:
       tags: [cart]
       summary: Sepeti gönder veya onaya gönder (US-041, US-042)
+      description: |
+        F4.3a (US-042 AC1–AC5, US-041 AC4, US-006 AC4–AC5; ADR-0015; SF-04). İzin `cart.submit`;
+        `branch` kapsamlı üye yalnız kendi şubesi (başka şube `404`); pasif şube `409 BRANCH_INACTIVE`.
+        `Idempotency-Key` **zorunlu** (yoksa `422 VALIDATION_FAILED`); aynı anahtarla tekrar aynı yanıt.
+        VÖEN'i olmayan perakendeci `422 VOEN_REQUIRED` (doğrulanmamış VÖEN yeterli); adresi olmayan şube
+        `422 BRANCH_ADDRESS_REQUIRED` (data-model `branches.address_line`). Boş sepet `422
+        CART_EMPTY`; onay bekleyen sepet `409 CART_NOT_OPEN`. Tek veritabanı işleminde sepet toptancı
+        başına siparişlere bölünür (`submitted`). Bağlantısı aktif olmayan grup `CONNECTION_NOT_ACTIVE`,
+        en az tutarın altındaki grup `BELOW_MIN_ORDER_AMOUNT` (S5 = A: KDV dahil), sağlam satırı
+        kalmayan grup `PRICE_NOT_AVAILABLE` ile `skippedGroups`'a düşer ve sepette kalır. K1 = A:
+        gönderilen grubun sorunlu satırları (`unavailable`, `no_price`, `blocked_by_stock`)
+        `skippedItems` ile döner ve sepette kalır. Fiyat gönderim anında yeniden hesaplanır; son
+        görülenden farklı satırlar `priceChangedPackagingIds` ile bildirilir, gönderim durmaz.
+        Şube onay kuralı gönderilecek grupların KDV dahil toplamıyla karşılaştırılır (`none` veya eşik
+        altı/eşit → doğrudan gönderim); onay gerekiyorsa F4.2a'ya kadar `409 CART_APPROVAL_REQUIRED`
+        (sepet değişmez; `202` F4.2a'da gelir).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         content:
@@ -2514,7 +2530,10 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SubmitResult' }
         '202':
-          description: Şube onayı bekleniyor
+          description: Şube onayı bekleniyor (F4.2a)
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /api/v1/cart/approve:
     post:
@@ -4351,6 +4370,9 @@ components:
         - CART_NOT_OPEN
         - CART_ITEM_LIMIT
         - BRANCH_INACTIVE
+        - CART_EMPTY
+        - CART_APPROVAL_REQUIRED
+        - BRANCH_ADDRESS_REQUIRED
         - INTERNAL_ERROR
     PhoneE164:
       type: string
@@ -5596,11 +5618,13 @@ components:
             name: { type: string }
     SubmitResult:
       type: object
+      required: [orders, skippedGroups, skippedItems, priceChangedPackagingIds]
       properties:
         orders:
           type: array
           items:
             type: object
+            required: [id, number, sellerId, total]
             properties:
               id: { type: string, format: uuid }
               number: { type: string }
@@ -5610,9 +5634,24 @@ components:
           type: array
           items:
             type: object
+            required: [sellerId, reason]
             properties:
               sellerId: { type: string, format: uuid }
               reason: { $ref: '#/components/schemas/ErrorCode' }
+        skippedItems:
+          type: array
+          description: F4.3a K1 = A — gönderilen grupta sepette kalan sorunlu satırlar
+          items:
+            type: object
+            required: [sellerId, packagingId, status]
+            properties:
+              sellerId: { type: string, format: uuid }
+              packagingId: { type: string, format: uuid }
+              status: { type: string, enum: [unavailable, no_price, blocked_by_stock] }
+        priceChangedPackagingIds:
+          type: array
+          description: F4.3a (SF-04) — gönderimde fiyatı son görülenden farklı çıkan satırlar
+          items: { type: string, format: uuid }
     OrderStatus:
       type: string
       enum: [submitted, approved, rejected, cancelled, preparing, ready_to_ship, shipped, delivered_pending_confirmation, disputed, delivered]
