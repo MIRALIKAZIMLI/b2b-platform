@@ -7,6 +7,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { connectAsSuperuser } from '../../../../test/db-clients';
 import { createTestApp } from '../../../../test/http-app';
 import { createTestRedis, type TestRedis } from '../../../../test/redis';
 import { AuditService } from '../../../core/audit';
@@ -424,13 +425,17 @@ describe('F3.11c Excel stok sayımı içe aktarma (entegrasyon)', () => {
     await receipt(changed.variantId, '40');
     await receipt(same.variantId, '5');
     await receipt(reserved.variantId, '20');
-    await businessRows(
-      seller.businessId,
-      `insert into stock_movements
-         (id, seller_id, warehouse_id, variant_id, type, on_hand_delta, reserved_delta, created_at)
-       values ($1, $2, $3, $4, 'reserve', 0, 8, now())`,
-      [randomUUID(), seller.businessId, warehouseId, reserved.variantId],
-    );
+    // Açık sipariş rezervasyonunun etkisi: F4.4a (0051) `reserve` hareketine sipariş zorunlu
+    // kıldığı için yalnız bu fikstürde stok satırına süper kullanıcıyla doğrudan yazılır.
+    const superuser = await connectAsSuperuser();
+    try {
+      await superuser.query(
+        `update stock set reserved = 8 where seller_id = $1 and warehouse_id = $2 and variant_id = $3`,
+        [seller.businessId, warehouseId, reserved.variantId],
+      );
+    } finally {
+      await superuser.end();
+    }
 
     const ready = await preview([
       [changed.sku.toLowerCase(), '', '', '40', '37'],
