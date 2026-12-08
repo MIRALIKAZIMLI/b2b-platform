@@ -63,6 +63,11 @@ export const orders = pgTable(
     branchApprovedByUserId: uuid('branch_approved_by_user_id'),
     createdBySellerUserId: uuid('created_by_seller_user_id'),
     sellerDecidedByUserId: uuid('seller_decided_by_user_id'),
+    /**
+     * F4.4a (T2, S3 = A): onayda satıcının varsayılan deposu; rezervasyon (miktarlı modda) bu
+     * depodan, depo sorumlusunun kapsamı (`orders.prepare` `warehouse`) buna göre.
+     */
+    fulfillmentWarehouseId: uuid('fulfillment_warehouse_id'),
     submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull(),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     shippedAt: timestamp('shipped_at', { withTimezone: true }),
@@ -78,6 +83,8 @@ export const orders = pgTable(
     unique('orders_seller_number_uq').on(table.sellerId, table.number),
     // Satır ve geçmiş tablolarının bileşik FK hedefi (aynı taraflar).
     unique('orders_id_parties_uq').on(table.id, table.sellerId, table.buyerId),
+    // F4.4a: `stock_movements.order_id` bileşik FK hedefi (hareket siparişin satıcısında).
+    unique('orders_id_seller_uq').on(table.id, table.sellerId),
     index('orders_seller_status_idx').on(table.sellerId, table.status, table.submittedAt.desc()),
     index('orders_buyer_status_idx').on(table.buyerId, table.status, table.submittedAt.desc()),
     index('orders_branch_idx').on(table.branchId, table.submittedAt.desc()),
@@ -139,6 +146,8 @@ export const orderItems = pgTable(
       columns: [table.orderId, table.sellerId, table.buyerId],
       foreignColumns: [orders.id, orders.sellerId, orders.buyerId],
     }),
+    // F4.4a: `order_item_changes` bileşik FK hedefi (değişiklik satırın kendi siparişinde).
+    unique('order_items_id_order_uq').on(table.id, table.orderId),
     index('order_items_order_idx').on(table.orderId),
     index('order_items_variant_idx').on(table.variantId),
     index('order_items_packaging_idx').on(table.packagingId),
@@ -191,6 +200,47 @@ export const orderStatusHistory = pgTable(
     check(
       'order_status_history_note_check',
       sql`${table.note} is null or length(${table.note}) <= 500`,
+    ),
+  ],
+);
+
+/**
+ * Kısmi onayın satır değişiklikleri (F4.4a, US-043 AC2; P, yalnız ekleme). Satıcı ekler, iki taraf
+ * okur. Modüller arası FK (kullanıcı), RLS ve guard migration'da (drizzle/0051_order_approval.sql).
+ */
+export const orderItemChanges = pgTable(
+  'order_item_changes',
+  {
+    id: uuid('id').primaryKey(),
+    orderItemId: uuid('order_item_id').notNull(),
+    orderId: uuid('order_id').notNull(),
+    sellerId: uuid('seller_id').notNull(),
+    buyerId: uuid('buyer_id').notNull(),
+    oldQty: numeric('old_qty', { precision: 14, scale: 3 }).notNull(),
+    newQty: numeric('new_qty', { precision: 14, scale: 3 }).notNull(),
+    reason: text('reason'),
+    userId: uuid('user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'order_item_changes_order_fk',
+      columns: [table.orderId, table.sellerId, table.buyerId],
+      foreignColumns: [orders.id, orders.sellerId, orders.buyerId],
+    }),
+    foreignKey({
+      name: 'order_item_changes_item_fk',
+      columns: [table.orderItemId, table.orderId],
+      foreignColumns: [orderItems.id, orderItems.orderId],
+    }),
+    index('order_item_changes_order_idx').on(table.orderId),
+    check(
+      'order_item_changes_qty_check',
+      sql`${table.newQty} >= 0 and ${table.newQty} < ${table.oldQty}`,
+    ),
+    check(
+      'order_item_changes_reason_check',
+      sql`${table.reason} is null or char_length(${table.reason}) between 1 and 500`,
     ),
   ],
 );

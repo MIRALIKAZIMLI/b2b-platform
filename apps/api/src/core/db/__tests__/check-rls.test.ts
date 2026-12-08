@@ -198,6 +198,7 @@ describe('evaluateRlsTable — platformun yazamadığı tablolar (F2.18, US-016 
         'customer_prices',
         'import_jobs',
         'ledger_entries',
+        'order_item_changes',
         'order_items',
         'order_status_history',
         'orders',

@@ -65,6 +65,8 @@ const EXPECTED_FUNCTIONS = [
   'import_jobs_time_out',
   'invitation_accept',
   'list_my_memberships',
+  // F4.4a (US-054): onay/red bildirimi alıcıları (gönderen + şube onaylayıcıları).
+  'order_decision_recipients',
   // F4.3a: sipariş satırı ambalajı varyantın ambalajı mı (guard yardımcısı).
   'order_item_packaging_matches',
   // F4.3a (V7): toptancı + yıl başına sipariş numarası.

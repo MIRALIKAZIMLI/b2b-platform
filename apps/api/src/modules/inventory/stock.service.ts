@@ -10,6 +10,7 @@
 // Hareket başına audit yok (F3.11a K2): hareket kaydı silinmez iz, `created_by` dolu.
 import { Inject, Injectable } from '@nestjs/common';
 import type { ManualStockMovementType, PermissionCode } from '@b2b/shared';
+import Decimal from 'decimal.js';
 import { Clock } from '../../core/clock';
 import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
@@ -79,6 +80,33 @@ export type StockCountOutcome =
   | { readonly kind: 'below_reserved'; readonly reserved: string }
   | { readonly kind: 'not_found' }
   | { readonly kind: 'archived' };
+
+/** F4.4a: rezerve edilecek varyant; miktar temel birimde (satırlar varyant başına toplanmış). */
+export interface ReserveLine {
+  readonly variantId: string;
+  readonly baseQty: string;
+}
+
+export interface ReserveInput {
+  readonly sellerId: string;
+  readonly orderId: string;
+  /** S3 = A: satıcının varsayılan deposu. */
+  readonly warehouseId: string;
+  readonly lines: readonly ReserveLine[];
+  readonly userId: string;
+  readonly now: Date;
+}
+
+/**
+ * Rezervasyon sonucu (US-039 AC2). `insufficient`: en az bir varyantta satılabilir (`on_hand −
+ * reserved`, satır yoksa 0) istenenden az; hiçbir hareket yazılmadı. `available` temel birimde.
+ */
+export type ReserveOutcome =
+  | { readonly kind: 'reserved' }
+  | {
+      readonly kind: 'insufficient';
+      readonly lines: readonly { readonly variantId: string; readonly available: string }[];
+    };
 
 export interface StockListQuery {
   readonly warehouseId?: string | undefined;
@@ -298,6 +326,118 @@ export class StockService {
       now: input.now,
     });
     return { kind: 'written', movement, previous, first: firstCount };
+  }
+
+  /**
+   * F4.4a (US-039 AC2, AC5; SF-05; R47): sipariş onayında rezervasyon. Çağıranın kiracı işleminde,
+   * sipariş satırı çağıranda `FOR UPDATE` kilitli. Kilit sırası F3.11a ile aynı: depo `FOR SHARE` →
+   * varyantlar kimlik sırasıyla `FOR NO KEY UPDATE` → stok satırı (tetikleyici). Sayılar kilitten
+   * sonra okunur; eşzamanlı ikinci onay birincinin rezervasyonunu görür. Yetersiz varyant varsa
+   * hiçbir şey yazmaz. Stok satırı olmayan varyant (sayılmamış) satılabilir 0 sayılır (#91 tanımı).
+   */
+  async reserveTx(tx: Tx, input: ReserveInput): Promise<ReserveOutcome> {
+    const warehouse = await this.sellerSetup.shareWarehouseTx(
+      tx,
+      input.sellerId,
+      input.warehouseId,
+    );
+    if (warehouse?.status !== 'active') throw new Error('varsayılan depo aktif değil');
+    const wanted = new Map<string, Decimal>();
+    for (const line of input.lines) {
+      const qty = new Decimal(line.baseQty);
+      if (qty.lte(0)) continue;
+      wanted.set(line.variantId, (wanted.get(line.variantId) ?? new Decimal(0)).plus(qty));
+    }
+    if (wanted.size === 0) return { kind: 'reserved' };
+    const variantIds = [...wanted.keys()].sort();
+    await this.inventory.lockVariantsTx(tx, input.sellerId, variantIds);
+    const counts = await this.repository.countsForVariantsTx(
+      tx,
+      input.sellerId,
+      input.warehouseId,
+      variantIds,
+    );
+    const short: { variantId: string; available: string }[] = [];
+    for (const variantId of variantIds) {
+      const row = counts.get(variantId);
+      const available =
+        row === undefined ? new Decimal(0) : new Decimal(row.onHand).minus(row.reserved);
+      if (available.lt(wanted.get(variantId) ?? 0)) {
+        short.push({ variantId, available: Decimal.max(available, 0).toFixed() });
+      }
+    }
+    if (short.length > 0) return { kind: 'insufficient', lines: short };
+    await this.repository.insertOrderMovementsTx(tx, {
+      sellerId: input.sellerId,
+      orderId: input.orderId,
+      createdBy: input.userId,
+      now: input.now,
+      movements: variantIds.map((variantId) => ({
+        id: this.ids.next(),
+        warehouseId: input.warehouseId,
+        variantId,
+        type: 'reserve' as const,
+        onHandDelta: '0',
+        reservedDelta: (wanted.get(variantId) ?? new Decimal(0)).toFixed(),
+      })),
+    });
+    return { kind: 'reserved' };
+  }
+
+  /**
+   * F4.4a (US-039 AC4; R48; S6 = A): siparişin kalan rezervasyonunu geri bırakır (iptal, F4.5).
+   * Depo ve miktar siparişin kendi hareketlerinden okunur; stok modu bugün ne olursa olsun çalışır.
+   * Rezervasyonu olmayan (miktarsız modda onaylanmış ya da zaten bırakılmış) siparişte no-op.
+   */
+  async releaseTx(
+    tx: Tx,
+    input: { sellerId: string; orderId: string; userId: string; now: Date },
+  ): Promise<void> {
+    await this.settleTx(tx, input, 'release');
+  }
+
+  /**
+   * F4.4a (US-039 AC3; V14): sevkte `on_hand` ve `reserved` aynı miktarda düşer (çağıran F5.1
+   * `shipped`). Kaynak siparişin kendi rezervasyonu; rezervasyon yoksa no-op (S6).
+   */
+  async shipTx(
+    tx: Tx,
+    input: { sellerId: string; orderId: string; userId: string; now: Date },
+  ): Promise<void> {
+    await this.settleTx(tx, input, 'ship');
+  }
+
+  private async settleTx(
+    tx: Tx,
+    input: { sellerId: string; orderId: string; userId: string; now: Date },
+    type: 'release' | 'ship',
+  ): Promise<void> {
+    const open = await this.repository.orderReservationsTx(tx, input.sellerId, input.orderId);
+    if (open.length === 0) return;
+    await this.inventory.lockVariantsTx(
+      tx,
+      input.sellerId,
+      [...new Set(open.map((row) => row.variantId))].sort(),
+    );
+    // Kilitten sonra yeniden oku: eşzamanlı ikinci çağrı birincinin hareketini görür (çift düşüm yok).
+    const fresh = await this.repository.orderReservationsTx(tx, input.sellerId, input.orderId);
+    await this.repository.insertOrderMovementsTx(tx, {
+      sellerId: input.sellerId,
+      orderId: input.orderId,
+      createdBy: input.userId,
+      now: input.now,
+      movements: fresh.map((row) => {
+        const delta = new Decimal(row.reserved).negated().toFixed();
+        return {
+          id: this.ids.next(),
+          warehouseId: row.warehouseId,
+          variantId: row.variantId,
+          type,
+          onHandDelta: type === 'ship' ? delta : '0',
+          reservedDelta: delta,
+        };
+      }),
+    });
   }
 
   /** `GET /stock` (US-039): kapsamlı kullanıcı yalnız kendi deposu. */

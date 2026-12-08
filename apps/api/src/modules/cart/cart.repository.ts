@@ -333,10 +333,12 @@ export class CartRepository {
         qty: cartItems.qty,
         lastSeenUnitPrice: cartItems.lastSeenUnitPrice,
         addedByUserId: cartItems.addedByUserId,
-        addedByName: users.fullName,
+        // F4.4a: işletmeden çıkarılan üyenin kullanıcı satırı okunamaz (`users_member_select`);
+        // eklediği kalem sepette kalır, ekleyen adı boş görünür.
+        addedByName: sql<string>`coalesce(${users.fullName}, '')`,
       })
       .from(cartItems)
-      .innerJoin(users, eq(users.id, cartItems.addedByUserId))
+      .leftJoin(users, eq(users.id, cartItems.addedByUserId))
       .where(eq(cartItems.cartId, cartId))
       .orderBy(asc(cartItems.createdAt), asc(cartItems.id));
   }

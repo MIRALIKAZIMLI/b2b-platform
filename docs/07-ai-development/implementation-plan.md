@@ -497,7 +497,7 @@ Onayımı bekle.
 - **Kabul:** US-041 AC1–AC4.
 - **Test:** Entegrasyon.
 - **Bölündü:** **F4.2a** (API; kart [docs/tasks/F4.2a.md](../tasks/F4.2a.md)) · **F4.2b** (gönderim ve onay ekranları, web + mobil, E2E-06).
-- **Durum:** F4.2a ✅ (#111). F4.2b 🔄 PR açık.
+- **Durum:** F4.2a ✅ (#111). F4.2b ✅ (#112).
 
 ### F4.3 — Bölünme ve sipariş oluşumu
 
@@ -514,6 +514,8 @@ Onayımı bekle.
 - **Dosyalar:** `order_item_changes`, `/api/v1/orders/{id}/approve|reject|prepare`, `StockService.reserve/release/ship`, toptancı sipariş onay ekranı.
 - **Kabul:** US-043 AC1–AC5; US-039 AC2–AC5; eşzamanlı son stok testi.
 - **Test:** Entegrasyon (paralel işlem).
+- **Bölündü:** **F4.4a** (API + rezervasyon; kart [docs/tasks/F4.4a.md](../tasks/F4.4a.md)) · toptancı onay düğmeleri F4.6b (web) / F4.6c (mobil) sipariş detayında (faz spesifikasyonu §2 madde 2).
+- **Durum:** F4.4a 🔄 PR açık.
 
 ### F4.5 — İptaller
 

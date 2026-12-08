@@ -23,6 +23,9 @@ export const NOTIFICATION_TYPES = [
   'order_submitted',
   'cart_approval_requested',
   'cart_returned',
+  'order_approved',
+  'order_approved_with_changes',
+  'order_rejected',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -132,6 +135,13 @@ const cartApprovalPayload = z.object({
   userId: z.uuid(),
 });
 
+const orderApprovedPayload = z.object({
+  orderId: z.uuid(),
+  sellerId: z.uuid(),
+  buyerId: z.uuid(),
+  userId: z.uuid(),
+  outcome: z.enum(['full', 'partial']),
+});
 const orderSubmittedPayload = z.object({
   orderId: z.uuid(),
   sellerId: z.uuid(),
@@ -316,6 +326,39 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
           userId: event.userId,
           businessId: event.sellerId,
           type: 'order_submitted',
+          subjectId: event.orderId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F4.4a (US-043 AC1–AC2, US-054): siparişi gönderene ve şube onaylayıcılarına; konu sipariş.
+    // Kısmi onay ayrı tür (değişiklik özeti uygulamada, siparişin satırlarında).
+    'order.approved',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderApprovedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: event.outcome === 'full' ? 'order_approved' : 'order_approved_with_changes',
+          subjectId: event.orderId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F4.4a (US-043 AC3, US-054): alıcılar onayla aynı; gerekçe bildirime girmez.
+    'order.rejected',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderSubmittedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'order_rejected',
           subjectId: event.orderId,
           params: {},
         },

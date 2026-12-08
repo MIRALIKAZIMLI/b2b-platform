@@ -63,6 +63,7 @@ flowchart LR
     orders --> inventory
     orders --> connections
     orders --> businesses
+    orders --> billing
     cart --> catalog
     cart --> pricing
     cart --> inventory

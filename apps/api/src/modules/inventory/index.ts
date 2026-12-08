@@ -5,5 +5,10 @@ export {
   StockImport,
   type StockTemplateRow,
 } from './stock-import';
-export type { StockCountOutcome } from './stock.service';
+export {
+  type ReserveLine,
+  type ReserveOutcome,
+  type StockCountOutcome,
+  StockService,
+} from './stock.service';
 export type { StockCounts } from './stock.repository';

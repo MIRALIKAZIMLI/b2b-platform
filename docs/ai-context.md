@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-08 (F4.2b gönderim ve onay ekranları).
+Son güncelleme: 2026-12-08 (F4.4a toptancı onayı ve rezervasyon).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F3 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -55,15 +55,16 @@ Son güncelleme: 2026-12-08 (F4.2b gönderim ve onay ekranları).
 | F4.1c | #108 | mobil sepet `/cart?branch=` + ürün kartında "Səbətə at"; satır bazlı bekleme/hata (`cart-state.ts`); 403/404 "erişim yok"; onay bekleyen sepette ekleme kapalı; ru ICU çoğul anahtarları mobilde kullanılmaz |
 | F4.3a | #109 | sipariş çekirdeği: `orders`, `order_items`, `order_status_history` (P, guard, yalnız alıcı ekler; UPDATE F4.4a), `seller_sequences` (DEFINER `order_next_number`, `YYYY-NNNNNN`, satıcı saat dilimi) (0049); `OrderStateMachine` (tam tablo + taraf); `POST /cart/submit` tek işlemde bölünme; `order.submitted` bildirimi |
 | F4.2a | #111 | şube onayı: `cart_approvals` (0050, yalnız ekleme), `CartStateMachine`; onay gereken sepet `202 pending_approval`, `POST /cart/approve`, `/cart/return`; K1 = A onaylayıcının gönderimi doğrudan |
-| F4.2b | — | web + mobil gönder / onayla / geri gönder + sonuç kartı (kararlar `@b2b/shared` `cart-submit.ts`); K1 = A sipariş onaya gönderenin adına, onaylayan `branch_approved_by_user_id`; E2E-06 |
+| F4.2b | #112 | web + mobil gönder / onayla / geri gönder + sonuç kartı (kararlar `@b2b/shared` `cart-submit.ts`); K1 = A sipariş onaya gönderenin adına, onaylayan `branch_approved_by_user_id`; E2E-06 |
+| F4.4a | — | toptancı onayı API: `/orders/{id}/approve|reject|prepare`; `order_item_changes`, `fulfillment_warehouse_id`, satıcı guard'ları (0051); `StockService.reserveTx/releaseTx/shipTx` (varsayılan depo, id sıralı kilit, yetmezse `409 STOCK_INSUFFICIENT`); K1 = A en az miktar onayda denetlenmez |
 
-Son migration `0050`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.4a → F4.6a; F4.4 `Müfettiş: Zorunlu`).
+Son migration `0051`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.6a → F4.6b → F4.6c).
 
-**F4 sipariş sözleşmeleri (F4.3a):** gönderim tek `withTenantTx`: kapsam (`cart.submit`) → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → gruplar (`CONNECTION_NOT_ACTIVE`, sağlam satır yok `PRICE_NOT_AVAILABLE`, `BELOW_MIN_ORDER_AMOUNT`; K1 = A sorunlu satır `skippedItems`, sepette kalır) → `approvalNeeded` (gönderilecek grupların KDV dahil toplamı; karışık para biriminde `above_amount` onaya, M3 = A) → onay gerekiyorsa ve gönderen o şubenin onaylayıcısı değilse `pending_approval` (F4.2a) → `OrdersService.createFromCartTx` → gönderilen kalemler silinir. Taslak/tutar `cart/order-drafts.ts` (`order_items.unit_price` = son, `base_unit_price` = indirim öncesi; `discount_total` = Σ taban − satır). `delivery_snapshot` 🔒 (K2 = A gönderen kullanıcının adı/telefonu; arşivde silinir). Durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `business_has_history` / `dormant_eligible` `orders`'ı sayar. Kredi uyarısı açık siparişleri (`OPEN_ORDER_STATUSES`) ekler.
+**F4 sipariş sözleşmeleri (F4.3a):** gönderim tek `withTenantTx`: kapsam (`cart.submit`) → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → gruplar (`CONNECTION_NOT_ACTIVE`, sağlam satır yok `PRICE_NOT_AVAILABLE`, `BELOW_MIN_ORDER_AMOUNT`; K1 = A sorunlu satır `skippedItems`, sepette kalır) → `approvalNeeded` (gönderilecek grupların KDV dahil toplamı; karışık para biriminde `above_amount` onaya, M3 = A) → onay gerekiyorsa ve gönderen o şubenin onaylayıcısı değilse `pending_approval` (F4.2a) → `OrdersService.createFromCartTx` → gönderilen kalemler silinir. Taslak/tutar `cart/order-drafts.ts` (`order_items.unit_price` = son, `base_unit_price` = indirim öncesi; `discount_total` = Σ taban − satır). `delivery_snapshot` 🔒 (K2 = A gönderen kullanıcının adı/telefonu; arşivde silinir). Durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `business_has_history` / `dormant_eligible` `orders`'ı sayar. Kredi uyarısı `OPEN_ORDER_STATUSES` ekler.
 
 **Şube onayı (F4.2a):** kapsam tek yardımcı `covers(tenant, izin, şube)` (`all` her şube; `branch` yalnız kendi şubesi, şubesi boşsa hiçbiri). Onay bekleyen sepete yalnız onaylayıcı yazar (K2); approve gönderimle aynı `sendTx`; alıcılar `approverIdsTx` (`memberships` + `role_permissions`).
 
-**F4 sepet sözleşmeleri (F4.1a):** sepete fiyat yazılmaz; fiyat her okumada `BROWSE_PRICE_PORT` ile satır miktarıyla (kademe). `last_seen_unit_price` yalnız `priceChanged` işareti (PUT'ta yenilenir). Tutar yardımcıları `cart/cart-totals.ts` (satır 2 hane; KDV dahil/hariç; `belowMinimum` KDV dahil toplam, `exceedsCreditLimit(total, limit, committed)` F4.3a açık siparişleri `committed` ile ekler). Yuvarlama `roundCartQty` (`@b2b/shared`). Şube kapsamı: `cart.edit` `all` değilse yalnız kendi şubesi (404). Ayar `cart.max_items`.
+**F4 sepet sözleşmeleri (F4.1a):** sepete fiyat yazılmaz; fiyat her okumada `BROWSE_PRICE_PORT` ile satır miktarıyla (kademe). `last_seen_unit_price` yalnız `priceChanged` işareti (PUT'ta yenilenir). Tutar yardımcıları `orders/order-totals.ts` + `cart/cart-totals.ts` (satır 2 hane; KDV dahil/hariç; `belowMinimum` KDV dahil toplam, `exceedsCreditLimit(total, limit, committed)` F4.3a açık siparişleri `committed` ile ekler). Yuvarlama `roundCartQty` (`@b2b/shared`). Şube kapsamı: `cart.edit` `all` değilse yalnız kendi şubesi (404). Ayar `cart.max_items`.
 
 ## 5. F3'ten kalıcı sözleşmeler (F4 bunlara dayanır)
 
@@ -79,9 +80,9 @@ Son migration `0050`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.4a → F4.6a; F
 
 ## 6. Açık riskler ve borçlar
 
-- **Çeviriler (az/ru/tr) onay bekliyor** (F2.17, F3.5–F3.15 metinleri); gerçek cihaz push F6 (EAS); mobil ekranlar Expo Go'da elle denenmedi (mobil E2E elle kontrol listesi).
+- **Çeviriler (az/ru/tr) onay bekliyor** (F2.17, F3.5–F4.4a metinleri); gerçek cihaz push F6 (EAS); mobil ekranlar Expo Go'da elle denenmedi (mobil E2E elle kontrol listesi).
 - F4.3a'da `business_has_history` + `orders`, `archive.point_1` metnine "sipariş" eklendi (seed `DO NOTHING`: var olan veritabanında metin elle güncellenir); F5'te cari tabloları da geçmişe eklenecek.
 - Bilinen not: zip bombası denetimi bildirilen boyuta güveniyor (sağlamlaştırma adımı); xlsx kütüphanesi yükseltmede `xlsx-reader.test.ts` koşulmalı; Next.js sürüm yükseltmesi ayrı adım; `require_admin_2fa` plan/işletmede kapatılabiliyor (uyarı).
-- Müfettiş notları ilgili kartlarda; F4 faz spesifikasyonunu Mimar hazırlar.
+- Müfettiş notları ilgili kartlarda.
 
 Kayıt: `CHANGELOG.md`. Sıra ve bağımlılıklar: faz spesifikasyonları (`tasks/F1-…`, `F2-…`, `F3-faz-spesifikasyonu.md`).

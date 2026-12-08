@@ -9,3 +9,14 @@ export type {
   OrderDraftItem,
 } from './order-draft';
 export { orderItems, orders, orderStatusHistory, sellerSequences } from './orders.schema';
+export {
+  type ApprovedLineInput,
+  type GroupTotals,
+  type LineAmounts,
+  lineAmounts,
+  type LinePriceInput,
+  moneyText,
+  orderTotals,
+  type OrderTotals,
+  sumLines,
+} from './order-totals';

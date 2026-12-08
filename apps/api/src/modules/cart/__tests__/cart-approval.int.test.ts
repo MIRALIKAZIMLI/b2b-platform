@@ -281,6 +281,26 @@ describe('F4.2a şube onayı (entegrasyon)', () => {
     expect(twice.body).toMatchObject({ code: 'INVALID_STATE_TRANSITION' });
   });
 
+  it('F4.4a-CONTACT onaya gönderen işletmeden çıkarılsa da onay 200; sipariş gönderenin adına, iletişim onaylayanın', async () => {
+    const s = await shop();
+    const item = await w.connectedProduct(s, { at: NOW, price: '10' });
+    await put(s, item.product.caseId, '2', s.purchaser.userId);
+    expect((await submit(s, s.purchaser.userId)).status).toBe(202);
+    await platformRows(`update memberships set status = 'removed' where id = $1`, [
+      s.purchaser.membershipId,
+    ]);
+
+    const res = await approve(s, s.branchAdmin.userId);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((res.body as SubmitResultView).orders).toHaveLength(1);
+    const [order] = await orderPeople(s);
+    expect(order).toMatchObject({
+      submitted_by_user_id: s.purchaser.userId,
+      branch_approved_by_user_id: s.branchAdmin.userId,
+      contact_phone: await phoneOf(s.branchAdmin.userId),
+    });
+  });
+
   it('F4.2a-IDEM approve anahtarsız 422; aynı anahtarla tekrar aynı yanıt ve tek sipariş; farklı anahtarla ikinci onay 409 (R55)', async () => {
     const s = await shop();
     const item = await w.connectedProduct(s, { at: NOW, price: '10' });

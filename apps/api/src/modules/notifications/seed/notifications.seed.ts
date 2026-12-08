@@ -312,6 +312,49 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Onaya gönderdiğiniz sepet notla geri gönderildi. Notu sepette görebilirsiniz.',
     },
   },
+  // F4.4a (US-043, US-054). Taslak çeviri (AI); kullanıcı onayı bekliyor.
+  order_approved: {
+    az: {
+      title: 'Sifariş təsdiqləndi',
+      body: 'Topdançı sifarişinizi təsdiqlədi. Sifarişə baxa bilərsiniz.',
+    },
+    ru: {
+      title: 'Заказ подтверждён',
+      body: 'Поставщик подтвердил ваш заказ. Вы можете открыть заказ.',
+    },
+    tr: {
+      title: 'Sipariş onaylandı',
+      body: 'Toptancı siparişinizi onayladı. Siparişi açabilirsiniz.',
+    },
+  },
+  order_approved_with_changes: {
+    az: {
+      title: 'Sifariş dəyişikliklə təsdiqləndi',
+      body: 'Topdançı sifarişinizi bəzi sətirlərdə miqdarı azaldaraq təsdiqlədi. Dəyişiklikləri sifarişdə görə bilərsiniz.',
+    },
+    ru: {
+      title: 'Заказ подтверждён с изменениями',
+      body: 'Поставщик подтвердил заказ, уменьшив количество в некоторых строках. Изменения видны в заказе.',
+    },
+    tr: {
+      title: 'Sipariş değişiklikle onaylandı',
+      body: 'Toptancı siparişinizi bazı satırlarda miktarı azaltarak onayladı. Değişiklikleri siparişte görebilirsiniz.',
+    },
+  },
+  order_rejected: {
+    az: {
+      title: 'Sifariş rədd edildi',
+      body: 'Topdançı sifarişinizi rədd etdi. Səbəbi sifarişdə görə bilərsiniz.',
+    },
+    ru: {
+      title: 'Заказ отклонён',
+      body: 'Поставщик отклонил ваш заказ. Причина указана в заказе.',
+    },
+    tr: {
+      title: 'Sipariş reddedildi',
+      body: 'Toptancı siparişinizi reddetti. Nedenini siparişte görebilirsiniz.',
+    },
+  },
 };
 
 export interface NotificationsSeedResult {

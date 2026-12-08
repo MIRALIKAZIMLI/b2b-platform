@@ -2637,44 +2637,80 @@ paths:
     post:
       tags: [orders]
       summary: Tam veya kısmi onay (US-043)
+      description: |
+        F4.4a (US-043 AC1–AC2, AC4; US-039 AC2, AC5; SF-05). İzin `orders.approve` (satıcı). Başka
+        işletmenin siparişi `404`. `Idempotency-Key` **zorunlu** (yoksa `422 VALIDATION_FAILED`). Salt-okunur
+        abonelik `403 SUBSCRIPTION_READ_ONLY`. Yalnız `submitted` sipariş; değilse `409 INVALID_STATE_TRANSITION`.
+        Varsayılan depo yoksa `409 INVALID_STATE_TRANSITION` (`reason: no_default_warehouse`).
+        `lines` yoksa tüm satırlar istenen miktarla onaylanır; verilmeyen satır da istenen miktarla.
+        İstenenden fazla miktar `422 ORDER_QTY_INCREASE_NOT_ALLOWED`; değişen ve 0 olmayan miktar ambalajın
+        sipariş katı değilse `422 QTY_NOT_MULTIPLE`; tüm satırlar 0 ise `422 ORDER_EMPTY_USE_REJECT`.
+        Kullanıcı kararı K1 = A: en az sipariş miktarı/tutarı onayda denetlenmez. Değişen satır
+        `order_item_changes`'a yazılır; birim fiyat ve indirimler sabit kalır, toplamlar onaylanan miktarla
+        yeniden hesaplanır. `quantity` stok modunda varsayılan depodan rezervasyon yapılır; yetmezse hiçbir şey
+        yazılmaz: `409 STOCK_INSUFFICIENT` (`details.lines[]`: `itemId`, `availableQty` satış biriminde).
+        Bildirim `order_approved` ya da `order_approved_with_changes` (gönderen + şubenin onaylayıcıları).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 lines:
                   type: array
-                  description: Boşsa tüm satırlar istenen miktarla onaylanır
+                  maxItems: 1000
+                  description: Boşsa tüm satırlar istenen miktarla onaylanır; `itemId` tekrar edemez
                   items:
                     type: object
+                    additionalProperties: false
                     required: [itemId, qtyApproved]
                     properties:
                       itemId: { type: string, format: uuid }
                       qtyApproved: { $ref: '#/components/schemas/Decimal' }
-                      reason: { type: string }
-                      lotNo: { type: string }
+                      reason: { type: string, minLength: 1, maxLength: 500, description: Yalnız değişen satırda saklanır }
+                      lotNo: { type: string, minLength: 1, maxLength: 64 }
                       expiryDate: { type: string, format: date }
       responses:
-        '200': { description: Onaylandı }
+        '200':
+          description: Onaylandı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderDecisionResult' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}/reject:
     post:
       tags: [orders]
       summary: Reddet (US-043)
+      description: |
+        F4.4a (US-043 AC3). İzin `orders.approve`. Gerekçe zorunlu (kırpılmış 1–500; değilse `422
+        VALIDATION_FAILED`). Yalnız `submitted`; değilse `409 INVALID_STATE_TRANSITION`. Rezervasyon yoktur
+        (onaydan önce). Salt-okunur abonelik red yapabilir (F4.4a T3). Bildirim `order_rejected`.
+        Idempotency-Key gerekmez (ikinci çağrı `409`).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [reason]
               properties:
-                reason: { type: string, maxLength: 500 }
+                reason: { type: string, minLength: 1, maxLength: 500 }
       responses:
-        '200': { description: Reddedildi }
+        '200':
+          description: Reddedildi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderDecisionResult' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}/cancel:
     post:
       tags: [orders]
@@ -2695,9 +2731,20 @@ paths:
     post:
       tags: [orders]
       summary: Hazırlanıyor (US-043 AC5)
+      description: |
+        F4.4a (US-043 AC5). İzin `orders.prepare`; `warehouse` kapsamlı üye yalnız siparişin
+        `fulfillment_warehouse_id` deposu (başka depo `404`). Yalnız `approved → preparing`; değilse
+        `409 INVALID_STATE_TRANSITION`. Bildirim yok (F4 spesifikasyonu).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       responses:
-        '200': { description: Güncellendi }
+        '200':
+          description: Güncellendi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderDecisionResult' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}/confirm-delivery:
     post:
       tags: [orders]
@@ -5665,6 +5712,22 @@ components:
           properties:
             userId: { type: string, format: uuid }
             name: { type: string }
+    OrderDecisionResult:
+      type: object
+      description: F4.4a; onay, red ve hazırlık yanıtı. Tutarlar onaylanan miktarla.
+      required: [id, number, status, currency, subtotal, discountTotal, vatTotal, total, changedItemIds]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status: { type: string, enum: [approved, rejected, preparing] }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        subtotal: { $ref: '#/components/schemas/Decimal' }
+        discountTotal: { $ref: '#/components/schemas/Decimal' }
+        vatTotal: { $ref: '#/components/schemas/Decimal' }
+        total: { $ref: '#/components/schemas/Decimal' }
+        changedItemIds:
+          type: array
+          items: { type: string, format: uuid }
     SubmitPending:
       type: object
       description: F4.2a (US-041 AC1); sepet şube onayı bekliyor.
