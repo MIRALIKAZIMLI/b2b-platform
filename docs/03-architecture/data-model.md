@@ -994,8 +994,8 @@ F4.3a (V7): satıcı yalnız kendi satırlarını okur (`seller_sequences_tenant
 | total | numeric(14,2) | | |
 | payment_term_days | int | | Bağlantıdan kopya |
 | delivery_snapshot | jsonb | | 🔒 Şube adresi, konum, iletişim adı ve telefonu |
-| submitted_by_user_id | uuid | | |
-| branch_approved_by_user_id | uuid | null | |
+| submitted_by_user_id | uuid | | Siparişi gönderen; onaylanan sepette onaya gönderen (F4.2b K1) |
+| branch_approved_by_user_id | uuid | null | Şube onayını veren (onay veya onaylayıcının kendi gönderimi); onay gerekmeyen gönderimde null |
 | created_by_seller_user_id | uuid | null | US-061 |
 | seller_decided_by_user_id | uuid | null | |
 | submitted_at | timestamptz | | |

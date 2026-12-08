@@ -6,21 +6,47 @@
 // - Geniş ekranda solda toptancı grupları (her toptancı ayrı sipariş olur, ADR-0015), sağda yapışkan
 //   özet: toptancı başına ödenecek toplam ve uyarı sayısı. Toplamlar sunucudan (istemci hesaplamaz).
 // - Satır miktarı "−/+" veya elle; istek sürerken yalnız o satır kilitli; hata o satırın altında.
-// - Onay bekleyen sepet (F4.2) salt okunur: bilgi şeridi, düğmeler yok. Gönderim düğmesi F4.2b'de.
+// - F4.2b: gönderim paneli özetin altında; onay bekleyen sepet çalışana salt okunur, onaylayıcıya
+//   düzenlenebilir (K2) ve "Təsdiqlə və göndər" / "Geri göndər". Sonuç kartı sepetin üstünde ve
+//   sepet boşalsa da görünür (ayrıntı `cart-submit.tsx`).
 // - Boş sepet: ürünlere giden düğmeli boş durum.
-import { pickLocalizedText } from '@b2b/shared';
+import {
+  type CartResultView,
+  cartEditable,
+  cartResultView,
+  cartSubmitMode,
+  cartSubmitPermissions,
+  formatDateTime,
+  pickLocalizedText,
+} from '@b2b/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useMemo, useState } from 'react';
+import { DEFAULT_TIMEZONE } from '../admin-sellers/form';
 import { useBrowseOptions } from '../browse/api';
 import { useUnits } from '../products/api';
 import { LoadFailed } from '../seller-settings/status';
 import { useShell } from '../shell/use-shell';
 import { Card, Field, PageHeader, SelectInput } from '../ui/primitives';
-import { cartLineCount, useCart, useSetCartItem } from './api';
+import {
+  type Cart,
+  cartLineCount,
+  useApproveCart,
+  useCart,
+  useReturnCart,
+  useSetCartItem,
+  useSubmitCart,
+} from './api';
 import { CartGroupCard, type CartLineActions } from './cart-group';
 import { CartSummary } from './cart-summary';
+import {
+  PendingBanner,
+  ResultCard,
+  ReturnDialog,
+  ReturnedBanner,
+  SubmitPanel,
+} from './cart-submit';
 
 export function CartPage() {
   const t = useTranslations('cart');
@@ -42,6 +68,26 @@ export function CartPage() {
   const cart = useCart(businessId, branch);
   const setItem = useSetCartItem(businessId, branch);
   const [lineError, setLineError] = useState<CartLineActions['lineError']>(null);
+  const submit = useSubmitCart(businessId, branch);
+  const approve = useApproveCart(businessId, branch);
+  const giveBack = useReturnCart(businessId, branch);
+  const [result, setResult] = useState<CartResultView | null>(null);
+  const [returning, setReturning] = useState(false);
+  const access = cartSubmitPermissions(shell.me?.activeBusiness?.permissions ?? []);
+  const formatAt = (iso: string) =>
+    formatDateTime(iso, locale, {
+      user: shell.me?.timezone ?? null,
+      business: null,
+      country: DEFAULT_TIMEZONE,
+    });
+
+  const resetActions = () => {
+    setLineError(null);
+    setResult(null);
+    submit.reset();
+    approve.reset();
+    giveBack.reset();
+  };
 
   const unitText = useMemo(() => {
     const map = new Map(
@@ -68,7 +114,7 @@ export function CartPage() {
                   id="cart-branch"
                   value={branch ?? ''}
                   onChange={(event) => {
-                    setLineError(null);
+                    resetActions();
                     router.replace(`${pathname}?branch=${event.target.value}`);
                   }}
                 >
@@ -122,10 +168,21 @@ export function CartPage() {
       </Shell>
     );
   }
+  const resultCard =
+    result === null ? null : (
+      <ResultCard
+        result={result}
+        onClose={() => {
+          setResult(null);
+        }}
+      />
+    );
+
   if (cart.data.groups.length === 0) {
     return (
       <Shell>
         {header}
+        {resultCard}
         <EmptyState
           title={t('empty.title')}
           body={t('empty.body')}
@@ -142,7 +199,29 @@ export function CartPage() {
     );
   }
 
-  const editable = cart.data.status === 'open';
+  const current: Cart = cart.data;
+  const mode = cartSubmitMode(current, access);
+  const editable = cartEditable(current, access);
+  const busy = submit.isPending || approve.isPending || giveBack.isPending;
+  const actionError = submit.error ?? approve.error;
+  const onSubmit = () => {
+    setResult(null);
+    approve.reset();
+    submit.mutate(undefined, {
+      onSuccess: (outcome) => {
+        if (outcome.kind === 'sent') setResult(cartResultView(outcome.result, current));
+      },
+    });
+  };
+  const onApprove = () => {
+    setResult(null);
+    submit.reset();
+    approve.mutate(undefined, {
+      onSuccess: (sent) => {
+        setResult(cartResultView(sent, current));
+      },
+    });
+  };
   const actions: CartLineActions = {
     editable,
     pendingPackagingId: setItem.isPending ? setItem.variables.packagingId : null,
@@ -163,14 +242,12 @@ export function CartPage() {
   return (
     <Shell>
       {header}
-      {!editable && (
-        <p
-          role="status"
-          data-testid="cart-pending-approval"
-          className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800"
-        >
-          {t('pending_approval')}
-        </p>
+      {resultCard}
+      {current.status === 'pending_approval' && (
+        <PendingBanner cart={current} approver={mode === 'approve'} formatAt={formatAt} />
+      )}
+      {current.status === 'open' && current.returnNote !== null && (
+        <ReturnedBanner note={current.returnNote} />
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="min-w-0 space-y-5">
@@ -183,10 +260,38 @@ export function CartPage() {
             />
           ))}
         </div>
-        <aside className="lg:sticky lg:top-6">
-          <CartSummary cart={cart.data} lineCount={cartLineCount(cart.data)} />
+        <aside className="space-y-4 lg:sticky lg:top-6">
+          <CartSummary cart={current} lineCount={cartLineCount(current)} />
+          <SubmitPanel
+            cart={current}
+            mode={mode}
+            busy={busy}
+            error={actionError}
+            onSubmit={onSubmit}
+            onApprove={onApprove}
+            onReturn={() => {
+              giveBack.reset();
+              setReturning(true);
+            }}
+          />
         </aside>
       </div>
+      {returning && (
+        <ReturnDialog
+          busy={giveBack.isPending}
+          error={giveBack.error}
+          onClose={() => {
+            setReturning(false);
+          }}
+          onConfirm={(note) => {
+            giveBack.mutate(note, {
+              onSuccess: () => {
+                setReturning(false);
+              },
+            });
+          }}
+        />
+      )}
     </Shell>
   );
 }

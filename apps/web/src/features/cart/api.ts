@@ -3,6 +3,7 @@
 // Yalnız `packages/api-client` (coding-guidelines §9.1). Sepete fiyat yazılmaz; her okuma güncel
 // fiyatla gelir (US-040 AC4). `PUT` güncel sepeti döner: önbellek doğrudan onunla değişir.
 import type { components } from '@b2b/api-client';
+import { createIdempotencyKey } from '@b2b/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { webApi } from '../../lib/session';
 import { ApiError } from '../admin-sellers/api';
@@ -70,4 +71,77 @@ export function cartQtyByPackaging(cart: Cart | undefined): ReadonlyMap<string, 
     for (const line of group.items) map.set(line.packagingId, line.qty);
   }
   return map;
+}
+
+// F4.2b: gönderim ve şube onayı (openapi `POST /api/v1/cart/submit`, `/approve`, `/return`; F4.2a,
+// F4.3a). `Idempotency-Key` her tıklamada yeni (çift tıklama düğme kilidiyle önlenir; R55).
+export type SubmitResult = components['schemas']['SubmitResult'];
+
+export type SubmitOutcome =
+  { readonly kind: 'sent'; readonly result: SubmitResult } | { readonly kind: 'pending' };
+
+/** US-041 AC1, AC4: `200` siparişler oluştu, `202` sepet onay bekliyor. */
+export function useSubmitCart(businessId: string | undefined, branchId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<SubmitOutcome> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/cart/submit', {
+        params: {
+          header: {
+            'X-Business-Id': businessId ?? '',
+            'Idempotency-Key': createIdempotencyKey('cart'),
+          },
+        },
+        body: { branchId: branchId ?? '' },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return response.status === 202 || !('orders' in data)
+        ? { kind: 'pending' }
+        : { kind: 'sent', result: data };
+    },
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: cartKey(businessId, branchId) });
+    },
+  });
+}
+
+/** US-041 AC2: şube admini onaylar ve gönderir. */
+export function useApproveCart(businessId: string | undefined, branchId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<SubmitResult> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/cart/approve', {
+        params: {
+          header: {
+            'X-Business-Id': businessId ?? '',
+            'Idempotency-Key': createIdempotencyKey('cart'),
+          },
+        },
+        body: { branchId: branchId ?? '' },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: cartKey(businessId, branchId) });
+    },
+  });
+}
+
+/** US-041 AC3: şube admini notla geri gönderir; yanıt güncel sepettir. */
+export function useReturnCart(businessId: string | undefined, branchId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (note: string): Promise<Cart> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/cart/return', {
+        params: { header: { 'X-Business-Id': businessId ?? '' } },
+        body: { branchId: branchId ?? '', note: note.trim() },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSuccess: (cart) => {
+      client.setQueryData(cartKey(businessId, branchId), cart);
+    },
+  });
 }

@@ -4660,7 +4660,7 @@ export interface paths {
          *     kuralı yeniden sorulmaz; bölünme `/cart/submit` ile aynı (fiyat onay anında yeniden
          *     hesaplanır, `priceChangedPackagingIds`). Miktar düzeltmesi önceden `PUT /cart/items` ile
          *     (onay bekleyen sepete yalnız onaylayıcı yazar). Sepet `open` olur; gönderilemeyen gruplar ve
-         *     sorunlu satırlar sepette kalır. Onaylayan kişi siparişlerin gönderen kullanıcısıdır.
+         *     sorunlu satırlar sepette kalır. Siparişlerin gönderen kullanıcısı onaya gönderen kişidir, onaylayan ayrıca kaydedilir (F4.2b K1).
          */
         post: {
             parameters: {

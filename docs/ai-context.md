@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-08 (F4.2a şube onayı API).
+Son güncelleme: 2026-12-08 (F4.2b gönderim ve onay ekranları).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F3 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -51,12 +51,13 @@ Son güncelleme: 2026-12-08 (F4.2a şube onayı API).
 | F3.10–F3.15 | #89–#104 | stok modları 0–1 ve miktarlı stok + hareketler + depo ekranları + Excel stok; perakendeci ürün listesi + `q` araması + web/mobil ekran; barkod; favoriler; şube fiyatı/indirimi; F3 temizlik |
 
 | F4.1a | #106 | şube sepeti API: `carts`, `cart_items` (0048), `GET /cart`, `PUT /cart/items`; DEFINER `buyer_cart_packagings`, `buyer_cart_sellers`; S1 = B sıfır fiyat "fiyat yok"; S7 = A perakendeci İşletme Admini `cart.*`, `orders.cancel_own`, `orders.confirm_delivery` `all` |
-| F4.1b | #107 | web sepet ekranı `/buyer/cart?branch=` (toptancı grupları, uyarılar, miktar seçici, özet) + ürün kartında "Səbətə at" (`cart.edit`); `stepCartQty`, `parseCartQtyInput` (`@b2b/shared`); menü `cart` hazır; E2E `cart.spec.ts` |
+| F4.1b | #107 | web sepet `/buyer/cart?branch=` + ürün kartında "Səbətə at"; `stepCartQty`, `parseCartQtyInput`; E2E `cart.spec.ts` |
 | F4.1c | #108 | mobil sepet `/cart?branch=` + ürün kartında "Səbətə at"; satır bazlı bekleme/hata (`cart-state.ts`); 403/404 "erişim yok"; onay bekleyen sepette ekleme kapalı; ru ICU çoğul anahtarları mobilde kullanılmaz |
 | F4.3a | #109 | sipariş çekirdeği: `orders`, `order_items`, `order_status_history` (P, guard, yalnız alıcı ekler; UPDATE F4.4a), `seller_sequences` (DEFINER `order_next_number`, `YYYY-NNNNNN`, satıcı saat dilimi) (0049); `OrderStateMachine` (tam tablo + taraf); `POST /cart/submit` tek işlemde bölünme; `order.submitted` bildirimi |
-| F4.2a | — | şube onayı: `cart_approvals` (0050, yalnız ekleme), `CartStateMachine`; onay gereken sepet `202 pending_approval`, `POST /cart/approve`, `/cart/return`; K1 = A onaylayıcının gönderimi doğrudan |
+| F4.2a | #111 | şube onayı: `cart_approvals` (0050, yalnız ekleme), `CartStateMachine`; onay gereken sepet `202 pending_approval`, `POST /cart/approve`, `/cart/return`; K1 = A onaylayıcının gönderimi doğrudan |
+| F4.2b | — | web + mobil gönder / onayla / geri gönder + sonuç kartı (kararlar `@b2b/shared` `cart-submit.ts`); K1 = A sipariş onaya gönderenin adına, onaylayan `branch_approved_by_user_id`; E2E-06 |
 
-Son migration `0050`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.2b → F4.4a; F4.4 `Müfettiş: Zorunlu`).
+Son migration `0050`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.4a → F4.6a; F4.4 `Müfettiş: Zorunlu`).
 
 **F4 sipariş sözleşmeleri (F4.3a):** gönderim tek `withTenantTx`: kapsam (`cart.submit`) → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → gruplar (`CONNECTION_NOT_ACTIVE`, sağlam satır yok `PRICE_NOT_AVAILABLE`, `BELOW_MIN_ORDER_AMOUNT`; K1 = A sorunlu satır `skippedItems`, sepette kalır) → `approvalNeeded` (gönderilecek grupların KDV dahil toplamı; karışık para biriminde `above_amount` onaya, M3 = A) → onay gerekiyorsa ve gönderen o şubenin onaylayıcısı değilse `pending_approval` (F4.2a) → `OrdersService.createFromCartTx` → gönderilen kalemler silinir. Taslak/tutar `cart/order-drafts.ts` (`order_items.unit_price` = son, `base_unit_price` = indirim öncesi; `discount_total` = Σ taban − satır). `delivery_snapshot` 🔒 (K2 = A gönderen kullanıcının adı/telefonu; arşivde silinir). Durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `business_has_history` / `dormant_eligible` `orders`'ı sayar. Kredi uyarısı açık siparişleri (`OPEN_ORDER_STATUSES`) ekler.
 

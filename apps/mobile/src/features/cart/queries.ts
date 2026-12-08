@@ -2,7 +2,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mobileApi } from '../../lib/session';
-import { fetchCart, putCartItem, type SetCartItemInput } from './api';
+import { createIdempotencyKey } from '@b2b/shared';
+import {
+  approveCart,
+  fetchCart,
+  putCartItem,
+  returnCart,
+  type SetCartItemInput,
+  submitCart,
+} from './api';
 import { cartErrorCode, withLineError, withPending } from './cart-state';
 
 interface EditInput extends SetCartItemInput {
@@ -81,4 +89,44 @@ export function useCartEditor(businessId: string | undefined, branchId: string |
   );
 
   return { change, pending, errors };
+}
+
+/**
+ * F4.2b: gönder / onayla / geri gönder. `Idempotency-Key` her dokunuşta yeni (istek sürerken
+ * düğmeler kilitli; R55). Sonuçta sepet sunucudan yeniden okunur.
+ */
+export function useCartSubmit(businessId: string | undefined, branchId: string | undefined) {
+  const client = useQueryClient();
+  const key = cartKey(businessId, branchId);
+  const refresh = async () => {
+    await client.invalidateQueries({ queryKey: key });
+  };
+  const submit = useMutation({
+    mutationFn: () =>
+      submitCart(
+        mobileApi().client,
+        businessId ?? '',
+        branchId ?? '',
+        createIdempotencyKey('cart'),
+      ),
+    onSettled: refresh,
+  });
+  const approve = useMutation({
+    mutationFn: () =>
+      approveCart(
+        mobileApi().client,
+        businessId ?? '',
+        branchId ?? '',
+        createIdempotencyKey('cart'),
+      ),
+    onSettled: refresh,
+  });
+  const giveBack = useMutation({
+    mutationFn: (note: string) =>
+      returnCart(mobileApi().client, businessId ?? '', branchId ?? '', note),
+    onSuccess: (cart) => {
+      client.setQueryData(key, cart);
+    },
+  });
+  return { submit, approve, giveBack };
 }

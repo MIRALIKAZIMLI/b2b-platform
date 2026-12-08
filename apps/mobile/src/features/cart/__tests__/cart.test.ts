@@ -6,7 +6,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { effectiveSearch, keepPreviousForBranch } from '../../browse/browse-state';
 import { BrowseError, type BrowseProduct } from '../../browse/api';
 import { mobileHref, mobileMenu } from '../../shell/shell-state';
-import { type Cart, CartError, type CartLine, fetchCart, putCartItem } from '../api';
+import {
+  approveCart,
+  type Cart,
+  CartError,
+  type CartLine,
+  fetchCart,
+  putCartItem,
+  returnCart,
+  submitCart,
+} from '../api';
 import {
   addBlockReason,
   canEditCart,
@@ -224,5 +233,59 @@ describe('F4.1c mobil sepet', () => {
     expect(keepPreviousForBranch(key(BRANCH_A), BRANCH_A)).toBe(true);
     expect(keepPreviousForBranch(key(BRANCH_A), BRANCH_B)).toBe(false);
     expect(keepPreviousForBranch(undefined, BRANCH_A)).toBe(false);
+  });
+});
+
+describe('F4.2b gönderim ve şube onayı istekleri', () => {
+  const KEY = 'cart-0123456789abcdef0123456789abcdef';
+  const SENT = {
+    orders: [
+      {
+        id: PACK_3,
+        number: '2026-000001',
+        sellerId: BUSINESS,
+        total: { amount: '10.00', currency: 'AZN' },
+      },
+    ],
+    skippedGroups: [],
+    skippedItems: [],
+    priceChangedPackagingIds: [],
+  };
+
+  it('F4.2b-AC1 202 → onay bekliyor; anahtar ve işletme başlığı gider', async () => {
+    const api = clientWith(() => json(202, { status: 'pending_approval' }));
+    expect(await submitCart(api.client, BUSINESS, BRANCH_A, KEY)).toEqual({ kind: 'pending' });
+    const [post] = api.seen;
+    expect(new URL(post?.url ?? '').pathname).toBe('/api/v1/cart/submit');
+    expect(post?.headers.get('Idempotency-Key')).toBe(KEY);
+    expect(post?.headers.get('X-Business-Id')).toBe(BUSINESS);
+    expect(await post?.json()).toEqual({ branchId: BRANCH_A });
+  });
+
+  it('F4.2b-AC4 200 → siparişler', async () => {
+    const api = clientWith(() => json(200, SENT));
+    expect(await submitCart(api.client, BUSINESS, BRANCH_A, KEY)).toEqual({
+      kind: 'sent',
+      result: SENT,
+    });
+  });
+
+  it('F4.2b-AC2 onay; F4.2b-AC3 notla geri gönderme (boşluk kırpılır)', async () => {
+    const approve = clientWith(() => json(200, SENT));
+    expect((await approveCart(approve.client, BUSINESS, BRANCH_A, KEY)).orders).toHaveLength(1);
+    expect(new URL(approve.seen[0]?.url ?? '').pathname).toBe('/api/v1/cart/approve');
+    expect(approve.seen[0]?.headers.get('Idempotency-Key')).toBe(KEY);
+
+    const back = clientWith(() => json(200, EMPTY));
+    await returnCart(back.client, BUSINESS, BRANCH_A, '  Azaldın  ');
+    expect(new URL(back.seen[0]?.url ?? '').pathname).toBe('/api/v1/cart/return');
+    expect(await back.seen[0]?.json()).toEqual({ branchId: BRANCH_A, note: 'Azaldın' });
+  });
+
+  it('F4.2b-AC6 VÖEN hatası kodla döner', async () => {
+    const api = clientWith(() => json(422, { code: 'VOEN_REQUIRED', message: 'x' }));
+    const error = await submitCart(api.client, BUSINESS, BRANCH_A, KEY).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CartError);
+    expect((error as CartError).code).toBe('VOEN_REQUIRED');
   });
 });
