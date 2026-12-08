@@ -8958,4 +8958,135 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Корзина доступна только сотрудникам этого филиала с правом на корзину. Обратитесь к администратору компании.',
     tr: 'Sepet yalnız sepet izni olan ve bu şubeye bağlı çalışanlara açıktır. İzin için işletme yöneticisine başvurun.',
   },
+  // F4.2b: gönderim ve şube onayı. Taslak çeviri (AI); kullanıcı onayı bekliyor.
+  'cart.submit.send': {
+    az: 'Sifarişi göndər',
+    ru: 'Отправить заказ',
+    tr: 'Siparişi gönder',
+  },
+  'cart.submit.request_approval': {
+    az: 'Təsdiqə göndər',
+    ru: 'Отправить на подтверждение',
+    tr: 'Onaya gönder',
+  },
+  'cart.submit.sending': {
+    az: 'Göndərilir…',
+    ru: 'Отправляется…',
+    tr: 'Gönderiliyor…',
+  },
+  'cart.submit.hint_send': {
+    az: 'Hər topdançıya ayrıca sifariş gedəcək.',
+    ru: 'Каждому поставщику уйдёт отдельный заказ.',
+    tr: 'Her toptancıya ayrı sipariş gider.',
+  },
+  'cart.submit.hint_approval': {
+    az: 'Bu filialda sifarişi filial admini təsdiqləyir. Təsdiqə göndərdikdən sonra səbət dəyişdirilə bilməz.',
+    ru: 'В этом филиале заказ подтверждает администратор филиала. После отправки на подтверждение корзину нельзя изменить.',
+    tr: 'Bu şubede siparişi şube yöneticisi onaylar. Onaya gönderdikten sonra sepet değiştirilemez.',
+  },
+  'cart.submit.held': {
+    az: 'Göndərilməyəcək qrup sayı: {count}. Onlar səbətdə qalacaq.',
+    ru: 'Групп, которые не будут отправлены: {count}. Они останутся в корзине.',
+    tr: 'Gönderilmeyecek grup sayısı: {count}. Sepette kalırlar.',
+  },
+  'cart.submit.fix.business_profile': {
+    az: 'VÖEN-i daxil edin',
+    ru: 'Укажите VÖEN',
+    tr: 'VÖEN girin',
+  },
+  'cart.submit.fix.branches': {
+    az: 'Filialın ünvanını daxil edin',
+    ru: 'Укажите адрес филиала',
+    tr: 'Şube adresini girin',
+  },
+  'cart.approval.waiting': {
+    az: '{name} səbəti {at} tarixində təsdiqə göndərib. Filial admini cavab verənə qədər səbət dəyişdirilə bilməz.',
+    ru: '{name} отправил(а) корзину на подтверждение {at}. До ответа администратора филиала корзину нельзя изменить.',
+    tr: '{name} sepeti {at} tarihinde onaya gönderdi. Şube yöneticisi yanıtlayana kadar sepet değiştirilemez.',
+  },
+  'cart.approval.review': {
+    az: '{name} səbəti {at} tarixində təsdiqə göndərib. Miqdarları düzəldib təsdiqləyə və ya qeydlə geri göndərə bilərsiniz.',
+    ru: '{name} отправил(а) корзину на подтверждение {at}. Можно исправить количества и подтвердить или вернуть с комментарием.',
+    tr: '{name} sepeti {at} tarihinde onaya gönderdi. Miktarları düzeltip onaylayabilir ya da notla geri gönderebilirsiniz.',
+  },
+  'cart.approval.hint': {
+    az: 'Təsdiqlədikdə hər topdançıya ayrıca sifariş gedəcək.',
+    ru: 'После подтверждения каждому поставщику уйдёт отдельный заказ.',
+    tr: 'Onaylayınca her toptancıya ayrı sipariş gider.',
+  },
+  'cart.approval.approve': {
+    az: 'Təsdiqlə və göndər',
+    ru: 'Подтвердить и отправить',
+    tr: 'Onayla ve gönder',
+  },
+  'cart.approval.return': {
+    az: 'Geri göndər',
+    ru: 'Вернуть',
+    tr: 'Geri gönder',
+  },
+  'cart.approval.return_title': {
+    az: 'Səbəti geri göndər',
+    ru: 'Вернуть корзину',
+    tr: 'Sepeti geri gönder',
+  },
+  'cart.approval.return_body': {
+    az: 'Göndərənə nəyi dəyişməli olduğunu yazın. Səbət yenidən dəyişdirilə bilən olacaq.',
+    ru: 'Напишите отправителю, что нужно изменить. Корзину снова можно будет редактировать.',
+    tr: 'Gönderene neyi değiştirmesi gerektiğini yazın. Sepet yeniden düzenlenebilir olur.',
+  },
+  'cart.approval.note_label': {
+    az: 'Qeyd',
+    ru: 'Комментарий',
+    tr: 'Not',
+  },
+  'cart.approval.cancel': {
+    az: 'İmtina',
+    ru: 'Отмена',
+    tr: 'Vazgeç',
+  },
+  'cart.returned.title': {
+    az: 'Səbət filial admini tərəfindən geri qaytarılıb',
+    ru: 'Администратор филиала вернул корзину',
+    tr: 'Sepet şube yöneticisi tarafından geri gönderildi',
+  },
+  'cart.result.title': {
+    az: 'Sifarişlər göndərildi',
+    ru: 'Заказы отправлены',
+    tr: 'Siparişler gönderildi',
+  },
+  'cart.result.none_title': {
+    az: 'Sifariş yaranmadı',
+    ru: 'Заказы не созданы',
+    tr: 'Sipariş oluşmadı',
+  },
+  'cart.result.none_body': {
+    az: 'Heç bir qrup göndərilmədi; məhsullar səbətdə qalıb.',
+    ru: 'Ни одна группа не отправлена; товары остались в корзине.',
+    tr: 'Hiçbir grup gönderilmedi; ürünler sepette kaldı.',
+  },
+  'cart.result.order': {
+    az: 'Sifariş № {number}',
+    ru: 'Заказ № {number}',
+    tr: 'Sipariş No {number}',
+  },
+  'cart.result.skipped_groups': {
+    az: 'Göndərilməyən qruplar (səbətdə qalıb)',
+    ru: 'Неотправленные группы (остались в корзине)',
+    tr: 'Gönderilmeyen gruplar (sepette kaldı)',
+  },
+  'cart.result.skipped_items': {
+    az: 'Səbətdə qalan məhsullar',
+    ru: 'Товары, оставшиеся в корзине',
+    tr: 'Sepette kalan ürünler',
+  },
+  'cart.result.price_changed': {
+    az: 'Qiyməti dəyişən məhsullar (yeni qiymətlə göndərildi)',
+    ru: 'Товары с изменённой ценой (отправлены по новой цене)',
+    tr: 'Fiyatı değişen ürünler (yeni fiyatla gönderildi)',
+  },
+  'cart.result.close': {
+    az: 'Bağla',
+    ru: 'Закрыть',
+    tr: 'Kapat',
+  },
 };

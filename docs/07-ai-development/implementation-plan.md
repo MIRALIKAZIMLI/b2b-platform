@@ -497,7 +497,7 @@ Onayımı bekle.
 - **Kabul:** US-041 AC1–AC4.
 - **Test:** Entegrasyon.
 - **Bölündü:** **F4.2a** (API; kart [docs/tasks/F4.2a.md](../tasks/F4.2a.md)) · **F4.2b** (gönderim ve onay ekranları, web + mobil, E2E-06).
-- **Durum:** F4.2a 🔄 PR açık.
+- **Durum:** F4.2a ✅ (#111). F4.2b 🔄 PR açık.
 
 ### F4.3 — Bölünme ve sipariş oluşumu
 
@@ -506,7 +506,7 @@ Onayımı bekle.
 - **Kabul:** US-042 AC1–AC5; NFR-12 (5 satıcı, 100 kalem) p95 < 1,5 sn.
 - **Test:** Birim (durum makinesi) + entegrasyon + performans testi.
 - **Bölündü:** F4.3a (sipariş çekirdeği + bölünme + onaysız doğrudan gönderim, API; F4.2'den önce, faz spesifikasyonu §2 madde 1); ekranı F4.2b'de. Kart [docs/tasks/F4.3a.md](../tasks/F4.3a.md).
-- **Durum:** F4.3a 🔄 PR açık.
+- **Durum:** F4.3a ✅ (#109).
 
 ### F4.4 — Toptancı onayı ve stok rezervasyonu
 

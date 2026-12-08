@@ -49,7 +49,15 @@ export interface OrderCreationContext {
   readonly buyerId: string;
   readonly branchId: string;
   readonly cartId: string;
+  /** İşlemi yapan (durum geçmişinin aktörü): doğrudan gönderen ya da onaylayan şube admini. */
   readonly userId: string;
+  /**
+   * F4.2b K1 = A: siparişin gönderen kullanıcısı. Onaylanan sepette onaya gönderen çalışan,
+   * doğrudan gönderimde gönderenin kendisi.
+   */
+  readonly submittedByUserId: string;
+  /** Şube onayını veren (onaylanan sepet ve onaylayıcının kendi gönderimi, K1 = A); yoksa null. */
+  readonly branchApprovedByUserId: string | null;
   readonly languageCode: string;
   readonly deliverySnapshot: DeliverySnapshot;
   readonly now: Date;

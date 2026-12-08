@@ -2,7 +2,7 @@
 // RLS) ve mock SMS kutusundan kod okuma (`/api/v1/dev/sms-outbox`, yalnız local/test).
 // F2.1b: platform ekibi kullanıcısı + TOTP kurulumu, test bölgesi, SMS'teki aktivasyon bağlantısı.
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import pg from 'pg';
 
@@ -544,6 +544,88 @@ export async function setCartTerms(
         [sellerId, buyerId, terms.creditLimit],
       );
     }
+    await client.query('commit');
+  });
+}
+
+/**
+ * F4.1b: toptancı varsayılan liste + fiyatlı, yayında bir ürün (web formuyla, E2E-05 ile aynı yol).
+ * F4.2b'de cart.spec'ten buraya taşındı (E2E-06 da kullanır).
+ */
+export async function sellerWithProduct(
+  browser: Browser,
+  phone: string,
+  sku: string,
+  name: string,
+  price: string,
+): Promise<void> {
+  const page = await browser.newPage();
+  await loginThroughUi(page, 'az', phone);
+  await page.waitForURL('**/az/seller');
+  await page.goto('/az/seller/prices');
+  await page.getByRole('button', { name: 'Yeni siyahı' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#price-list-name').fill('Əsas');
+  await dialog.locator('#price-list-vat-rate').fill('18');
+  await dialog.getByRole('button', { name: 'Yadda saxla' }).click();
+  await expect(page.getByText('«Əsas» yadda saxlanıldı.')).toBeVisible();
+
+  await page.goto('/az/seller/products/new');
+  const form = page.getByTestId('product-form');
+  await form.locator('input[name="sku"]').fill(sku);
+  await form.locator('input[name="name.az"]').fill(name);
+  await form.locator('#product-category').selectOption({ index: 1 });
+  await form.locator('input[name="variants.0.sku"]').fill(`${sku}-1`);
+  await page.getByRole('button', { name: 'Qaralama kimi saxla' }).click();
+  await page.waitForURL(/\/az\/seller\/products\/[0-9a-f-]{36}\?created=1$/);
+  const priceRow = page.getByTestId('price-row').first();
+  await priceRow.getByRole('textbox').fill(price);
+  await page.getByTestId('price-save').click();
+  await expect(priceRow.getByTestId('price-current')).toContainText(price);
+  await page.getByRole('button', { name: 'Dərc et' }).click();
+  await expect(page.getByText('Satışda').first()).toBeVisible();
+  await page.close();
+}
+
+/**
+ * F4.2b: işletmeye şablondan (ör. `buyer_purchaser`) şubeye bağlı üye. Şablonun kopya rolü yoksa
+ * açılır (izinler varsayılan kapsamıyla); üyelik adı verilen şubeye bağlanır.
+ */
+export async function addBranchMember(
+  userId: string,
+  businessId: string,
+  templateCode: string,
+  branchId: string,
+): Promise<void> {
+  await addRoleFromTemplate(businessId, templateCode);
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.is_platform', 'true', true)");
+    const role = await client.query<{ role_id: string; job_title_id: string }>(
+      `select r.id as role_id, j.id as job_title_id
+         from roles r
+         join role_templates t on t.id = r.source_template_id
+         join job_titles j on j.role_template_id = t.id and j.code = t.code
+        where r.business_id = $1 and t.code = $2 and not r.is_custom`,
+      [businessId, templateCode],
+    );
+    const row = role.rows[0];
+    if (row === undefined) throw new Error(`rol yok: ${templateCode}`);
+    await client.query(
+      `insert into memberships (id, user_id, business_id, role_id, job_title_id, branch_id)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [randomUUID(), userId, businessId, row.role_id, row.job_title_id, branchId],
+    );
+    await client.query('commit');
+  });
+}
+
+/** F4.2b: kullanıcının adı (onay şeridinde gönderen adı görünür). */
+export async function setUserName(userId: string, fullName: string): Promise<void> {
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.is_platform', 'true', true)");
+    await client.query('update users set full_name = $2 where id = $1', [userId, fullName]);
     await client.query('commit');
   });
 }

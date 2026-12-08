@@ -3,7 +3,7 @@
 // limiti uyarıları; elle miktar ve "+ / −"; satır silme; boş sepet. Fiyat değişimi, kademe, yuvarlama
 // ve satır durumları F4.1a entegrasyon ve F4.1b render testlerinde. SHOTS verilirse ekran görüntüsü.
 import { randomUUID } from 'node:crypto';
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
   addMembership,
   addSubscription,
@@ -12,6 +12,7 @@ import {
   createSellerProfile,
   createUser,
   loginThroughUi,
+  sellerWithProduct,
   setCartTerms,
 } from './fixtures';
 
@@ -23,42 +24,6 @@ async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS !== undefined && SHOTS !== '') {
     await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
   }
-}
-
-/** Toptancı: varsayılan liste + fiyatlı, yayında bir ürün (web formuyla, E2E-05 ile aynı yol). */
-async function sellerWithProduct(
-  browser: Browser,
-  phone: string,
-  sku: string,
-  name: string,
-  price: string,
-): Promise<void> {
-  const page = await browser.newPage();
-  await loginThroughUi(page, 'az', phone);
-  await page.waitForURL('**/az/seller');
-  await page.goto('/az/seller/prices');
-  await page.getByRole('button', { name: 'Yeni siyahı' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.locator('#price-list-name').fill('Əsas');
-  await dialog.locator('#price-list-vat-rate').fill('18');
-  await dialog.getByRole('button', { name: 'Yadda saxla' }).click();
-  await expect(page.getByText('«Əsas» yadda saxlanıldı.')).toBeVisible();
-
-  await page.goto('/az/seller/products/new');
-  const form = page.getByTestId('product-form');
-  await form.locator('input[name="sku"]').fill(sku);
-  await form.locator('input[name="name.az"]').fill(name);
-  await form.locator('#product-category').selectOption({ index: 1 });
-  await form.locator('input[name="variants.0.sku"]').fill(`${sku}-1`);
-  await page.getByRole('button', { name: 'Qaralama kimi saxla' }).click();
-  await page.waitForURL(/\/az\/seller\/products\/[0-9a-f-]{36}\?created=1$/);
-  const priceRow = page.getByTestId('price-row').first();
-  await priceRow.getByRole('textbox').fill(price);
-  await page.getByTestId('price-save').click();
-  await expect(priceRow.getByTestId('price-current')).toContainText(price);
-  await page.getByRole('button', { name: 'Dərc et' }).click();
-  await expect(page.getByText('Satışda').first()).toBeVisible();
-  await page.close();
 }
 
 test('F4.1b-AC1 F4.1b-AC2 F4.1b-AC3: ürün kartından sepete; toptancıya göre gruplu sepet, uyarılar, miktar ve silme', async ({

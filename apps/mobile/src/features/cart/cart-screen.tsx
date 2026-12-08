@@ -7,9 +7,21 @@
 //   Toptancılar toplanmaz (para birimleri karışabilir). Tutarlar yalnız sunucudan.
 // - Satır miktarı "−/+" veya elle; istek sürerken yalnız o satır kilitli (satır bazlı gösterge),
 //   hata o satırın altında. Aşağı çekince yenilenir (güncel fiyat).
-// - Onay bekleyen sepet (F4.2) salt okunur: bilgi şeridi, düğmeler yok. Gönderim F4.2b'de.
+// - F4.2b: gönderim kartı özetin altında; onay bekleyen sepet çalışana salt okunur, onaylayıcıya
+//   düzenlenebilir (K2) ve "Təsdiqlə və göndər" / "Geri göndər". Sonuç kartı başlıkta, sepet
+//   boşalsa da görünür (ayrıntı `cart-submit.tsx`).
 // - İzin yok / şube kapsam dışı: genel hata değil, "erişim yok" kartı (Müfettiş #107 notu).
-import { browseCurrency, formatMoney, pickLocalizedText } from '@b2b/shared';
+import {
+  browseCurrency,
+  type CartResultView,
+  cartEditable,
+  cartResultView,
+  cartSubmitMode,
+  cartSubmitPermissions,
+  formatDateTime,
+  formatMoney,
+  pickLocalizedText,
+} from '@b2b/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactElement, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +42,7 @@ import { useUnits } from '../inventory/queries';
 import { useShell } from '../shell/use-shell';
 import type { Cart } from './api';
 import { CartGroupCard } from './cart-group';
+import { PendingBanner, ResultCard, ReturnedBanner, ReturnSheet, SubmitPanel } from './cart-submit';
 import {
   canEditCart,
   cartErrorCode,
@@ -37,7 +50,10 @@ import {
   cartScreenState,
   cartWarningCount,
 } from './cart-state';
-import { useCart, useCartEditor } from './queries';
+import { useCart, useCartEditor, useCartSubmit } from './queries';
+
+/** Ülke saat dilimi (web `admin-sellers/form` DEFAULT_TIMEZONE ile aynı). */
+const COUNTRY_TIMEZONE = 'Asia/Baku';
 
 function InfoCard({
   title,
@@ -125,6 +141,16 @@ export function CartScreen() {
   const branchId = resolveBranch(branches, selectedBranch);
   const cart = useCart(canEdit ? businessId : undefined, branchId);
   const editor = useCartEditor(businessId, branchId);
+  const run = useCartSubmit(businessId, branchId);
+  const [result, setResult] = useState<CartResultView | null>(null);
+  const [returning, setReturning] = useState(false);
+  const access = cartSubmitPermissions(shell.me?.activeBusiness?.permissions ?? []);
+  const formatAt = (iso: string) =>
+    formatDateTime(iso, i18n.language, {
+      user: shell.me?.timezone ?? null,
+      business: null,
+      country: COUNTRY_TIMEZONE,
+    });
 
   const unitText = useMemo(() => {
     const map = new Map(
@@ -144,7 +170,37 @@ export function CartScreen() {
     cart: cart.data,
     cartError: cart.error,
   });
-  const editable = cart.data?.status === 'open';
+  const mode = cart.data === undefined ? 'none' : cartSubmitMode(cart.data, access);
+  const editable = cart.data !== undefined && cartEditable(cart.data, access);
+  const busy = run.submit.isPending || run.approve.isPending || run.giveBack.isPending;
+  const resetActions = () => {
+    setResult(null);
+    run.submit.reset();
+    run.approve.reset();
+    run.giveBack.reset();
+  };
+  const onSubmit = () => {
+    const before = cart.data;
+    if (before === undefined || busy) return;
+    setResult(null);
+    run.approve.reset();
+    run.submit.mutate(undefined, {
+      onSuccess: (outcome) => {
+        if (outcome.kind === 'sent') setResult(cartResultView(outcome.result, before));
+      },
+    });
+  };
+  const onApprove = () => {
+    const before = cart.data;
+    if (before === undefined || busy) return;
+    setResult(null);
+    run.submit.reset();
+    run.approve.mutate(undefined, {
+      onSuccess: (sent) => {
+        setResult(cartResultView(sent, before));
+      },
+    });
+  };
 
   const header = (
     <View style={styles.header}>
@@ -177,6 +233,7 @@ export function CartScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 onPress={() => {
+                  resetActions();
                   setSelectedBranch(branch.id);
                 }}
                 style={({ pressed: isPressed }) => [
@@ -197,10 +254,19 @@ export function CartScreen() {
           })}
         </ScrollView>
       )}
-      {state === 'list' && !editable && (
-        <View style={styles.pendingBanner} accessibilityRole="alert" testID="cart-pending-approval">
-          <Text style={styles.pendingText}>{t('cart.pending_approval')}</Text>
-        </View>
+      {result !== null && (
+        <ResultCard
+          result={result}
+          onClose={() => {
+            setResult(null);
+          }}
+        />
+      )}
+      {state === 'list' && cart.data?.status === 'pending_approval' && (
+        <PendingBanner cart={cart.data} approver={mode === 'approve'} formatAt={formatAt} />
+      )}
+      {state === 'list' && cart.data?.status === 'open' && cart.data.returnNote !== null && (
+        <ReturnedBanner note={cart.data.returnNote} />
       )}
     </View>
   );
@@ -273,6 +339,18 @@ export function CartScreen() {
           state === 'list' && cart.data !== undefined ? (
             <View style={styles.footer}>
               <Summary cart={cart.data} />
+              <SubmitPanel
+                cart={cart.data}
+                mode={mode}
+                busy={busy}
+                error={run.submit.error ?? run.approve.error}
+                onSubmit={onSubmit}
+                onApprove={onApprove}
+                onReturn={() => {
+                  run.giveBack.reset();
+                  setReturning(true);
+                }}
+              />
               <Pressable
                 accessibilityRole="button"
                 onPress={toProducts}
@@ -290,6 +368,22 @@ export function CartScreen() {
         }}
         testID="cart-screen"
       />
+      {returning && (
+        <ReturnSheet
+          busy={run.giveBack.isPending}
+          error={run.giveBack.error}
+          onClose={() => {
+            setReturning(false);
+          }}
+          onConfirm={(note) => {
+            run.giveBack.mutate(note, {
+              onSuccess: () => {
+                setReturning(false);
+              },
+            });
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -323,14 +417,6 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipTextActive: { color: colors.onAccent },
-  pendingBanner: {
-    padding: space.lg,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.accentBorder,
-    backgroundColor: colors.accentSoft,
-  },
-  pendingText: { fontSize: 14, lineHeight: 20, color: colors.accent, fontWeight: '500' },
   loader: { marginTop: space.xl },
   footer: { gap: space.md },
   summary: {

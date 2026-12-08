@@ -138,15 +138,17 @@ stateDiagram-v2
     [*] --> open
     open --> pending_approval: onaya gönder (kural gerektiriyorsa)
     pending_approval --> open: şube admini geri gönderir
-    pending_approval --> open: şube admini onaylar ve gönderir (sepet boşalır)
-    open --> open: onay gerekmiyorsa doğrudan gönder (sepet boşalır)
+    pending_approval --> open: şube admini onaylar ve gönderir (gönderilen gruplar sepetten çıkar)
+    open --> open: onay gerekmiyorsa doğrudan gönder (gönderilen gruplar sepetten çıkar)
 ```
 
 Bölünmede gönderilemeyen gruplar (minimum tutar altı, bağlantısı aktif olmayan) sepette kalır.
 
-F4.3a (kullanıcı kararı K1 = A, 2026-12-06): gönderilen grubun sorunlu satırları (artık alınamaz, fiyatı yok, stokta yok) sepette kalır; grubun geri kalanı siparişe döner. Grupta sağlam satır kalmazsa grup gönderilemeyenlere düşer. Onay gerektiren şubede `open → pending_approval` geçişi F4.2a'da gelir; o zamana kadar `POST /cart/submit` `409 CART_APPROVAL_REQUIRED` döner ve sepet değişmez. Karışık para birimli sepet (kullanıcı kararı M3 = A, 2026-12-08): `none` her zaman doğrudan gönderilir, `every_order` onaya düşer, `above_amount`'ta toplam eşikle kıyaslanamadığı için onaya düşer.
+F4.3a (kullanıcı kararı K1 = A, 2026-12-06): gönderilen grubun sorunlu satırları (artık alınamaz, fiyatı yok, stokta yok) sepette kalır; grubun geri kalanı siparişe döner. Grupta sağlam satır kalmazsa grup gönderilemeyenlere düşer. Karışık para birimli sepet (kullanıcı kararı M3 = A, 2026-12-08): `none` her zaman doğrudan gönderilir, `every_order` onaya düşer, `above_amount`'ta toplam eşikle kıyaslanamadığı için onaya düşer.
 
-F4.2a (`CartStateMachine`; olaylar `send` open → open, `request_approval` open → pending_approval, `approve` ve `return` pending_approval → open; başka geçiş `409 INVALID_STATE_TRANSITION`). Onay gereken sepet `POST /cart/submit` ile `pending_approval` olur (`202`), `carts.submitted_*` dolar, `cart_approvals(submitted)` yazılır, şubenin onaylayıcılarına `cart.approval_requested`. Kullanıcı kararı K1 = A (2026-12-08): gönderen o şubede `cart.approve` yetkiliyse onay adımı atlanır, sepet doğrudan bölünür ve `cart_approvals(approved, order_ids)` yazılır. Mimar K2: onay bekleyen sepete (`PUT /cart/items`) yalnız o şubenin onaylayıcısı yazar, diğerleri `409 CART_NOT_OPEN`. Onayda (`POST /cart/approve`) kural yeniden sorulmaz; bölünme doğrudan gönderimle aynı; sepet `open` olur, `submitted_*` silinir (K3: hiç sipariş çıkmasa da). Geri göndermede (`POST /cart/return`) not `carts.return_note`'a yazılır, onaya gönderene `cart.returned`; not sepet yeniden gönderilince silinir.
+F4.2a (`CartStateMachine`; olaylar `send` open → open, `request_approval` open → pending_approval, `approve` ve `return` pending_approval → open; başka geçiş `409 INVALID_STATE_TRANSITION`). Onay gereken sepet `POST /cart/submit` ile `pending_approval` olur (`202`), `carts.submitted_*` dolar, `cart_approvals(submitted)` yazılır, şubenin onaylayıcılarına `cart.approval_requested`. Kullanıcı kararı K1 = A (2026-12-08): gönderen o şubede `cart.approve` yetkiliyse onay adımı atlanır, sepet doğrudan bölünür ve `cart_approvals(approved, order_ids)` yazılır. Mimar K2: onay bekleyen sepete (`PUT /cart/items`) yalnız o şubenin onaylayıcısı yazar, diğerleri `409 CART_NOT_OPEN`. Onayda (`POST /cart/approve`) kural yeniden sorulmaz; bölünme doğrudan gönderimle aynı; sepet `open` olur, `submitted_*` silinir (K3: hiç sipariş çıkmasa da). Geri göndermede (`POST /cart/return`) not `carts.return_note`'a yazılır, `submitted_*` silinir, onaya gönderene `cart.returned`; not sepet yeniden gönderilince silinir. Onaylayıcı her zaman vardır: İşletme Admini rolü kilitli ve `cart.approve` `all` taşır, son admin çıkarılamaz (`LAST_ADMIN_PROTECTED`); onay bekleyen sepet takılı kalmaz.
+
+F4.2b (kullanıcı kararı K1, 2026-12-08): onaylanan sepetten çıkan siparişlerin `submitted_by_user_id`'si onaya gönderen kullanıcıdır, onaylayan `branch_approved_by_user_id`'ye yazılır (durum geçmişinin aktörü onaylayan). Onaylayıcının kendi gönderiminde (F4.2a K1 = A) iki alan da gönderendir; onay gerekmeyen gönderimde `branch_approved_by_user_id` boştur. Teslim iletişimi (`delivery_snapshot`) siparişin gönderen kullanıcısınındır.
 
 ## 7. Ödeme (`payments.status`)
 

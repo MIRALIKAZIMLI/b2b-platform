@@ -144,6 +144,33 @@ describe('F4.2a şube onayı (entegrasyon)', () => {
     return rows.map((row) => row.payload);
   }
 
+  /** F4.2b-K1: siparişin gönderen / onaylayan alanları, teslim telefonu, ilk geçmiş aktörü. */
+  async function orderPeople(who: Who) {
+    return await businessRows<{
+      total: string;
+      submitted_by_user_id: string;
+      branch_approved_by_user_id: string | null;
+      contact_phone: string;
+      actor_user_id: string;
+    }>(
+      who.buyer.businessId,
+      `select o.total::text, o.submitted_by_user_id, o.branch_approved_by_user_id,
+              o.delivery_snapshot->>'contactPhone' as contact_phone, h.actor_user_id
+         from orders o join order_status_history h on h.order_id = o.id
+        where o.buyer_id = $1 and o.branch_id = $2
+        order by o.created_at, o.id`,
+      [who.buyer.businessId, who.branchId],
+    );
+  }
+
+  async function phoneOf(userId: string): Promise<string> {
+    const rows = await platformRows<{ phone: string }>(
+      'select phone_e164 as phone from users where id = $1',
+      [userId],
+    );
+    return rows[0]?.phone ?? '';
+  }
+
   async function orderCount(who: Who): Promise<number> {
     const rows = await businessRows<{ total: number }>(
       who.buyer.businessId,
@@ -194,7 +221,7 @@ describe('F4.2a şube onayı (entegrasyon)', () => {
     expect(again.body).toMatchObject({ code: 'CART_NOT_OPEN' });
   });
 
-  it('F4.2a-AC2 şube admini miktarı düzeltir ve onaylar: siparişler, sepet açılır, atlanan grup kalır, onay geçmişi', async () => {
+  it('F4.2a-AC2 F4.2b-K1 şube admini miktarı düzeltir ve onaylar: siparişler, sepet açılır, atlanan grup kalır, onay geçmişi', async () => {
     const s = await shop();
     const sent = await w.connectedProduct(s, { at: NOW, price: '10' });
     const small = await w.connectedProduct(s, { at: NOW, price: '5' });
@@ -219,12 +246,17 @@ describe('F4.2a şube onayı (entegrasyon)', () => {
       { sellerId: small.seller.businessId, reason: 'BELOW_MIN_ORDER_AMOUNT' },
     ]);
 
-    const orders = await businessRows<{ total: string; submitted_by_user_id: string }>(
-      s.buyer.businessId,
-      'select total::text, submitted_by_user_id from orders where buyer_id = $1',
-      [s.buyer.businessId],
-    );
-    expect(orders).toEqual([{ total: '30.00', submitted_by_user_id: s.branchAdmin.userId }]);
+    // F4.2b-K1 (kullanıcı kararı A): sipariş onaya gönderenin adına, onaylayan ayrı alanda;
+    // teslim iletişimi gönderenin. Durum geçmişinin aktörü onaylayan.
+    expect(await orderPeople(s)).toEqual([
+      {
+        total: '30.00',
+        submitted_by_user_id: s.purchaser.userId,
+        branch_approved_by_user_id: s.branchAdmin.userId,
+        contact_phone: await phoneOf(s.purchaser.userId),
+        actor_user_id: s.branchAdmin.userId,
+      },
+    ]);
     expect(await cartRow(s)).toEqual({
       status: 'open',
       submitted_by_user_id: null,
@@ -340,6 +372,13 @@ describe('F4.2a şube onayı (entegrasyon)', () => {
       },
     ]);
     expect(await events('cart.approval_requested', s.buyer.businessId)).toEqual([]);
+    // F4.2b-K1: onaylayıcının kendi gönderiminde iki alan da gönderen.
+    expect(
+      (await orderPeople(s)).map((row) => [
+        row.submitted_by_user_id,
+        row.branch_approved_by_user_id,
+      ]),
+    ).toEqual([[s.branchAdmin.userId, s.branchAdmin.userId]]);
 
     await put(s, item.product.caseId, '1', s.buyer.admin.userId);
     expect((await submit(s, s.buyer.admin.userId)).status).toBe(200);
@@ -359,6 +398,13 @@ describe('F4.2a şube onayı (entegrasyon)', () => {
     expect(view.approvalRequired).toBe(false);
     expect((await submit(s, s.purchaser.userId)).status).toBe(200);
     expect(await approvals(s)).toEqual([]);
+    // F4.2b-K1: onay gerekmeyen gönderimde onaylayan alanı boş.
+    expect(
+      (await orderPeople(s)).map((row) => [
+        row.submitted_by_user_id,
+        row.branch_approved_by_user_id,
+      ]),
+    ).toEqual([[s.purchaser.userId, null]]);
   });
 
   it('F4.2a-SCOPE başka şubenin admini 404; şubesi boş şube kapsamlı üye 404 (#94); onay yetkisi olmayan 403', async () => {

@@ -88,6 +88,12 @@ interface RoundedMark {
   readonly rounded: boolean;
 }
 
+/** Siparişin gönderen ve şube onayını veren kullanıcıları (F4.2b K1 = A). */
+interface SendPeople {
+  readonly submittedByUserId: string;
+  readonly branchApprovedByUserId: string | null;
+}
+
 /** `POST /cart/submit` sonucu: siparişler oluştu (`200`) veya sepet onay bekliyor (`202`). */
 export type SubmitOutcome =
   | { readonly kind: 'sent'; readonly result: SubmitResultView }
@@ -293,7 +299,10 @@ export class CartService {
       }
 
       CartStateMachine.transition(cart.status, 'send');
-      const sent = await this.sendTx(tx, tenant, branch, cart, loaded, split, language, now);
+      const sent = await this.sendTx(tx, tenant, branch, cart, loaded, split, language, now, {
+        submittedByUserId: tenant.userId,
+        branchApprovedByUserId: selfApproved ? tenant.userId : null,
+      });
       await this.repository.clearReturnNoteTx(tx, cart.id, now);
       if (selfApproved) {
         await this.repository.insertApprovalTx(tx, {
@@ -343,6 +352,11 @@ export class CartService {
         this.split(loaded),
         language,
         now,
+        // F4.2b K1 = A: sipariş onaya gönderenin adına, onaylayan ayrı alanda.
+        {
+          submittedByUserId: cart.submittedByUserId ?? tenant.userId,
+          branchApprovedByUserId: tenant.userId,
+        },
       );
       await this.repository.setStatusTx(tx, cart.id, {
         status: to,
@@ -502,8 +516,10 @@ export class CartService {
     result: SplitResult,
     language: string,
     now: Date,
+    people: SendPeople,
   ): Promise<SubmitResultView> {
-    const contact = await this.repository.contactTx(tx, tenant.userId);
+    // Teslim iletişimi siparişin gönderen kullanıcısınınki (F4.3a K2; F4.2b K1 = A).
+    const contact = await this.repository.contactTx(tx, people.submittedByUserId);
     const created = await this.orders.createFromCartTx(
       tx,
       {
@@ -511,6 +527,8 @@ export class CartService {
         branchId: cart.branchId,
         cartId: cart.id,
         userId: tenant.userId,
+        submittedByUserId: people.submittedByUserId,
+        branchApprovedByUserId: people.branchApprovedByUserId,
         languageCode: language,
         deliverySnapshot: {
           branchName: branch.name,

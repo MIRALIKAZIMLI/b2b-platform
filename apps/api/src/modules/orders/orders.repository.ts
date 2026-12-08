@@ -65,6 +65,7 @@ export class OrdersRepository {
       paymentTermDays: number;
       deliverySnapshot: DeliverySnapshot;
       submittedByUserId: string;
+      branchApprovedByUserId: string | null;
       now: Date;
     },
   ): Promise<void> {
@@ -87,6 +88,7 @@ export class OrdersRepository {
       paymentTermDays: input.paymentTermDays,
       deliverySnapshot: input.deliverySnapshot,
       submittedByUserId: input.submittedByUserId,
+      branchApprovedByUserId: input.branchApprovedByUserId,
       submittedAt: input.now,
       createdAt: input.now,
       updatedAt: input.now,

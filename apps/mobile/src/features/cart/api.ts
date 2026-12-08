@@ -57,3 +57,56 @@ export async function putCartItem(
   if (data === undefined) throw new CartError(error, response.status);
   return data;
 }
+
+// F4.2b: gönderim ve şube onayı (openapi `POST /api/v1/cart/submit`, `/approve`, `/return`).
+export type SubmitResult = components['schemas']['SubmitResult'];
+
+export type SubmitOutcome =
+  { readonly kind: 'sent'; readonly result: SubmitResult } | { readonly kind: 'pending' };
+
+/** US-041 AC1, AC4: `200` siparişler oluştu, `202` sepet onay bekliyor. */
+export async function submitCart(
+  client: ApiClient,
+  businessId: string,
+  branchId: string,
+  idempotencyKey: string,
+): Promise<SubmitOutcome> {
+  const { data, error, response } = await client.POST('/api/v1/cart/submit', {
+    params: { header: { ...header(businessId), 'Idempotency-Key': idempotencyKey } },
+    body: { branchId },
+  });
+  if (data === undefined) throw new CartError(error, response.status);
+  return response.status === 202 || !('orders' in data)
+    ? { kind: 'pending' }
+    : { kind: 'sent', result: data };
+}
+
+/** US-041 AC2: şube admini onaylar ve gönderir. */
+export async function approveCart(
+  client: ApiClient,
+  businessId: string,
+  branchId: string,
+  idempotencyKey: string,
+): Promise<SubmitResult> {
+  const { data, error, response } = await client.POST('/api/v1/cart/approve', {
+    params: { header: { ...header(businessId), 'Idempotency-Key': idempotencyKey } },
+    body: { branchId },
+  });
+  if (data === undefined) throw new CartError(error, response.status);
+  return data;
+}
+
+/** US-041 AC3: şube admini notla geri gönderir; yanıt güncel sepettir. */
+export async function returnCart(
+  client: ApiClient,
+  businessId: string,
+  branchId: string,
+  note: string,
+): Promise<Cart> {
+  const { data, error, response } = await client.POST('/api/v1/cart/return', {
+    params: { header: header(businessId) },
+    body: { branchId, note: note.trim() },
+  });
+  if (data === undefined) throw new CartError(error, response.status);
+  return data;
+}

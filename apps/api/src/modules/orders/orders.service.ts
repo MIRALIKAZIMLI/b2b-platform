@@ -57,7 +57,8 @@ export class OrdersService {
         languageCode: ctx.languageCode,
         paymentTermDays: link.paymentTermDays,
         deliverySnapshot: ctx.deliverySnapshot,
-        submittedByUserId: ctx.userId,
+        submittedByUserId: ctx.submittedByUserId,
+        branchApprovedByUserId: ctx.branchApprovedByUserId,
         now: ctx.now,
       });
       await this.repository.insertItemsTx(tx, {

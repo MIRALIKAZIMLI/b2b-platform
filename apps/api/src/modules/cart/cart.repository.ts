@@ -12,11 +12,12 @@ export interface CartRow {
   readonly id: string;
   readonly branchId: string;
   readonly status: 'open' | 'pending_approval';
+  /** F4.2a: onaya gönderen (yalnız `pending_approval`'da dolu). */
+  readonly submittedByUserId: string | null;
 }
 
 /** F4.2a: okumada onay bilgisi (gönderen, zaman, geri gönderme notu). */
 export interface CartReadRow extends CartRow {
-  readonly submittedByUserId: string | null;
   readonly submittedByName: string | null;
   readonly submittedAt: Date | null;
   readonly returnNote: string | null;
@@ -293,7 +294,12 @@ export class CartRepository {
       })
       .onConflictDoNothing({ target: carts.branchId });
     const rows = await tx
-      .select({ id: carts.id, branchId: carts.branchId, status: carts.status })
+      .select({
+        id: carts.id,
+        branchId: carts.branchId,
+        status: carts.status,
+        submittedByUserId: carts.submittedByUserId,
+      })
       .from(carts)
       .where(eq(carts.branchId, input.branchId))
       .for('update');
@@ -305,7 +311,12 @@ export class CartRepository {
   /** Gönderim: şubenin var olan sepeti `FOR UPDATE` (açılmaz; yoksa undefined). */
   async lockCartTx(tx: Tx, branchId: string): Promise<CartRow | undefined> {
     const rows = await tx
-      .select({ id: carts.id, branchId: carts.branchId, status: carts.status })
+      .select({
+        id: carts.id,
+        branchId: carts.branchId,
+        status: carts.status,
+        submittedByUserId: carts.submittedByUserId,
+      })
       .from(carts)
       .where(eq(carts.branchId, branchId))
       .for('update');
