@@ -45,6 +45,22 @@ export type OrderPriceSource = (typeof ORDER_PRICE_SOURCES)[number];
 export const cartSubmitSchema = z.strictObject({ branchId: z.uuid() });
 export type CartSubmit = z.infer<typeof cartSubmitSchema>;
 
+/** F4.2a (US-041 AC2): şube admini onaylar ve gönderir. */
+export const cartApproveSchema = z.strictObject({ branchId: z.uuid() });
+export type CartApprove = z.infer<typeof cartApproveSchema>;
+
+/** F4.2a (US-041 AC3): şube admini notla geri gönderir (not zorunlu, en çok 500). */
+export const cartReturnSchema = z.strictObject({
+  branchId: z.uuid(),
+  note: z.string().trim().min(1).max(500),
+});
+export type CartReturn = z.infer<typeof cartReturnSchema>;
+
+/** F4.2a (US-041 AC1): `POST /cart/submit` `202` yanıtı; sepet onay bekliyor. */
+export interface SubmitPendingView {
+  readonly status: 'pending_approval';
+}
+
 /** Gönderimde grubun sipariş olmama nedeni (openapi `SubmitResult.skippedGroups[].reason`). */
 export type SkippedGroupReason = Extract<
   ErrorCode,

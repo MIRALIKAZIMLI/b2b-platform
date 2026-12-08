@@ -2512,8 +2512,11 @@ paths:
         `skippedItems` ile döner ve sepette kalır. Fiyat gönderim anında yeniden hesaplanır; son
         görülenden farklı satırlar `priceChangedPackagingIds` ile bildirilir, gönderim durmaz.
         Şube onay kuralı gönderilecek grupların KDV dahil toplamıyla karşılaştırılır (`none` veya eşik
-        altı/eşit → doğrudan gönderim); onay gerekiyorsa F4.2a'ya kadar `409 CART_APPROVAL_REQUIRED`
-        (sepet değişmez; `202` F4.2a'da gelir).
+        altı/eşit → doğrudan gönderim; karışık para biriminde `above_amount` onaya düşer, M3 = A).
+        F4.2a (US-041 AC1): onay gerekiyorsa sipariş oluşmaz; sepet `pending_approval` olur, düzenlemeye
+        kapanır (yalnız onaylayıcı yazar) ve şubenin onaylayıcılarına (`cart.approve` `all` veya bu
+        şubeye `branch`; gönderen hariç) bildirim gider: `202 SubmitPending`. Kullanıcı kararı K1 = A:
+        gönderen bu şubede `cart.approve` yetkiliyse onay adımı atlanır, siparişler oluşur (`200`).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         content:
@@ -2531,6 +2534,9 @@ paths:
               schema: { $ref: '#/components/schemas/SubmitResult' }
         '202':
           description: Şube onayı bekleniyor (F4.2a)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmitPending' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
@@ -2539,6 +2545,16 @@ paths:
     post:
       tags: [cart]
       summary: Şube admini onaylar ve gönderir (US-041)
+      description: |
+        F4.2a (US-041 AC2; SF-04; R50, R55). İzin `cart.approve`; `branch` kapsamlı üye yalnız kendi
+        şubesi (başka şube ve şubesi boş üye `404`). `Idempotency-Key` **zorunlu** (yoksa `422
+        VALIDATION_FAILED`); aynı anahtarla tekrar aynı yanıt; eşzamanlı ikinci istek `409
+        IDEMPOTENCY_CONFLICT`. Sepet `pending_approval` değilse `409 INVALID_STATE_TRANSITION`.
+        Pasif şube `409 BRANCH_INACTIVE`; VÖEN ve şube adresi kuralları `/cart/submit` ile aynı. Onay
+        kuralı yeniden sorulmaz; bölünme `/cart/submit` ile aynı (fiyat onay anında yeniden
+        hesaplanır, `priceChangedPackagingIds`). Miktar düzeltmesi önceden `PUT /cart/items` ile
+        (onay bekleyen sepete yalnız onaylayıcı yazar). Sepet `open` olur; gönderilemeyen gruplar ve
+        sorunlu satırlar sepette kalır. Onaylayan kişi siparişlerin gönderen kullanıcısıdır.
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         content:
@@ -2554,10 +2570,20 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SubmitResult' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/cart/return:
     post:
       tags: [cart]
       summary: Şube admini sepeti geri gönderir (US-041 AC3)
+      description: |
+        F4.2a. İzin `cart.approve`; kapsam `/cart/approve` ile aynı. Not zorunlu (boşluk dışında en az
+        bir karakter, en çok 500; aksi `422 VALIDATION_FAILED`). Sepet `pending_approval` değilse `409
+        INVALID_STATE_TRANSITION`. Sepet `open` olur; not `Cart.returnNote`'ta görünür (sepet yeniden
+        gönderilince silinir). Onaya gönderene (hâlâ aktif üyeyse ve geri gönderen kendisi değilse)
+        bildirim gider; not metni bildirime girmez.
       parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
       requestBody:
         content:
@@ -2567,9 +2593,17 @@ paths:
               required: [branchId, note]
               properties:
                 branchId: { type: string, format: uuid }
-                note: { type: string, maxLength: 500 }
+                note: { type: string, minLength: 1, maxLength: 500 }
       responses:
-        '200': { description: Geri gönderildi }
+        '200':
+          description: Geri gönderildi; güncel sepet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   # ---------------------------------------------------------------- orders
   /api/v1/orders:
@@ -4371,7 +4405,6 @@ components:
         - CART_ITEM_LIMIT
         - BRANCH_INACTIVE
         - CART_EMPTY
-        - CART_APPROVAL_REQUIRED
         - BRANCH_ADDRESS_REQUIRED
         - INTERNAL_ERROR
     PhoneE164:
@@ -5546,11 +5579,27 @@ components:
         `belowMinimum`: KDV dahil `total` < `minOrderAmount` (S5 = A; eşitlik geçer).
         `creditLimitWarning`: `total` > `creditLimit` (S4 = A; yalnız uyarı; açık siparişler F4.3a'da,
         cari bakiye F5.6'da eklenir). Satıcının para birimi yoksa tutarlar `null`.
-      required: [branchId, status, approvalRequired, groups]
+      required: [branchId, status, approvalRequired, submittedBy, submittedAt, returnNote, groups]
       properties:
         branchId: { type: string, format: uuid }
         status: { type: string, enum: [open, pending_approval] }
-        approvalRequired: { type: boolean, description: 'Şube onayı F4.2a; F4.1a''da her zaman false.' }
+        approvalRequired:
+          type: boolean
+          description: |
+            F4.2a: gönderilecek grupların toplamı şube onay kuralına göre onaya düşüyor (onay bekleyen
+            sepette `true`). Çağıranın kendi onay yetkisi (K1 = A) hesaba katılmaz; istemci düğme
+            metnini izinle seçer.
+        submittedBy:
+          type: [object, 'null']
+          description: F4.2a; onaya gönderen (yalnız `pending_approval`'da dolu).
+          required: [userId, name]
+          properties:
+            userId: { type: string, format: uuid }
+            name: { type: string }
+        submittedAt: { type: [string, 'null'], format: date-time }
+        returnNote:
+          type: [string, 'null']
+          description: F4.2a (US-041 AC3); şube admininin geri gönderme notu; sepet yeniden gönderilince silinir.
         groups:
           type: array
           items:
@@ -5616,6 +5665,12 @@ components:
           properties:
             userId: { type: string, format: uuid }
             name: { type: string }
+    SubmitPending:
+      type: object
+      description: F4.2a (US-041 AC1); sepet şube onayı bekliyor.
+      required: [status]
+      properties:
+        status: { type: string, enum: [pending_approval] }
     SubmitResult:
       type: object
       required: [orders, skippedGroups, skippedItems, priceChangedPackagingIds]

@@ -496,6 +496,8 @@ Onayımı bekle.
 - **Dosyalar:** `cart_approvals`, `POST /api/v1/cart/submit`, `/approve`, `/return`, onay ekranı, push.
 - **Kabul:** US-041 AC1–AC4.
 - **Test:** Entegrasyon.
+- **Bölündü:** **F4.2a** (API; kart [docs/tasks/F4.2a.md](../tasks/F4.2a.md)) · **F4.2b** (gönderim ve onay ekranları, web + mobil, E2E-06).
+- **Durum:** F4.2a 🔄 PR açık.
 
 ### F4.3 — Bölünme ve sipariş oluşumu
 

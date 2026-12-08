@@ -146,3 +146,41 @@ describe('platform kaynaklı bağlantı kapatma bildirimi (F2.18)', () => {
     }
   });
 });
+
+describe('şube onayı bildirimleri (F4.2a)', () => {
+  it('F4.2a-NOTIF onaya gönderildi ve geri gönderildi: alıcıya, konu şube; az/ru/tr şablon', () => {
+    const payload = {
+      cartId: randomUUID(),
+      buyerId: randomUUID(),
+      branchId: randomUUID(),
+      userId: randomUUID(),
+    };
+    for (const [event, type] of [
+      ['cart.approval_requested', 'cart_approval_requested'],
+      ['cart.returned', 'cart_returned'],
+    ] as const) {
+      expect(intentsForEvent(event, payload)).toEqual([
+        {
+          userId: payload.userId,
+          businessId: payload.buyerId,
+          type,
+          subjectId: payload.branchId,
+          params: {},
+        },
+      ]);
+      expect(NOTIFICATION_EVENT_TYPES).toContain(event);
+      expect(Object.keys(NOTIFICATION_TEMPLATES[type] ?? {}).sort()).toEqual(['az', 'ru', 'tr']);
+    }
+  });
+
+  it('F4.2a-NOTIF yükte serbest metin (not) yok', () => {
+    expect(() =>
+      intentsForEvent('cart.returned', {
+        cartId: randomUUID(),
+        buyerId: randomUUID(),
+        branchId: randomUUID(),
+        userId: 'not-uuid',
+      }),
+    ).toThrow();
+  });
+});

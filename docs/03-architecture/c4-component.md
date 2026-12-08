@@ -70,6 +70,7 @@ flowchart LR
     cart --> orders
     cart --> businesses
     cart --> identity
+    cart --> access
 
     ledger --> businesses
     delivery --> orders

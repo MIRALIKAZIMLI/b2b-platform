@@ -16,6 +16,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+export const CART_APPROVAL_ACTIONS = ['submitted', 'approved', 'returned'] as const;
+export type CartApprovalAction = (typeof CART_APPROVAL_ACTIONS)[number];
+
 export const carts = pgTable(
   'carts',
   {
@@ -70,5 +73,40 @@ export const cartItems = pgTable(
       'cart_items_last_seen_price_check',
       sql`${table.lastSeenUnitPrice} is null or ${table.lastSeenUnitPrice} >= 0`,
     ),
+  ],
+);
+
+/**
+ * F4.2a (US-041; data-model §4.11 `cart_approvals`): sepetin onay geçmişi; yalnız ekleme. Sepet
+ * silinince (arşiv, kalıcı silme) cascade ile gider.
+ */
+export const cartApprovals = pgTable(
+  'cart_approvals',
+  {
+    id: uuid('id').primaryKey(),
+    cartId: uuid('cart_id').notNull(),
+    buyerId: uuid('buyer_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    action: text('action').notNull(),
+    userId: uuid('user_id').notNull(),
+    note: text('note'),
+    orderIds: uuid('order_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'cart_approvals_cart_fk',
+      columns: [table.cartId, table.buyerId],
+      foreignColumns: [carts.id, carts.buyerId],
+    }).onDelete('cascade'),
+    index('cart_approvals_cart_idx').on(table.cartId, table.createdAt),
+    check(
+      'cart_approvals_action_check',
+      sql`${table.action} in ('submitted', 'approved', 'returned')`,
+    ),
+    check('cart_approvals_note_check', sql`${table.note} is null or length(${table.note}) <= 500`),
   ],
 );

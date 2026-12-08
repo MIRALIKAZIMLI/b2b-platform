@@ -64,9 +64,9 @@ export const ERROR_CODES = [
   'CART_NOT_OPEN',
   'CART_ITEM_LIMIT',
   'BRANCH_INACTIVE',
-  // F4.3a: boş sepet gönderilemez; onay gereken şube F4.2a'ya kadar doğrudan gönderemez.
+  // F4.3a: boş sepet gönderilemez. (F4.3a'nın geçici `CART_APPROVAL_REQUIRED` kodu F4.2a'da
+  // kalktı: onay gereken sepet `202` ile onaya gider.)
   'CART_EMPTY',
-  'CART_APPROVAL_REQUIRED',
   // F4.3a (data-model `branches.address_line`): adresi olmayan şubeden sipariş gönderilemez.
   'BRANCH_ADDRESS_REQUIRED',
   'INTERNAL_ERROR',

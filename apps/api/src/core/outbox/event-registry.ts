@@ -83,6 +83,18 @@ export const OUTBOX_EVENTS = {
     queue: 'notifications',
     fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
   },
+  // F4.2a (US-041 AC1, US-054 "Sepet onaya gönderildi"): onay bekleyen sepet; şubenin her
+  // onaylayıcısı (`cart.approve` `all` veya bu şubeye `branch`; gönderen hariç) için bir olay.
+  'cart.approval_requested': {
+    queue: 'notifications',
+    fields: { cartId: 'id', buyerId: 'id', branchId: 'id', userId: 'id' },
+  },
+  // F4.2a (US-041 AC3, US-054 "Sepet geri gönderildi"): onaya gönderene (hâlâ aktif üyeyse) bir
+  // olay. Not metni yüke girmez (serbest metin; ADR-0010 §3).
+  'cart.returned': {
+    queue: 'notifications',
+    fields: { cartId: 'id', buyerId: 'id', branchId: 'id', userId: 'id' },
+  },
   // F2.13a (US-023 AC2, US-054 "İstek kabul"): isteği gönderen + satıcı adminlerinin her biri için
   // bir olay (`userId` alıcı). Tüketici `notifications`.
   'connection.accepted': {
