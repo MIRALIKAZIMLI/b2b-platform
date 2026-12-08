@@ -229,10 +229,12 @@ export class CartService {
       const result = this.split(loaded);
       const cartTotal = result.sendable.reduce<Money>((sum, group) => add(sum, group.total), ZERO);
       const currencies = new Set(result.sendable.map((group) => group.draft.currencyCode));
-      // Karışık para biriminde toplam anlamsızdır: güvenli taraf, onaya düşer.
+      // M3 = A (kullanıcı 2026-12-08): `none` her zaman gönderir, `every_order` onaya düşer;
+      // `above_amount`'ta karışık para biriminde toplam eşikle kıyaslanamaz: güvenli taraf, onay.
+      const mixedAboveAmount = branch.approvalRule === 'above_amount' && currencies.size > 1;
       if (
         result.sendable.length > 0 &&
-        (currencies.size > 1 ||
+        (mixedAboveAmount ||
           requiresBranchApproval(
             branch.approvalRule,
             branch.approvalThreshold === null ? null : fromDecimalString(branch.approvalThreshold),

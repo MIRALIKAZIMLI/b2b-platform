@@ -144,7 +144,7 @@ stateDiagram-v2
 
 Bölünmede gönderilemeyen gruplar (minimum tutar altı, bağlantısı aktif olmayan) sepette kalır.
 
-F4.3a (kullanıcı kararı K1 = A, 2026-12-06): gönderilen grubun sorunlu satırları (artık alınamaz, fiyatı yok, stokta yok) sepette kalır; grubun geri kalanı siparişe döner. Grupta sağlam satır kalmazsa grup gönderilemeyenlere düşer. Onay gerektiren şubede `open → pending_approval` geçişi F4.2a'da gelir; o zamana kadar `POST /cart/submit` `409 CART_APPROVAL_REQUIRED` döner ve sepet değişmez.
+F4.3a (kullanıcı kararı K1 = A, 2026-12-06): gönderilen grubun sorunlu satırları (artık alınamaz, fiyatı yok, stokta yok) sepette kalır; grubun geri kalanı siparişe döner. Grupta sağlam satır kalmazsa grup gönderilemeyenlere düşer. Onay gerektiren şubede `open → pending_approval` geçişi F4.2a'da gelir; o zamana kadar `POST /cart/submit` `409 CART_APPROVAL_REQUIRED` döner ve sepet değişmez. Karışık para birimli sepet (kullanıcı kararı M3 = A, 2026-12-08): `none` her zaman doğrudan gönderilir, `every_order` onaya düşer, `above_amount`'ta toplam eşikle kıyaslanamadığı için onaya düşer.
 
 ## 7. Ödeme (`payments.status`)
 

@@ -437,6 +437,45 @@ describe('F4.3a sepet gönderimi ve bölünme (entegrasyon)', () => {
     expect((await ok(who)).orders).toHaveLength(1);
   });
 
+  it('F4.3a-APR karışık para birimi (M3 = A): none doğrudan gönderir; above_amount onaya düşer', async () => {
+    const who = await readyBuyer();
+    const azn = await w.connectedProduct(who, { at: NOW, price: '10' });
+    const other = await w.connectedProduct(who, { at: NOW, price: '1' });
+    await platformRows(
+      `insert into currencies (code, symbol, decimals, is_active)
+       values ('XMC', 'X', 2, true) on conflict do nothing`,
+    );
+    await platformRows(`update businesses set currency_code = 'XMC' where id = $1`, [
+      other.seller.businessId,
+    ]);
+    const relisted = await businessRows<{ id: string }>(
+      other.seller.businessId,
+      `update price_lists set currency_code = 'XMC' where seller_id = $1 returning id`,
+      [other.seller.businessId],
+    );
+    expect(relisted.length).toBeGreaterThan(0);
+    await put(who, azn.product.caseId, '1');
+    await put(who, other.product.caseId, '1');
+
+    await businessRows(
+      who.buyer.businessId,
+      `update branches set approval_rule = 'above_amount', approval_threshold = 1000 where id = $1`,
+      [who.branchId],
+    );
+    const mixed = await submit(who);
+    expect(mixed.status).toBe(409);
+    expect(mixed.body).toMatchObject({ code: 'CART_APPROVAL_REQUIRED' });
+    expect(await buyerOrders(who)).toEqual([]);
+
+    await businessRows(
+      who.buyer.businessId,
+      `update branches set approval_rule = 'none', approval_threshold = null where id = $1`,
+      [who.branchId],
+    );
+    const result = await ok(who);
+    expect(result.orders.map((order) => order.total.currency).sort()).toEqual(['AZN', 'XMC']);
+  });
+
   it('F4.3a-IDEM anahtarsız istek 422 VALIDATION_FAILED; aynı anahtarla tekrar aynı yanıt ve tek sipariş (R55)', async () => {
     const who = await readyBuyer();
     const item = await w.connectedProduct(who, { at: NOW, price: '10' });
