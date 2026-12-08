@@ -220,6 +220,9 @@ describe('F4.1b sepet grubu', () => {
       branchId: '0195f3b2-0000-7000-8000-0000000000f1',
       status: 'open' as const,
       approvalRequired: false,
+      submittedBy: null,
+      submittedAt: null,
+      returnNote: null,
       groups: [group(), group({ sellerId: 'x', sellerName: 'Gəncə Ərzaq', belowMinimum: true })],
     };
     const html = wrap(<CartSummary cart={cart} lineCount={cartLineCount(cart)} />);

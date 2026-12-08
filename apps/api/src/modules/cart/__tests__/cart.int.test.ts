@@ -105,10 +105,13 @@ describe('F4.1a şube sepeti (entegrasyon)', () => {
       [product.palletId, '1', purchaser.userId],
     ]);
     expect(lines[0]?.addedBy.name).not.toBe('');
+    // F4.2a: şubenin varsayılan onay kuralı `every_order` → sepet onaya düşer.
     expect(seenByStaff).toMatchObject({
       branchId: who.branchId,
       status: 'open',
-      approvalRequired: false,
+      approvalRequired: true,
+      submittedBy: null,
+      returnNote: null,
     });
   });
 
@@ -341,9 +344,12 @@ describe('F4.1a şube sepeti (entegrasyon)', () => {
       "update carts set status = 'pending_approval' where branch_id = $1",
       [other.branchId],
     );
-    const closed = await w.putItem(other, second.product.caseId, '3');
+    // F4.2a K2: onay bekleyen sepete onay yetkisi olmayan yazamaz; onaylayıcı (admin) yazar.
+    const purchaser = await w.branchMember(other, 'buyer_purchaser');
+    const closed = await w.putItem(other, second.product.caseId, '3', purchaser.userId);
     expect(closed.status).toBe(409);
     expect(closed.body).toMatchObject({ code: 'CART_NOT_OPEN' });
+    expect((await w.putItem(other, second.product.caseId, '3')).status).toBe(200);
   });
 
   it('F4.1a-V5 görünmez olan ürün sepette "artık alınamaz"; satış birimi olmayan ambalaj 404; satır sınırı 422', async () => {

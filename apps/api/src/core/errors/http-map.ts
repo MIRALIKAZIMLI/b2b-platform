@@ -68,7 +68,6 @@ export const ERROR_HTTP_STATUS = {
   CART_ITEM_LIMIT: 422,
   BRANCH_INACTIVE: 409,
   CART_EMPTY: 422,
-  CART_APPROVAL_REQUIRED: 409,
   BRANCH_ADDRESS_REQUIRED: 422,
   INTERNAL_ERROR: 500,
 } as const satisfies Record<ErrorCode, HttpErrorStatus>;

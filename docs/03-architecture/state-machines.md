@@ -146,6 +146,8 @@ Bölünmede gönderilemeyen gruplar (minimum tutar altı, bağlantısı aktif ol
 
 F4.3a (kullanıcı kararı K1 = A, 2026-12-06): gönderilen grubun sorunlu satırları (artık alınamaz, fiyatı yok, stokta yok) sepette kalır; grubun geri kalanı siparişe döner. Grupta sağlam satır kalmazsa grup gönderilemeyenlere düşer. Onay gerektiren şubede `open → pending_approval` geçişi F4.2a'da gelir; o zamana kadar `POST /cart/submit` `409 CART_APPROVAL_REQUIRED` döner ve sepet değişmez. Karışık para birimli sepet (kullanıcı kararı M3 = A, 2026-12-08): `none` her zaman doğrudan gönderilir, `every_order` onaya düşer, `above_amount`'ta toplam eşikle kıyaslanamadığı için onaya düşer.
 
+F4.2a (`CartStateMachine`; olaylar `send` open → open, `request_approval` open → pending_approval, `approve` ve `return` pending_approval → open; başka geçiş `409 INVALID_STATE_TRANSITION`). Onay gereken sepet `POST /cart/submit` ile `pending_approval` olur (`202`), `carts.submitted_*` dolar, `cart_approvals(submitted)` yazılır, şubenin onaylayıcılarına `cart.approval_requested`. Kullanıcı kararı K1 = A (2026-12-08): gönderen o şubede `cart.approve` yetkiliyse onay adımı atlanır, sepet doğrudan bölünür ve `cart_approvals(approved, order_ids)` yazılır. Mimar K2: onay bekleyen sepete (`PUT /cart/items`) yalnız o şubenin onaylayıcısı yazar, diğerleri `409 CART_NOT_OPEN`. Onayda (`POST /cart/approve`) kural yeniden sorulmaz; bölünme doğrudan gönderimle aynı; sepet `open` olur, `submitted_*` silinir (K3: hiç sipariş çıkmasa da). Geri göndermede (`POST /cart/return`) not `carts.return_note`'a yazılır, onaya gönderene `cart.returned`; not sepet yeniden gönderilince silinir.
+
 ## 7. Ödeme (`payments.status`)
 
 ```mermaid

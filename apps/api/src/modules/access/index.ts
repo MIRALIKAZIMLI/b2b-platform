@@ -31,6 +31,7 @@ export {
   membershipRegions,
   memberships,
   permissions,
+  rolePermissions,
   roleTemplates,
   roles,
 } from './access.schema';

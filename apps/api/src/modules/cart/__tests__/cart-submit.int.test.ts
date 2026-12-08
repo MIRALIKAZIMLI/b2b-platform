@@ -98,13 +98,19 @@ describe('F4.3a sepet gönderimi ve bölünme (entegrasyon)', () => {
     key: string = randomUUID(),
     lang?: string,
     branchId = who.branchId,
+    userId = who.buyer.admin.userId,
   ) {
-    const api = await w.as(who.buyer.businessId, who.buyer.admin.userId, lang);
+    const api = await w.as(who.buyer.businessId, userId, lang);
     return await api.post('/api/v1/cart/submit', { branchId }).set('Idempotency-Key', key);
   }
 
-  async function ok(who: Who, key?: string, lang?: string): Promise<SubmitResultView> {
-    const res = await submit(who, key, lang);
+  async function ok(
+    who: Who,
+    key?: string,
+    lang?: string,
+    userId?: string,
+  ): Promise<SubmitResultView> {
+    const res = await submit(who, key, lang, who.branchId, userId);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     return res.body as SubmitResultView;
   }
@@ -411,34 +417,49 @@ describe('F4.3a sepet gönderimi ve bölünme (entegrasyon)', () => {
     expect(res.body).toMatchObject({ code: 'BRANCH_ADDRESS_REQUIRED' });
   });
 
-  it('F4.3a-APR onay kuralı: every_order 409 CART_APPROVAL_REQUIRED (sepet değişmez); eşiğe eşit doğrudan, eşik üstü 409 (US-041 AC4)', async () => {
+  /** F4.2a: onaya düşen sepeti testte yeniden açar (onay akışı cart-approval dosyasında). */
+  async function reopen(who: Who): Promise<void> {
+    await businessRows(
+      who.buyer.businessId,
+      `update carts set status = 'open', submitted_by_user_id = null, submitted_at = null
+        where branch_id = $1`,
+      [who.branchId],
+    );
+  }
+
+  it('F4.3a-APR onay kuralı: every_order onaya düşer (F4.2a 202, sipariş yok); eşiğe eşit doğrudan, eşik üstü onaya (US-041 AC4)', async () => {
     const who = await readyBuyer('every_order');
+    // K1 = A (F4.2a): onay yetkisi olmayan gönderen (Satın Alma Sorumlusu).
+    const purchaser = await w.branchMember(who, 'buyer_purchaser');
     const item = await w.connectedProduct(who, { at: NOW, price: '10' });
     await put(who, item.product.caseId, '2');
-    const every = await submit(who);
-    expect(every.status).toBe(409);
-    expect(every.body).toMatchObject({ code: 'CART_APPROVAL_REQUIRED' });
+    const every = await submit(who, undefined, undefined, who.branchId, purchaser.userId);
+    expect(every.status).toBe(202);
+    expect(every.body).toEqual({ status: 'pending_approval' });
     expect(await cartPackagings(who)).toEqual([item.product.caseId]);
     expect(await buyerOrders(who)).toEqual([]);
+    await reopen(who);
 
     await businessRows(
       who.buyer.businessId,
       `update branches set approval_rule = 'above_amount', approval_threshold = 19.99 where id = $1`,
       [who.branchId],
     );
-    const above = await submit(who);
-    expect(above.status).toBe(409);
+    const above = await submit(who, undefined, undefined, who.branchId, purchaser.userId);
+    expect(above.status).toBe(202);
+    await reopen(who);
 
     await businessRows(
       who.buyer.businessId,
       'update branches set approval_threshold = 20 where id = $1',
       [who.branchId],
     );
-    expect((await ok(who)).orders).toHaveLength(1);
+    expect((await ok(who, undefined, undefined, purchaser.userId)).orders).toHaveLength(1);
   });
 
   it('F4.3a-APR karışık para birimi (M3 = A): none doğrudan gönderir; above_amount onaya düşer', async () => {
     const who = await readyBuyer();
+    const purchaser = await w.branchMember(who, 'buyer_purchaser');
     const azn = await w.connectedProduct(who, { at: NOW, price: '10' });
     const other = await w.connectedProduct(who, { at: NOW, price: '1' });
     await platformRows(
@@ -462,17 +483,17 @@ describe('F4.3a sepet gönderimi ve bölünme (entegrasyon)', () => {
       `update branches set approval_rule = 'above_amount', approval_threshold = 1000 where id = $1`,
       [who.branchId],
     );
-    const mixed = await submit(who);
-    expect(mixed.status).toBe(409);
-    expect(mixed.body).toMatchObject({ code: 'CART_APPROVAL_REQUIRED' });
+    const mixed = await submit(who, undefined, undefined, who.branchId, purchaser.userId);
+    expect(mixed.status).toBe(202);
     expect(await buyerOrders(who)).toEqual([]);
+    await reopen(who);
 
     await businessRows(
       who.buyer.businessId,
       `update branches set approval_rule = 'none', approval_threshold = null where id = $1`,
       [who.branchId],
     );
-    const result = await ok(who);
+    const result = await ok(who, undefined, undefined, purchaser.userId);
     expect(result.orders.map((order) => order.total.currency).sort()).toEqual(['AZN', 'XMC']);
   });
 

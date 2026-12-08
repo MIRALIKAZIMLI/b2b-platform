@@ -21,6 +21,8 @@ export const NOTIFICATION_TYPES = [
   'brand_request_approved',
   'brand_request_rejected',
   'order_submitted',
+  'cart_approval_requested',
+  'cart_returned',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -123,6 +125,13 @@ const brandDecidedPayload = z.object({
 });
 
 /** F4.3a: yeni sipariş (satıcıdaki `orders.approve` izinli üye). */
+const cartApprovalPayload = z.object({
+  cartId: z.uuid(),
+  buyerId: z.uuid(),
+  branchId: z.uuid(),
+  userId: z.uuid(),
+});
+
 const orderSubmittedPayload = z.object({
   orderId: z.uuid(),
   sellerId: z.uuid(),
@@ -308,6 +317,40 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
           businessId: event.sellerId,
           type: 'order_submitted',
           subjectId: event.orderId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F4.2a (US-041 AC1, US-054): şube onaylayıcısına; konu şube kimliği (uygulama o şubenin
+    // sepetini açar). Tutar ve gönderen adı bildirime girmez.
+    'cart.approval_requested',
+    (payload: unknown): NotificationIntent[] => {
+      const event = cartApprovalPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'cart_approval_requested',
+          subjectId: event.branchId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F4.2a (US-041 AC3, US-054): onaya gönderene; konu şube kimliği. Not metni bildirime girmez,
+    // uygulama sepeti açınca görünür.
+    'cart.returned',
+    (payload: unknown): NotificationIntent[] => {
+      const event = cartApprovalPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'cart_returned',
+          subjectId: event.branchId,
           params: {},
         },
       ];

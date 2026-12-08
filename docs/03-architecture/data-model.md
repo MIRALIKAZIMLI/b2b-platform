@@ -950,7 +950,23 @@ DEFINER fonksiyonları (migrator sahipli, `connection_assert_buyer_caller`, `sea
 
 Arşiv ve silme (R40, R52): `businesses_archived_clear_carts` tetikleyicisi (favori deseni) arşivlenen perakendecinin kalemlerini ve sepetlerini siler; `business_purge_rows` sepet tablolarını şubelerden önce siler. Kullanıcı kararı S7 = A: `cart.edit`, `cart.submit`, `cart.approve`, `orders.cancel_own`, `orders.confirm_delivery` `all` kapsamı da alır; migration perakendeci İşletme Admini şablonuna ve var olan admin rollerine `all` ile ekler, rol `permissions_version` artar.
 
-#### `cart_approvals` (T) — `cart_id`, `buyer_id`, `action (submitted/approved/returned)`, `user_id`, `note`, `order_ids uuid[]`
+#### `cart_approvals` (T: `buyer_id`)
+
+| Alan | Tip | Kısıt | Not |
+| --- | --- | --- | --- |
+| id | uuid | PK | UUIDv7 |
+| cart_id | uuid | bileşik FK `(cart_id, buyer_id)` → `carts`, ON DELETE CASCADE | |
+| buyer_id | uuid | | |
+| branch_id | uuid | bileşik FK `(buyer_id, branch_id)` → `branches (business_id, id)` | |
+| action | text | `submitted` / `approved` / `returned` | |
+| user_id | uuid | FK users | İşlemi yapan |
+| note | text | null, ≤ 500 | Yalnız `returned` |
+| order_ids | uuid[] | default `{}` | `approved`: oluşan siparişler |
+| created_at | timestamptz | | `Clock` |
+
+İndeks: `(cart_id, created_at)`.
+
+**F4.2a (`0050_cart_approvals.sql`; US-041, SF-04, state-machines §6, R50).** RLS ENABLE + FORCE, `rls:T`: `cart_approvals_tenant` (FOR ALL, `buyer_id = app.business_id`), `cart_approvals_platform_select` (platform yalnız okur), yalnız migrator'a `*_definer_select` ve `*_definer_archive`. Toptancıya politika yok. `app_user`: SELECT + INSERT (yalnız ekleme; UPDATE / DELETE yok). Sepet silinince (0048 arşiv tetikleyicisi, `business_purge_rows`) cascade ile silinir; fonksiyonlar değişmez. `carts` kolon eki yok: `submitted_by_user_id`, `submitted_at` onaya gönderimde dolar, onay ve geri göndermede silinir; `return_note` geri göndermede yazılır, sonraki gönderimde silinir. Onay bildiriminin alıcıları (US-054) aynı işletmenin aktif üyelerinden rolünde `cart.approve` kapsamı `all` olanlar ve `branch` olup bu şubeye bağlı olanlar (gönderen hariç); kiracı bağlamında `memberships` + `role_permissions` okunur, DEFINER gerekmez.
 
 ### 4.12 `orders`
 

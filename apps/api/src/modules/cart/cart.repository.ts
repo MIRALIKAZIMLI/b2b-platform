@@ -3,14 +3,23 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
+import { memberships, rolePermissions } from '../access';
 import { type BranchApprovalRule, branches, businesses } from '../businesses';
 import { users } from '../identity';
-import { cartItems, carts } from './cart.schema';
+import { type CartApprovalAction, cartApprovals, cartItems, carts } from './cart.schema';
 
 export interface CartRow {
   readonly id: string;
   readonly branchId: string;
   readonly status: 'open' | 'pending_approval';
+}
+
+/** F4.2a: okumada onay bilgisi (gönderen, zaman, geri gönderme notu). */
+export interface CartReadRow extends CartRow {
+  readonly submittedByUserId: string | null;
+  readonly submittedByName: string | null;
+  readonly submittedAt: Date | null;
+  readonly returnNote: string | null;
 }
 
 export interface CartItemRow {
@@ -135,13 +144,133 @@ export class CartRepository {
       .where(and(eq(cartItems.cartId, cartId), inArray(cartItems.id, [...itemIds])));
   }
 
-  async findCartTx(tx: Tx, branchId: string): Promise<CartRow | undefined> {
+  async findCartTx(tx: Tx, branchId: string): Promise<CartReadRow | undefined> {
     const rows = await tx
-      .select({ id: carts.id, branchId: carts.branchId, status: carts.status })
+      .select({
+        id: carts.id,
+        branchId: carts.branchId,
+        status: carts.status,
+        submittedByUserId: carts.submittedByUserId,
+        submittedByName: users.fullName,
+        submittedAt: carts.submittedAt,
+        returnNote: carts.returnNote,
+      })
       .from(carts)
+      .leftJoin(users, eq(users.id, carts.submittedByUserId))
       .where(eq(carts.branchId, branchId));
     const row = rows[0];
     return row === undefined ? undefined : { ...row, status: row.status as CartRow['status'] };
+  }
+
+  /**
+   * F4.2a: sepet durumu (yalnız `CartStateMachine` sonucuyla çağrılır). Onaya gönderimde gönderen
+   * ve zaman yazılır, not silinir; geri göndermede not yazılır; onayda gönderen/zaman/not silinir.
+   */
+  async setStatusTx(
+    tx: Tx,
+    cartId: string,
+    input: {
+      status: CartRow['status'];
+      submittedByUserId: string | null;
+      submittedAt: Date | null;
+      returnNote: string | null;
+      now: Date;
+    },
+  ): Promise<void> {
+    await tx
+      .update(carts)
+      .set({
+        status: input.status,
+        submittedByUserId: input.submittedByUserId,
+        submittedAt: input.submittedAt,
+        returnNote: input.returnNote,
+        updatedAt: input.now,
+      })
+      .where(eq(carts.id, cartId));
+  }
+
+  /** Gönderilen (doğrudan gönderim) sepette eski geri gönderme notu silinir. */
+  async clearReturnNoteTx(tx: Tx, cartId: string, now: Date): Promise<void> {
+    await tx
+      .update(carts)
+      .set({ returnNote: null, updatedAt: now })
+      .where(and(eq(carts.id, cartId), sql`${carts.returnNote} is not null`));
+  }
+
+  /** F4.2a: onay geçmişi satırı (yalnız ekleme). */
+  async insertApprovalTx(
+    tx: Tx,
+    input: {
+      id: string;
+      cartId: string;
+      buyerId: string;
+      branchId: string;
+      action: CartApprovalAction;
+      userId: string;
+      note: string | null;
+      orderIds: readonly string[];
+      now: Date;
+    },
+  ): Promise<void> {
+    await tx.insert(cartApprovals).values({
+      id: input.id,
+      cartId: input.cartId,
+      buyerId: input.buyerId,
+      branchId: input.branchId,
+      action: input.action,
+      userId: input.userId,
+      note: input.note,
+      orderIds: [...input.orderIds],
+      createdAt: input.now,
+    });
+  }
+
+  /**
+   * F4.2a (US-041 AC1, US-054, R50): şubenin onaylayıcıları: işletmenin aktif üyelerinden rolünde
+   * `cart.approve` `all` kapsamlı olanlar ve `branch` kapsamlı olup bu şubeye bağlı olanlar.
+   * Gönderen hariç. Yalnız kendi işletmesi (RLS).
+   */
+  async approverIdsTx(
+    tx: Tx,
+    buyerId: string,
+    branchId: string,
+    excludeUserId: string,
+  ): Promise<string[]> {
+    const rows = await tx
+      .selectDistinct({ userId: memberships.userId })
+      .from(memberships)
+      .innerJoin(
+        rolePermissions,
+        and(
+          eq(rolePermissions.roleId, memberships.roleId),
+          eq(rolePermissions.permissionCode, 'cart.approve'),
+        ),
+      )
+      .where(
+        and(
+          eq(memberships.businessId, buyerId),
+          eq(memberships.status, 'active'),
+          sql`${memberships.userId} <> ${excludeUserId}::uuid`,
+          sql`(${rolePermissions.scope} = 'all' or (${rolePermissions.scope} = 'branch' and ${memberships.branchId} = ${branchId}::uuid))`,
+        ),
+      )
+      .orderBy(asc(memberships.userId));
+    return rows.map((row) => row.userId);
+  }
+
+  /** Kullanıcı işletmenin hâlâ aktif üyesi mi (geri gönderme bildirimi, US-041 AC3). */
+  async isActiveMemberTx(tx: Tx, businessId: string, userId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.businessId, businessId),
+          eq(memberships.userId, userId),
+          eq(memberships.status, 'active'),
+        ),
+      );
+    return rows.length > 0;
   }
 
   /**

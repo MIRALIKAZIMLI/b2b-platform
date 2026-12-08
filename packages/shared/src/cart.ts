@@ -84,8 +84,16 @@ export interface CartGroupView {
 export interface CartView {
   readonly branchId: string;
   readonly status: CartStatus;
-  /** Gönderim/onay F4.2a'da; F4.1a'da her zaman false. */
+  /**
+   * F4.2a: gönderilecek grupların toplamı şube onay kuralına göre onaya düşüyor mu (onay bekleyen
+   * sepette `true`). Çağıranın kendi onay yetkisi (K1 = A) burada hesaba katılmaz.
+   */
   readonly approvalRequired: boolean;
+  /** F4.2a: onaya gönderen (yalnız `pending_approval`'da dolu). */
+  readonly submittedBy: { readonly userId: string; readonly name: string } | null;
+  readonly submittedAt: string | null;
+  /** F4.2a (US-041 AC3): şube admininin geri gönderme notu; sepet yeniden gönderilince silinir. */
+  readonly returnNote: string | null;
   readonly groups: readonly CartGroupView[];
 }
 

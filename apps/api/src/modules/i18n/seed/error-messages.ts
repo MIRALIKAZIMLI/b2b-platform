@@ -314,11 +314,6 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, ErrorMessageText>> = {
     ru: 'Корзина пуста.',
     tr: 'Sepet boş.',
   },
-  CART_APPROVAL_REQUIRED: {
-    az: 'Bu filialda sifariş filial admininin təsdiqi ilə göndərilir.',
-    ru: 'В этом филиале заказ отправляется после одобрения администратора филиала.',
-    tr: 'Bu şubede sipariş şube admininin onayıyla gönderilir.',
-  },
   BRANCH_ADDRESS_REQUIRED: {
     az: 'Sifariş göndərmək üçün filialın ünvanını daxil edin.',
     ru: 'Чтобы отправить заказ, укажите адрес филиала.',

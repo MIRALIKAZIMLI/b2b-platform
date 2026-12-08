@@ -71,6 +71,9 @@ const cartOf = (groups: Cart['groups'], status: Cart['status'] = 'open'): Cart =
   branchId: BRANCH_A,
   status,
   approvalRequired: false,
+  submittedBy: null,
+  submittedAt: null,
+  returnNote: null,
   groups,
 });
 

@@ -283,6 +283,35 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Müşteriden yeni sipariş geldi. Siparişi açıp onaylayabilirsiniz.',
     },
   },
+  // F4.2a (US-041 AC1, AC3; US-054). Taslak çeviri (AI); kullanıcı onayı bekliyor.
+  cart_approval_requested: {
+    az: {
+      title: 'Səbət təsdiq gözləyir',
+      body: 'Filialın səbəti təsdiqə göndərildi. Səbətə baxıb təsdiqləyə və ya geri qaytara bilərsiniz.',
+    },
+    ru: {
+      title: 'Корзина ждёт подтверждения',
+      body: 'Корзина филиала отправлена на подтверждение. Откройте её, чтобы подтвердить или вернуть.',
+    },
+    tr: {
+      title: 'Sepet onay bekliyor',
+      body: 'Şubenin sepeti onaya gönderildi. Sepeti açıp onaylayabilir veya geri gönderebilirsiniz.',
+    },
+  },
+  cart_returned: {
+    az: {
+      title: 'Səbət geri qaytarıldı',
+      body: 'Təsdiqə göndərdiyiniz səbət qeydlə geri qaytarıldı. Qeydi səbətdə görə bilərsiniz.',
+    },
+    ru: {
+      title: 'Корзина возвращена',
+      body: 'Корзина, отправленная вами на подтверждение, возвращена с комментарием. Он виден в корзине.',
+    },
+    tr: {
+      title: 'Sepet geri gönderildi',
+      body: 'Onaya gönderdiğiniz sepet notla geri gönderildi. Notu sepette görebilirsiniz.',
+    },
+  },
 };
 
 export interface NotificationsSeedResult {

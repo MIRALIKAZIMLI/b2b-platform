@@ -4586,8 +4586,11 @@ export interface paths {
          *     `skippedItems` ile döner ve sepette kalır. Fiyat gönderim anında yeniden hesaplanır; son
          *     görülenden farklı satırlar `priceChangedPackagingIds` ile bildirilir, gönderim durmaz.
          *     Şube onay kuralı gönderilecek grupların KDV dahil toplamıyla karşılaştırılır (`none` veya eşik
-         *     altı/eşit → doğrudan gönderim); onay gerekiyorsa F4.2a'ya kadar `409 CART_APPROVAL_REQUIRED`
-         *     (sepet değişmez; `202` F4.2a'da gelir).
+         *     altı/eşit → doğrudan gönderim; karışık para biriminde `above_amount` onaya düşer, M3 = A).
+         *     F4.2a (US-041 AC1): onay gerekiyorsa sipariş oluşmaz; sepet `pending_approval` olur, düzenlemeye
+         *     kapanır (yalnız onaylayıcı yazar) ve şubenin onaylayıcılarına (`cart.approve` `all` veya bu
+         *     şubeye `branch`; gönderen hariç) bildirim gider: `202 SubmitPending`. Kullanıcı kararı K1 = A:
+         *     gönderen bu şubede `cart.approve` yetkiliyse onay adımı atlanır, siparişler oluşur (`200`).
          */
         post: {
             parameters: {
@@ -4622,7 +4625,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["SubmitPending"];
+                    };
                 };
                 403: components["responses"]["Error"];
                 404: components["responses"]["Error"];
@@ -4645,7 +4650,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Şube admini onaylar ve gönderir (US-041) */
+        /**
+         * Şube admini onaylar ve gönderir (US-041)
+         * @description F4.2a (US-041 AC2; SF-04; R50, R55). İzin `cart.approve`; `branch` kapsamlı üye yalnız kendi
+         *     şubesi (başka şube ve şubesi boş üye `404`). `Idempotency-Key` **zorunlu** (yoksa `422
+         *     VALIDATION_FAILED`); aynı anahtarla tekrar aynı yanıt; eşzamanlı ikinci istek `409
+         *     IDEMPOTENCY_CONFLICT`. Sepet `pending_approval` değilse `409 INVALID_STATE_TRANSITION`.
+         *     Pasif şube `409 BRANCH_INACTIVE`; VÖEN ve şube adresi kuralları `/cart/submit` ile aynı. Onay
+         *     kuralı yeniden sorulmaz; bölünme `/cart/submit` ile aynı (fiyat onay anında yeniden
+         *     hesaplanır, `priceChangedPackagingIds`). Miktar düzeltmesi önceden `PUT /cart/items` ile
+         *     (onay bekleyen sepete yalnız onaylayıcı yazar). Sepet `open` olur; gönderilemeyen gruplar ve
+         *     sorunlu satırlar sepette kalır. Onaylayan kişi siparişlerin gönderen kullanıcısıdır.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4674,6 +4690,10 @@ export interface paths {
                         "application/json": components["schemas"]["SubmitResult"];
                     };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -4691,7 +4711,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Şube admini sepeti geri gönderir (US-041 AC3) */
+        /**
+         * Şube admini sepeti geri gönderir (US-041 AC3)
+         * @description F4.2a. İzin `cart.approve`; kapsam `/cart/approve` ile aynı. Not zorunlu (boşluk dışında en az
+         *     bir karakter, en çok 500; aksi `422 VALIDATION_FAILED`). Sepet `pending_approval` değilse `409
+         *     INVALID_STATE_TRANSITION`. Sepet `open` olur; not `Cart.returnNote`'ta görünür (sepet yeniden
+         *     gönderilince silinir). Onaya gönderene (hâlâ aktif üyeyse ve geri gönderen kendisi değilse)
+         *     bildirim gider; not metni bildirime girmez.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4711,13 +4738,19 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Geri gönderildi */
+                /** @description Geri gönderildi; güncel sepet */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Cart"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -8560,7 +8593,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "CART_APPROVAL_REQUIRED" | "BRANCH_ADDRESS_REQUIRED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "INTERNAL_ERROR";
         /** @example +994501234567 */
         PhoneE164: string;
         Voen: string;
@@ -9701,8 +9734,22 @@ export interface components {
             branchId: string;
             /** @enum {string} */
             status: "open" | "pending_approval";
-            /** @description Şube onayı F4.2a; F4.1a'da her zaman false. */
+            /**
+             * @description F4.2a: gönderilecek grupların toplamı şube onay kuralına göre onaya düşüyor (onay bekleyen
+             *     sepette `true`). Çağıranın kendi onay yetkisi (K1 = A) hesaba katılmaz; istemci düğme
+             *     metnini izinle seçer.
+             */
             approvalRequired: boolean;
+            /** @description F4.2a; onaya gönderen (yalnız `pending_approval`'da dolu). */
+            submittedBy: {
+                /** Format: uuid */
+                userId: string;
+                name: string;
+            } | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** @description F4.2a (US-041 AC3); şube admininin geri gönderme notu; sepet yeniden gönderilince silinir. */
+            returnNote: string | null;
             groups: {
                 /** Format: uuid */
                 sellerId: string;
@@ -9760,6 +9807,11 @@ export interface components {
                 userId: string;
                 name: string;
             };
+        };
+        /** @description F4.2a (US-041 AC1); sepet şube onayı bekliyor. */
+        SubmitPending: {
+            /** @enum {string} */
+            status: "pending_approval";
         };
         SubmitResult: {
             orders: {
