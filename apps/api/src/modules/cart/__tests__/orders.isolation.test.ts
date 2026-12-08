@@ -197,6 +197,49 @@ describe('F4.3a-ISO sipariş kiracı izolasyonu', () => {
     ).rejects.toMatchObject({ code: '42501' });
   });
 
+  it('F4.3a-ISO bu adımda geçiş kaydı (from_status dolu) yazılamaz; geçmişi olan siparişe satır eklenemez (guard)', async () => {
+    const fakeTransition = (businessId: string, actorUserId: string, from: string) =>
+      asApp({ businessId }, (c) =>
+        c.query(
+          `insert into order_status_history (id, order_id, seller_id, buyer_id, from_status,
+             to_status, actor_user_id, actor_type, created_at)
+           values ($1, $2, $3, $4, $5, 'submitted', $6, 'user', now())`,
+          [
+            randomUUID(),
+            orderId,
+            seller.seller.businessId,
+            who.buyer.businessId,
+            from,
+            actorUserId,
+          ],
+        ),
+      );
+    await expect(
+      fakeTransition(seller.seller.businessId, seller.seller.admin.userId, 'approved'),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      fakeTransition(who.buyer.businessId, who.buyer.admin.userId, 'approved'),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      asApp({ businessId: who.buyer.businessId }, (c) =>
+        c.query(
+          `insert into order_items (id, order_id, seller_id, buyer_id, variant_id, packaging_id,
+             name_snapshot, unit_code, base_qty_per_unit, qty_ordered, unit_price, base_unit_price,
+             price_source, line_total, vat_rate, vat_included, created_at)
+           values ($1, $2, $3, $4, $5, $6, '{}', 'XCT', 24, 1, 1, 1, 'price_list', 1, 18, true, now())`,
+          [
+            randomUUID(),
+            orderId,
+            seller.seller.businessId,
+            who.buyer.businessId,
+            seller.product.variantId,
+            seller.product.caseId,
+          ],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+
   it('F4.3a-ISO numara sayacı perakendeciye kapalı; bağlantısız toptancı için numara alınamaz', async () => {
     const visible = await asApp({ businessId: who.buyer.businessId }, (c) =>
       c.query('select count(*)::text as n from seller_sequences where seller_id = $1', [

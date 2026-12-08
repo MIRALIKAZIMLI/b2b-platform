@@ -303,7 +303,7 @@ CREATE TRIGGER "orders_guard"
   BEFORE INSERT OR UPDATE ON "orders"
   FOR EACH ROW EXECUTE FUNCTION "orders_guard"();
 --> statement-breakpoint
--- Satır: yalnız alıcı, yalnız kendi `submitted` siparişine; ambalaj satırın varyantına ait.
+-- Satır: yalnız alıcı, yalnız kendi `submitted` ve geçmişi yazılmamış siparişine; ambalaj satırın varyantına ait.
 CREATE FUNCTION "order_items_guard"() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = pg_catalog, public, pg_temp
@@ -318,6 +318,10 @@ BEGIN
                   WHERE o.id = NEW.order_id AND o.buyer_id = NEW.buyer_id
                     AND o.status = 'submitted') THEN
     RAISE EXCEPTION 'order_items: satır yalnız submitted siparişe eklenir' USING ERRCODE = '23514';
+  END IF;
+  -- Satırlar ve toplam tek işlemde (R43/R46): durum geçmişi yazıldıktan sonra satır eklenmez.
+  IF EXISTS (SELECT 1 FROM public.order_status_history h WHERE h.order_id = NEW.order_id) THEN
+    RAISE EXCEPTION 'order_items: geçmişi olan siparişe satır eklenmez' USING ERRCODE = '23514';
   END IF;
   IF NEW.qty_approved IS NOT NULL OR NEW.lot_no IS NOT NULL OR NEW.expiry_date IS NOT NULL THEN
     RAISE EXCEPTION 'order_items: onay alanları eklemede boş olmalı' USING ERRCODE = '23514';
@@ -369,7 +373,7 @@ CREATE TRIGGER "order_items_packaging_guard"
   FOR EACH ROW EXECUTE FUNCTION "order_items_packaging_guard"();
 --> statement-breakpoint
 -- Durum geçmişi: `to_status` siparişin güncel durumu; ilk satır (`from_status` null) yalnız alıcının
--- `submitted` kaydı ve sipariş başına bir kez. Sonraki geçişlerin taraf kuralı F4.4a/F4.5'te.
+-- `submitted` kaydı ve sipariş başına bir kez. `from_status` dolu kayıt reddedilir (F4.4a/F4.5 açar).
 CREATE FUNCTION "order_status_history_guard"() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = pg_catalog, public, pg_temp
@@ -391,8 +395,9 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.order_status_history h WHERE h.order_id = NEW.order_id) THEN
       RAISE EXCEPTION 'order_status_history: ilk kayıt bir kez yazılır' USING ERRCODE = '23514';
     END IF;
-  ELSIF NEW.from_status = NEW.to_status THEN
-    RAISE EXCEPTION 'order_status_history: geçiş durum değiştirmeli' USING ERRCODE = '23514';
+  ELSE
+    -- Bu adımda geçiş yok; geçişler F4.4a/F4.5'te kendi taraf kuralıyla açılır.
+    RAISE EXCEPTION 'order_status_history: geçiş kaydı bu adımda yazılamaz' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END;
