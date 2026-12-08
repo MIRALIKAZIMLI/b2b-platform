@@ -4853,7 +4853,21 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tam veya kısmi onay (US-043) */
+        /**
+         * Tam veya kısmi onay (US-043)
+         * @description F4.4a (US-043 AC1–AC2, AC4; US-039 AC2, AC5; SF-05). İzin `orders.approve` (satıcı). Başka
+         *     işletmenin siparişi `404`. `Idempotency-Key` **zorunlu** (yoksa `422 VALIDATION_FAILED`). Salt-okunur
+         *     abonelik `403 SUBSCRIPTION_READ_ONLY`. Yalnız `submitted` sipariş; değilse `409 INVALID_STATE_TRANSITION`.
+         *     Varsayılan depo yoksa `409 INVALID_STATE_TRANSITION` (`reason: no_default_warehouse`).
+         *     `lines` yoksa tüm satırlar istenen miktarla onaylanır; verilmeyen satır da istenen miktarla.
+         *     İstenenden fazla miktar `422 ORDER_QTY_INCREASE_NOT_ALLOWED`; değişen ve 0 olmayan miktar ambalajın
+         *     sipariş katı değilse `422 QTY_NOT_MULTIPLE`; tüm satırlar 0 ise `422 ORDER_EMPTY_USE_REJECT`.
+         *     Kullanıcı kararı K1 = A: en az sipariş miktarı/tutarı onayda denetlenmez. Değişen satır
+         *     `order_item_changes`'a yazılır; birim fiyat ve indirimler sabit kalır, toplamlar onaylanan miktarla
+         *     yeniden hesaplanır. `quantity` stok modunda varsayılan depodan rezervasyon yapılır; yetmezse hiçbir şey
+         *     yazılmaz: `409 STOCK_INSUFFICIENT` (`details.lines[]`: `itemId`, `availableQty` satış biriminde).
+         *     Bildirim `order_approved` ya da `order_approved_with_changes` (gönderen + şubenin onaylayıcıları).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4869,11 +4883,12 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        /** @description Boşsa tüm satırlar istenen miktarla onaylanır */
+                        /** @description Boşsa tüm satırlar istenen miktarla onaylanır; `itemId` tekrar edemez */
                         lines?: {
                             /** Format: uuid */
                             itemId: string;
                             qtyApproved: components["schemas"]["Decimal"];
+                            /** @description Yalnız değişen satırda saklanır */
                             reason?: string;
                             lotNo?: string;
                             /** Format: date */
@@ -4888,8 +4903,12 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["OrderDecisionResult"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
                 409: components["responses"]["Error"];
                 422: components["responses"]["Error"];
             };
@@ -4909,7 +4928,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reddet (US-043) */
+        /**
+         * Reddet (US-043)
+         * @description F4.4a (US-043 AC3). İzin `orders.approve`. Gerekçe zorunlu (kırpılmış 1–500; değilse `422
+         *     VALIDATION_FAILED`). Yalnız `submitted`; değilse `409 INVALID_STATE_TRANSITION`. Rezervasyon yoktur
+         *     (onaydan önce). Salt-okunur abonelik red yapabilir (F4.4a T3). Bildirim `order_rejected`.
+         *     Idempotency-Key gerekmez (ikinci çağrı `409`).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4934,8 +4959,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["OrderDecisionResult"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -4998,7 +5029,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hazırlanıyor (US-043 AC5) */
+        /**
+         * Hazırlanıyor (US-043 AC5)
+         * @description F4.4a (US-043 AC5). İzin `orders.prepare`; `warehouse` kapsamlı üye yalnız siparişin
+         *     `fulfillment_warehouse_id` deposu (başka depo `404`). Yalnız `approved → preparing`; değilse
+         *     `409 INVALID_STATE_TRANSITION`. Bildirim yok (F4 spesifikasyonu).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5017,8 +5053,13 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["OrderDecisionResult"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -9807,6 +9848,20 @@ export interface components {
                 userId: string;
                 name: string;
             };
+        };
+        /** @description F4.4a; onay, red ve hazırlık yanıtı. Tutarlar onaylanan miktarla. */
+        OrderDecisionResult: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @enum {string} */
+            status: "approved" | "rejected" | "preparing";
+            currency: components["schemas"]["CurrencyCode"];
+            subtotal: components["schemas"]["Decimal"];
+            discountTotal: components["schemas"]["Decimal"];
+            vatTotal: components["schemas"]["Decimal"];
+            total: components["schemas"]["Decimal"];
+            changedItemIds: string[];
         };
         /** @description F4.2a (US-041 AC1); sepet şube onayı bekliyor. */
         SubmitPending: {
