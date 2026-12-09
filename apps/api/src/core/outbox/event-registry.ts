@@ -83,6 +83,24 @@ export const OUTBOX_EVENTS = {
     queue: 'notifications',
     fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
   },
+  // F4.4a (US-043 AC1–AC2, US-054 "Sipariş onaylandı / düzenlendi"): siparişi gönderen + şube
+  // onaylayıcılarının her biri için bir olay. `outcome` tam / kısmi onay (değişiklik özeti).
+  'order.approved': {
+    queue: 'notifications',
+    fields: {
+      orderId: 'id',
+      sellerId: 'id',
+      buyerId: 'id',
+      userId: 'id',
+      outcome: ['full', 'partial'],
+    },
+  },
+  // F4.4a (US-043 AC3, US-054 "Sipariş reddedildi"): alıcılar onayla aynı. Gerekçe yüke girmez
+  // (serbest metin; ADR-0010 §3), uygulama siparişi açınca görünür.
+  'order.rejected': {
+    queue: 'notifications',
+    fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
+  },
   // F4.2a (US-041 AC1, US-054 "Sepet onaya gönderildi"): onay bekleyen sepet; şubenin her
   // onaylayıcısı (`cart.approve` `all` veya bu şubeye `branch`; gönderen hariç) için bir olay.
   'cart.approval_requested': {

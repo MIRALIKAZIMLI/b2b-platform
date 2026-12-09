@@ -6,7 +6,50 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
 import { connections } from '../connections';
 import type { DeliverySnapshot, OrderDraft, OrderDraftItem } from './order-draft';
-import { orderItems, orders, orderStatusHistory } from './orders.schema';
+import { orderItemChanges, orderItems, orders, orderStatusHistory } from './orders.schema';
+
+/** F4.4a: satıcının karar verdiği sipariş (satır `FOR UPDATE` kilitli). */
+export interface DecisionOrderRow {
+  readonly id: string;
+  readonly number: string;
+  readonly sellerId: string;
+  readonly buyerId: string;
+  readonly status: OrderStatus;
+  readonly currencyCode: string;
+  readonly subtotal: string;
+  readonly discountTotal: string;
+  readonly vatTotal: string;
+  readonly total: string;
+  readonly fulfillmentWarehouseId: string | null;
+}
+
+/** F4.4a: onaydaki satır + ambalajın bugünkü sipariş katı (satıcının kendi kuralı). */
+export interface ApprovalItemRow {
+  readonly id: string;
+  readonly variantId: string;
+  readonly baseQtyPerUnit: string;
+  readonly qtyOrdered: string;
+  readonly unitPrice: string;
+  readonly baseUnitPrice: string;
+  readonly vatRate: string;
+  readonly vatIncluded: boolean;
+  readonly orderMultiple: string;
+}
+
+export interface ApprovedItemWrite {
+  readonly id: string;
+  readonly qtyApproved: string;
+  readonly lotNo: string | null;
+  readonly expiryDate: string | null;
+}
+
+export interface ItemChangeWrite {
+  readonly id: string;
+  readonly orderItemId: string;
+  readonly oldQty: string;
+  readonly newQty: string;
+  readonly reason: string | null;
+}
 
 export interface ActiveConnectionRow {
   readonly id: string;
@@ -189,5 +232,149 @@ export class OrdersRepository {
       .groupBy(orders.sellerId);
     for (const row of rows) result.set(row.sellerId, row.total);
     return result;
+  }
+
+  /**
+   * F4.4a (R55, SF-05): satıcının siparişi `FOR UPDATE` kilitlenir; eşzamanlı ikinci karar
+   * birincinin bitmesini bekler ve güncel durumu görür. Başka satıcının / alıcının siparişi yok.
+   */
+  async lockSellerOrderTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+  ): Promise<DecisionOrderRow | undefined> {
+    const rows = await tx
+      .select({
+        id: orders.id,
+        number: orders.number,
+        sellerId: orders.sellerId,
+        buyerId: orders.buyerId,
+        status: orders.status,
+        currencyCode: orders.currencyCode,
+        subtotal: orders.subtotal,
+        discountTotal: orders.discountTotal,
+        vatTotal: orders.vatTotal,
+        total: orders.total,
+        fulfillmentWarehouseId: orders.fulfillmentWarehouseId,
+      })
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.sellerId, sellerId)))
+      .for('update');
+    const row = rows[0];
+    return row === undefined ? undefined : { ...row, status: row.status as OrderStatus };
+  }
+
+  /** F4.4a: siparişin satırları + ambalajın sipariş katı (tek sorgu; R54). */
+  async approvalItemsTx(tx: Tx, sellerId: string, orderId: string): Promise<ApprovalItemRow[]> {
+    const result = await tx.execute<{
+      id: string;
+      variant_id: string;
+      base_qty_per_unit: string;
+      qty_ordered: string;
+      unit_price: string;
+      base_unit_price: string;
+      vat_rate: string;
+      vat_included: boolean;
+      order_multiple: string;
+    }>(
+      sql`select i.id, i.variant_id, i.base_qty_per_unit::text, i.qty_ordered::text,
+                 i.unit_price::text, i.base_unit_price::text, i.vat_rate::text, i.vat_included,
+                 pk.order_multiple::text
+            from order_items i
+            join product_packaging pk on pk.id = i.packaging_id and pk.seller_id = i.seller_id
+           where i.order_id = ${orderId}::uuid and i.seller_id = ${sellerId}
+           order by i.created_at, i.id`,
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      variantId: row.variant_id,
+      baseQtyPerUnit: row.base_qty_per_unit,
+      qtyOrdered: row.qty_ordered,
+      unitPrice: row.unit_price,
+      baseUnitPrice: row.base_unit_price,
+      vatRate: row.vat_rate,
+      vatIncluded: row.vat_included,
+      orderMultiple: row.order_multiple,
+    }));
+  }
+
+  /** F4.4a: onaylanan miktar, lot ve SKT tek ifadede (satır başına sorgu yok). */
+  async writeApprovedItemsTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+    items: readonly ApprovedItemWrite[],
+  ): Promise<void> {
+    if (items.length === 0) return;
+    // Değerler JSON olarak tek parametrede (metin birleştirme yok; lot numarası serbest metin).
+    await tx.execute(
+      sql`update order_items i
+             set qty_approved = v."qtyApproved",
+                 lot_no = v."lotNo",
+                 expiry_date = v."expiryDate"
+            from jsonb_to_recordset(${JSON.stringify(items)}::jsonb)
+                 as v(id uuid, "qtyApproved" numeric, "lotNo" text, "expiryDate" date)
+           where i.id = v.id and i.order_id = ${orderId}::uuid and i.seller_id = ${sellerId}`,
+    );
+  }
+
+  async insertChangesTx(
+    tx: Tx,
+    input: {
+      orderId: string;
+      sellerId: string;
+      buyerId: string;
+      userId: string;
+      changes: readonly ItemChangeWrite[];
+      now: Date;
+    },
+  ): Promise<void> {
+    if (input.changes.length === 0) return;
+    await tx.insert(orderItemChanges).values(
+      input.changes.map((change) => ({
+        id: change.id,
+        orderItemId: change.orderItemId,
+        orderId: input.orderId,
+        sellerId: input.sellerId,
+        buyerId: input.buyerId,
+        oldQty: change.oldQty,
+        newQty: change.newQty,
+        reason: change.reason,
+        userId: input.userId,
+        createdAt: input.now,
+      })),
+    );
+  }
+
+  /** F4.4a: satıcı kararı (onay / red / hazırlık); guard geçişin kolonlarını ayrıca denetler. */
+  async updateDecisionTx(
+    tx: Tx,
+    orderId: string,
+    patch: {
+      status: OrderStatus;
+      approvedAt?: Date;
+      sellerDecidedByUserId?: string;
+      rejectReason?: string;
+      fulfillmentWarehouseId?: string | null;
+      subtotal?: string;
+      discountTotal?: string;
+      vatTotal?: string;
+      total?: string;
+      now: Date;
+    },
+  ): Promise<void> {
+    const { now, ...rest } = patch;
+    await tx
+      .update(orders)
+      .set({ ...rest, updatedAt: now })
+      .where(eq(orders.id, orderId));
+  }
+
+  /** US-054 "Sipariş onaylandı / düzenlendi / reddedildi": gönderen + şube onaylayıcıları. */
+  async decisionRecipientsTx(tx: Tx, orderId: string): Promise<string[]> {
+    const rows = await tx.execute<{ user_id: string }>(
+      sql`select user_id from order_decision_recipients(${orderId}::uuid)`,
+    );
+    return rows.rows.map((row) => row.user_id);
   }
 }

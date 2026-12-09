@@ -210,6 +210,9 @@ describe('F1.11 bildirim uç noktaları (entegrasyon)', () => {
       order_submitted: true,
       cart_approval_requested: true,
       cart_returned: true,
+      order_approved: true,
+      order_approved_with_changes: true,
+      order_rejected: true,
     });
     expect(unknown.status).toBe(422);
     const stored = await withUserTx({ userId: a.id }, (tx) => repo.pushEnabled(tx, 'test'));

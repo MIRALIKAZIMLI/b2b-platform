@@ -184,3 +184,36 @@ describe('şube onayı bildirimleri (F4.2a)', () => {
     ).toThrow();
   });
 });
+
+describe('toptancı kararı bildirimleri (F4.4a)', () => {
+  const base = {
+    orderId: randomUUID(),
+    sellerId: randomUUID(),
+    buyerId: randomUUID(),
+    userId: randomUUID(),
+  };
+
+  it('F4.4a-AC2 tam onay, kısmi onay ve red: perakendeci alıcısına, konu sipariş; az/ru/tr şablon', () => {
+    for (const [event, payload, type] of [
+      ['order.approved', { ...base, outcome: 'full' }, 'order_approved'],
+      ['order.approved', { ...base, outcome: 'partial' }, 'order_approved_with_changes'],
+      ['order.rejected', base, 'order_rejected'],
+    ] as const) {
+      expect(intentsForEvent(event, payload)).toEqual([
+        {
+          userId: base.userId,
+          businessId: base.buyerId,
+          type,
+          subjectId: base.orderId,
+          params: {},
+        },
+      ]);
+      expect(NOTIFICATION_EVENT_TYPES).toContain(event);
+      expect(Object.keys(NOTIFICATION_TEMPLATES[type] ?? {}).sort()).toEqual(['az', 'ru', 'tr']);
+    }
+  });
+
+  it('F4.4a-AC3 onay yükünde bilinmeyen sonuç kodu reddedilir', () => {
+    expect(() => intentsForEvent('order.approved', { ...base, outcome: 'x' })).toThrow();
+  });
+});

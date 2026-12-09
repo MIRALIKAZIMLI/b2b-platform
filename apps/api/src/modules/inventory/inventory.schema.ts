@@ -74,7 +74,7 @@ export const stockMovements = pgTable(
   },
   (table) => [
     check('stock_movements_type_check', sql`${table.type} in (${inList(STOCK_MOVEMENT_TYPES)})`),
-    // Elle yazılan türlerin delta kuralı (F3.11a); rezervasyon türleri F4.4'te ayrıca kısıtlanır.
+    // Elle yazılan türlerin delta kuralı (F3.11a).
     // Sayımda fark 0 yalnız satırın ilk sayımında yazılır (servis; "sayıldı" kaydı, S2).
     check(
       'stock_movements_receipt_check',
@@ -83,6 +83,19 @@ export const stockMovements = pgTable(
     check(
       'stock_movements_adjustment_check',
       sql`${table.type} <> 'adjustment' or ${table.reservedDelta} = 0`,
+    ),
+    // F4.4a (R47): rezervasyon türleri yalnız siparişe bağlı ve kendi delta kuralıyla.
+    check(
+      'stock_movements_reserve_check',
+      sql`${table.type} <> 'reserve' or (${table.onHandDelta} = 0 and ${table.reservedDelta} > 0 and ${table.orderId} is not null)`,
+    ),
+    check(
+      'stock_movements_release_check',
+      sql`${table.type} <> 'release' or (${table.onHandDelta} = 0 and ${table.reservedDelta} < 0 and ${table.orderId} is not null)`,
+    ),
+    check(
+      'stock_movements_ship_check',
+      sql`${table.type} <> 'ship' or (${table.onHandDelta} < 0 and ${table.reservedDelta} = ${table.onHandDelta} and ${table.orderId} is not null)`,
     ),
     check(
       'stock_movements_lot_no_check',
@@ -99,5 +112,9 @@ export const stockMovements = pgTable(
       table.createdAt,
     ),
     index('stock_movements_seller_created_idx').on(table.sellerId, table.createdAt, table.id),
+    // F4.4a (R48): geri bırakma ve sevk siparişin kendi hareketlerini okur.
+    index('stock_movements_order_idx')
+      .on(table.sellerId, table.orderId)
+      .where(sql`${table.orderId} is not null`),
   ],
 );

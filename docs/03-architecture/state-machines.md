@@ -89,6 +89,8 @@ stateDiagram-v2
 | delivered_pending_confirmation → disputed | Alıcı, `orders.confirm_delivery` | Tür ve açıklama | `disputes` (`open`); olay `order.disputed` |
 | disputed → delivered | Satıcı, `orders.resolve_dispute` | Çözüm notu | Kabulde satır miktarları düzeltilir; `delivered_at`; cari borç düzeltilmiş tutarla; olay `order.delivered` |
 
+**Not — F4.4a (`0051_order_approval.sql`):** `submitted → approved`, `submitted → rejected` ve `approved → preparing` hem `OrderStateMachine` hem veritabanı (`orders_guard`, `order_status_history_guard`) tarafından zorlanır; her geçiş aynı işlemde `order_status_history`'ye satıcı kullanıcısı adına yazılır. Onayda en az sipariş miktarı/tutarı denetlenmez (kullanıcı kararı K1 = A); yalnız "artırma yok" ve sipariş katı. Stok modu `quantity` değilse rezervasyon yapılmaz; mod sonradan değişse de `release`/`ship` siparişin kendi rezervasyonuna bakar (S6 = A). Salt-okunur abonelik yalnız onayı engeller (red ve hazırlık açık).
+
 **Not — "Ödendi" durumu yok:** Analiz raporundaki taslak diyagramda yer alan "Ödendi · Kapandı" durumu bu modelde yoktur. Tahsilatlar sipariş bazında değil, satıcı–alıcı çiftinin carisinde tutulur (bir ödeme birden fazla siparişi kapatabilir). 📌 VARSAYIM: MVP'de tahsilatın siparişlere dağıtımı yapılmaz; vade ve yaşlandırma, cari hareketlerinden en eski borç ilk kapanır (FIFO) kuralıyla raporda hesaplanır.
 
 ## 4. Teslimat (`deliveries.status`)

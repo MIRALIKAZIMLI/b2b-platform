@@ -3,14 +3,39 @@
 // taslaktan aynen yazılır (hesap `cart` modülünde, istemciden değil); durum `OrderStateMachine`
 // başlangıcı; her sipariş bir `order_status_history` satırı ve satıcıdaki her alıcı için bir
 // `order.submitted` olayı yazar (US-054 "Yeni sipariş"; yükte yalnız kimlik, R53).
+//
+// F4.4a (US-043, US-039 AC2–AC5, SF-05; R44, R46–R49, R55): toptancı onayı (tam / kısmi), red,
+// hazırlık. Sipariş `FOR UPDATE` kilitlenir; geçiş `OrderStateMachine`; miktarlı modda varsayılan
+// depodan rezervasyon (S3 = A) `StockService` ile, aynı işlemde. Toptancı yalnız azaltır; fiyat,
+// kademe ve indirim yüzdesi değişmez (T1). K1 = A (kullanıcı 2026-12-08): en az sipariş miktarı /
+// tutarı onayda denetlenmez; yalnız kat ve "artırma yok".
 import { Inject, Injectable } from '@nestjs/common';
-import { OPEN_ORDER_STATUSES } from '@b2b/shared';
-import type { Tx } from '../../core/db';
+import {
+  OPEN_ORDER_STATUSES,
+  type OrderApprove,
+  type OrderDecisionView,
+  type OrderReject,
+  type StockInsufficientLine,
+} from '@b2b/shared';
+import Decimal from 'decimal.js';
+import { Clock } from '../../core/clock';
+import { type Tx, withTenantTx } from '../../core/db';
+import { DomainError } from '../../core/errors/domain-error';
 import { IdGenerator } from '../../core/id-generator';
 import { OutboxWriter } from '../../core/outbox';
+import type { TenantContext } from '../../core/tenant-context';
+import { PlanService } from '../billing';
+import { SellerSetupRepository } from '../businesses';
+import { StockService } from '../inventory';
 import { OrderStateMachine } from './order.state-machine';
 import type { CreatedOrder, OrderCreationContext, OrderDraft } from './order-draft';
-import { OrdersRepository } from './orders.repository';
+import { orderTotals } from './order-totals';
+import {
+  type ApprovalItemRow,
+  type DecisionOrderRow,
+  type ItemChangeWrite,
+  OrdersRepository,
+} from './orders.repository';
 
 export interface CreateFromCartResult {
   readonly created: readonly CreatedOrder[];
@@ -24,6 +49,10 @@ export class OrdersService {
     @Inject(OrdersRepository) private readonly repository: OrdersRepository,
     @Inject(OutboxWriter) private readonly outbox: OutboxWriter,
     @Inject(IdGenerator) private readonly ids: IdGenerator,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(StockService) private readonly stock: StockService,
+    @Inject(SellerSetupRepository) private readonly sellerSetup: SellerSetupRepository,
+    @Inject(PlanService) private readonly plans: PlanService,
   ) {}
 
   async createFromCartTx(
@@ -106,4 +135,290 @@ export class OrdersService {
   ): Promise<Map<string, string>> {
     return await this.repository.openTotalsTx(tx, buyerId, sellerIds, OPEN_ORDER_STATUSES);
   }
+
+  /**
+   * `POST /orders/{id}/approve` (US-043 AC1, AC2, AC4; US-039 AC2, AC5; SF-05). İzin
+   * `orders.approve`; `Idempotency-Key` controller'da zorunlu. Sıra: salt-okunur → sipariş kilidi
+   * → geçiş → satır doğrulama → rezervasyon (miktarlı mod) → satırlar → değişiklikler → toplamlar
+   * → sipariş → geçmiş → bildirim. Hata hiçbir şey bırakmaz (tek işlem).
+   */
+  async approve(
+    tenant: TenantContext,
+    orderId: string,
+    body: OrderApprove,
+  ): Promise<OrderDecisionView> {
+    const now = this.clock.now();
+    const sellerId = tenant.businessId;
+    return await withTenantTx(tenant, async (tx) => {
+      // US-055 AC4: salt-okunur abonelik yeni sipariş onaylayamaz (red ve hazırlık sürer, T3).
+      if (await this.plans.isReadOnlyTx(tx, sellerId)) {
+        throw new DomainError('SUBSCRIPTION_READ_ONLY');
+      }
+      const order = await this.lockedOrderTx(tx, sellerId, orderId);
+      OrderStateMachine.assertTransition(order.status, 'approved', 'seller');
+
+      const items = await this.repository.approvalItemsTx(tx, sellerId, orderId);
+      const decided = decideLines(items, body);
+      const profile = await this.sellerSetup.findSellerProfileTx(tx, sellerId);
+      // Müfettiş #113 M1: depo açmamış toptancı miktarsız modda depo boş onaylar; miktarlı
+      // modda rezervasyon için varsayılan depo şart.
+      const warehouseId = profile?.defaultWarehouseId ?? null;
+      const quantityMode = profile?.stockMode === 'quantity';
+      if (quantityMode && warehouseId === null) {
+        throw new DomainError('INVALID_STATE_TRANSITION', { reason: 'no_default_warehouse' });
+      }
+
+      // S3 = A: varsayılan depo; S6 = A: miktarlı mod değilse rezervasyon yok.
+      if (quantityMode && warehouseId !== null) {
+        const outcome = await this.stock.reserveTx(tx, {
+          sellerId,
+          orderId,
+          warehouseId,
+          lines: decided.map((line) => ({
+            variantId: line.item.variantId,
+            baseQty: new Decimal(line.qtyApproved).times(line.item.baseQtyPerUnit).toFixed(),
+          })),
+          userId: tenant.userId,
+          now,
+        });
+        if (outcome.kind === 'insufficient') {
+          const available = new Map(outcome.lines.map((line) => [line.variantId, line.available]));
+          const lines: StockInsufficientLine[] = decided
+            .filter((line) => available.has(line.item.variantId))
+            .map((line) => ({
+              itemId: line.item.id,
+              availableQty: new Decimal(available.get(line.item.variantId) ?? '0')
+                .dividedBy(line.item.baseQtyPerUnit)
+                .toDecimalPlaces(3, Decimal.ROUND_DOWN)
+                .toFixed(),
+            }));
+          throw new DomainError('STOCK_INSUFFICIENT', { lines });
+        }
+      }
+
+      // Satırlar önce (guard: sipariş hâlâ `submitted`), sonra değişiklikler (yeni = yazılan).
+      await this.repository.writeApprovedItemsTx(
+        tx,
+        sellerId,
+        orderId,
+        decided.map((line) => ({
+          id: line.item.id,
+          qtyApproved: line.qtyApproved,
+          lotNo: line.lotNo,
+          expiryDate: line.expiryDate,
+        })),
+      );
+      const changes: ItemChangeWrite[] = decided
+        .filter((line) => line.changed)
+        .map((line) => ({
+          id: this.ids.next(),
+          orderItemId: line.item.id,
+          oldQty: line.item.qtyOrdered,
+          newQty: line.qtyApproved,
+          reason: line.reason,
+        }));
+      await this.repository.insertChangesTx(tx, {
+        orderId,
+        sellerId,
+        buyerId: order.buyerId,
+        userId: tenant.userId,
+        changes,
+        now,
+      });
+
+      const totals = orderTotals(
+        decided.map((line) => ({
+          unitPrice: line.item.unitPrice,
+          baseUnitPrice: line.item.baseUnitPrice,
+          qty: line.qtyApproved,
+          vatIncluded: line.item.vatIncluded,
+          vatRate: line.item.vatRate,
+        })),
+      );
+      await this.repository.updateDecisionTx(tx, orderId, {
+        status: 'approved',
+        approvedAt: now,
+        sellerDecidedByUserId: tenant.userId,
+        fulfillmentWarehouseId: warehouseId,
+        ...totals,
+        now,
+      });
+      await this.transitionTx(tx, order, 'approved', tenant.userId, now);
+      const outcome = changes.length === 0 ? 'full' : 'partial';
+      await this.notifyDecisionTx(tx, order, 'order.approved', { outcome });
+      return {
+        id: order.id,
+        number: order.number,
+        status: 'approved',
+        currency: order.currencyCode,
+        ...totals,
+        changedItemIds: changes.map((change) => change.orderItemId),
+      };
+    });
+  }
+
+  /** `POST /orders/{id}/reject` (US-043 AC3; V9). İzin `orders.approve`; gerekçe zorunlu. */
+  async reject(
+    tenant: TenantContext,
+    orderId: string,
+    body: OrderReject,
+  ): Promise<OrderDecisionView> {
+    const now = this.clock.now();
+    return await withTenantTx(tenant, async (tx) => {
+      const order = await this.lockedOrderTx(tx, tenant.businessId, orderId);
+      OrderStateMachine.assertTransition(order.status, 'rejected', 'seller');
+      await this.repository.updateDecisionTx(tx, orderId, {
+        status: 'rejected',
+        sellerDecidedByUserId: tenant.userId,
+        rejectReason: body.reason,
+        now,
+      });
+      await this.transitionTx(tx, order, 'rejected', tenant.userId, now);
+      await this.notifyDecisionTx(tx, order, 'order.rejected', {});
+      return decisionView(order, 'rejected');
+    });
+  }
+
+  /**
+   * `POST /orders/{id}/prepare` (US-043 AC5). İzin `orders.prepare`; `warehouse` kapsamlı üye
+   * yalnız karşılama deposu kendi deposu olan siparişi görür (değilse 404, R36 ile aynı dil).
+   */
+  async prepare(tenant: TenantContext, orderId: string): Promise<OrderDecisionView> {
+    const now = this.clock.now();
+    return await withTenantTx(tenant, async (tx) => {
+      const order = await this.lockedOrderTx(tx, tenant.businessId, orderId);
+      if (
+        tenant.permissions.get('orders.prepare') === 'warehouse' &&
+        (tenant.warehouseId === null || order.fulfillmentWarehouseId !== tenant.warehouseId)
+      ) {
+        throw new DomainError('NOT_FOUND');
+      }
+      OrderStateMachine.assertTransition(order.status, 'preparing', 'seller');
+      await this.repository.updateDecisionTx(tx, orderId, { status: 'preparing', now });
+      await this.transitionTx(tx, order, 'preparing', tenant.userId, now);
+      return decisionView(order, 'preparing');
+    });
+  }
+
+  private async lockedOrderTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+  ): Promise<DecisionOrderRow> {
+    const order = await this.repository.lockSellerOrderTx(tx, sellerId, orderId);
+    if (order === undefined) throw new DomainError('NOT_FOUND');
+    return order;
+  }
+
+  private async transitionTx(
+    tx: Tx,
+    order: DecisionOrderRow,
+    to: 'approved' | 'rejected' | 'preparing',
+    userId: string,
+    now: Date,
+  ): Promise<void> {
+    await this.repository.insertHistoryTx(tx, {
+      id: this.ids.next(),
+      orderId: order.id,
+      sellerId: order.sellerId,
+      buyerId: order.buyerId,
+      from: order.status,
+      to,
+      actorUserId: userId,
+      now,
+    });
+  }
+
+  /** US-054: gönderen + şube onaylayıcılarının her biri için bir olay (yükte yalnız kimlik/kod). */
+  private async notifyDecisionTx(
+    tx: Tx,
+    order: DecisionOrderRow,
+    type: 'order.approved' | 'order.rejected',
+    extra: Readonly<Record<string, string>>,
+  ): Promise<void> {
+    for (const userId of await this.repository.decisionRecipientsTx(tx, order.id)) {
+      await this.outbox.write(tx, {
+        type,
+        aggregateType: 'order',
+        aggregateId: order.id,
+        businessIds: [order.sellerId, order.buyerId],
+        payload: {
+          orderId: order.id,
+          sellerId: order.sellerId,
+          buyerId: order.buyerId,
+          userId,
+          ...extra,
+        },
+      });
+    }
+  }
+}
+
+interface DecidedLine {
+  readonly item: ApprovalItemRow;
+  readonly qtyApproved: string;
+  readonly changed: boolean;
+  readonly reason: string | null;
+  readonly lotNo: string | null;
+  readonly expiryDate: string | null;
+}
+
+/**
+ * US-043 AC2, AC4: istekteki satırlar siparişin satırlarına eşlenir. Bilinmeyen satır (yeni satır
+ * ekleme girişimi) `422 VALIDATION_FAILED`; artırma `422 ORDER_QTY_INCREASE_NOT_ALLOWED`; değişen
+ * ve 0 olmayan miktar sipariş katına uymuyorsa `422 QTY_NOT_MULTIPLE`; hepsi 0 ise
+ * `422 ORDER_EMPTY_USE_REJECT`. K1 = A: en az miktar / tutar denetlenmez.
+ */
+export function decideLines(items: readonly ApprovalItemRow[], body: OrderApprove): DecidedLine[] {
+  const requested = new Map((body.lines ?? []).map((line) => [line.itemId, line]));
+  const known = new Set(items.map((item) => item.id));
+  for (const itemId of requested.keys()) {
+    if (!known.has(itemId)) {
+      throw new DomainError('VALIDATION_FAILED', { lines: ['unknown_item'], itemId });
+    }
+  }
+  const decided = items.map((item): DecidedLine => {
+    const line = requested.get(item.id);
+    const ordered = new Decimal(item.qtyOrdered);
+    const approved = line === undefined ? ordered : new Decimal(line.qtyApproved);
+    if (approved.greaterThan(ordered)) {
+      throw new DomainError('ORDER_QTY_INCREASE_NOT_ALLOWED', { itemId: item.id });
+    }
+    const changed = !approved.equals(ordered);
+    if (changed && !approved.isZero() && !approved.mod(item.orderMultiple).isZero()) {
+      throw new DomainError('QTY_NOT_MULTIPLE', {
+        itemId: item.id,
+        orderMultiple: new Decimal(item.orderMultiple).toFixed(),
+      });
+    }
+    return {
+      item,
+      qtyApproved: approved.toFixed(),
+      changed,
+      reason: changed ? (line?.reason ?? null) : null,
+      lotNo: line?.lotNo ?? null,
+      expiryDate: line?.expiryDate ?? null,
+    };
+  });
+  if (decided.every((line) => new Decimal(line.qtyApproved).isZero())) {
+    throw new DomainError('ORDER_EMPTY_USE_REJECT');
+  }
+  return decided;
+}
+
+function decisionView(
+  order: DecisionOrderRow,
+  status: 'rejected' | 'preparing',
+): OrderDecisionView {
+  return {
+    id: order.id,
+    number: order.number,
+    status,
+    currency: order.currencyCode,
+    subtotal: order.subtotal,
+    discountTotal: order.discountTotal,
+    vatTotal: order.vatTotal,
+    total: order.total,
+    changedItemIds: [],
+  };
 }

@@ -146,8 +146,14 @@ describe('F4.3a-ISO sipariş kiracı izolasyonu', () => {
   });
 
   it('F4.3a-ISO app_user siparişi güncelleyemez; durum geçmişini değiştiremez ve silemez (yalnız ekleme)', async () => {
+    // F4.4a: `app_user` karar kolonlarında (ör. `total`) UPDATE iznine sahip; politika yalnız
+    // satıcıya açık olduğundan alıcının güncellemesi 0 satır etkiler, değer değişmez.
+    const buyerUpdate = await asApp({ businessId: who.buyer.businessId }, (c) =>
+      c.query(`update orders set total = 0 where id = $1`, [orderId]),
+    );
+    expect(buyerUpdate.rowCount).toBe(0);
     for (const statement of [
-      `update orders set total = 0 where id = $1`,
+      `update orders set number = '2026-999999' where id = $1`,
       `delete from orders where id = $1`,
       `update order_items set unit_price = 0 where order_id = $1`,
       `update order_status_history set note = 'x' where order_id = $1`,

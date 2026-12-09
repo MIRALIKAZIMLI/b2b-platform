@@ -115,6 +115,23 @@ export interface NewStockMovement {
   readonly now: Date;
 }
 
+/** F4.4a (R47, R48): siparişe bağlı hareket (rezervasyon, geri bırakma, sevk). */
+export interface NewOrderStockMovement {
+  readonly id: string;
+  readonly warehouseId: string;
+  readonly variantId: string;
+  readonly type: Extract<StockMovementType, 'reserve' | 'release' | 'ship'>;
+  readonly onHandDelta: string;
+  readonly reservedDelta: string;
+}
+
+/** Siparişin (depo, varyant) başına açık rezervasyonu (`Σ reserved_delta` > 0), temel birimde. */
+export interface OrderReservationRow {
+  readonly warehouseId: string;
+  readonly variantId: string;
+  readonly reserved: string;
+}
+
 export interface StockListFilter {
   readonly warehouseId?: string | undefined;
   readonly variantId?: string | undefined;
@@ -263,6 +280,61 @@ export class StockRepository {
     return new Map(
       result.rows.map((row) => [row.variant_id, { onHand: row.on_hand, reserved: row.reserved }]),
     );
+  }
+
+  /**
+   * F4.4a: siparişe bağlı hareketleri tek ifadede ekler; tetikleyici her satırda stoğu günceller
+   * (R35). CHECK ihlali (`reserved > on_hand`, `reserved < 0`) ifadeyi bütünüyle geri alır.
+   */
+  async insertOrderMovementsTx(
+    tx: Tx,
+    input: {
+      readonly sellerId: string;
+      readonly orderId: string;
+      readonly createdBy: string;
+      readonly now: Date;
+      readonly movements: readonly NewOrderStockMovement[];
+    },
+  ): Promise<void> {
+    if (input.movements.length === 0) return;
+    await tx.insert(stockMovements).values(
+      input.movements.map((movement) => ({
+        id: movement.id,
+        sellerId: input.sellerId,
+        warehouseId: movement.warehouseId,
+        variantId: movement.variantId,
+        type: movement.type,
+        onHandDelta: movement.onHandDelta,
+        reservedDelta: movement.reservedDelta,
+        orderId: input.orderId,
+        createdBy: input.createdBy,
+        createdAt: input.now,
+      })),
+    );
+  }
+
+  /**
+   * F4.4a (R48): siparişin kendi hareketlerinden (depo, varyant) başına kalan rezervasyon. Depo
+   * tahmin edilmez; rezervasyonu olmayan sipariş (miktarsız mod, S6) boş liste döner.
+   */
+  async orderReservationsTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+  ): Promise<OrderReservationRow[]> {
+    const result = await tx.execute<{ warehouse_id: string; variant_id: string; reserved: string }>(
+      sql`select warehouse_id, variant_id, sum(reserved_delta)::text as reserved
+            from stock_movements
+           where seller_id = ${sellerId} and order_id = ${orderId}::uuid
+           group by warehouse_id, variant_id
+          having sum(reserved_delta) > 0
+           order by variant_id, warehouse_id`,
+    );
+    return result.rows.map((row) => ({
+      warehouseId: row.warehouse_id,
+      variantId: row.variant_id,
+      reserved: row.reserved,
+    }));
   }
 
   /** Hareketi ekler; tetikleyici aynı ifadede stok satırını günceller (R35). */

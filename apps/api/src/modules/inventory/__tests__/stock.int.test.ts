@@ -279,6 +279,7 @@ describe('F3.11a miktarlı stok (entegrasyon)', () => {
       policies: 5,
       foreign_keys: [
         'stock_movements_created_by_users_id_fk',
+        'stock_movements_order_fk',
         'stock_movements_stock_fk',
         'stock_seller_id_businesses_id_fk',
         'stock_variant_fk',
@@ -302,27 +303,8 @@ describe('F3.11a miktarlı stok (entegrasyon)', () => {
     expect(await movements(seller, variantId)).toHaveLength(1);
   });
 
-  it('F3.11a-V4 sayılan miktar rezerveden az olamaz (409 STOCK_INSUFFICIENT); stok değişmez', async () => {
-    const { seller, warehouseId, variantId } = await setup();
-    await move(seller, { warehouseId, variantId, type: 'receipt', qty: '20' });
-    // Rezervasyon F4.4'te; burada tetikleyici yoluyla doğrudan bir `reserve` hareketi.
-    await businessRows(
-      seller.businessId,
-      `insert into stock_movements
-         (id, seller_id, warehouse_id, variant_id, type, on_hand_delta, reserved_delta, created_at)
-       values ($1, $2, $3, $4, 'reserve', 0, 8, now())`,
-      [randomUUID(), seller.businessId, warehouseId, variantId],
-    );
-    const res = await move(seller, { warehouseId, variantId, type: 'adjustment', qty: '7' });
-    expect(res.status).toBe(409);
-    expect((res.body as ErrorJson).code).toBe('STOCK_INSUFFICIENT');
-    expect(await onHand(seller, warehouseId, variantId)).toEqual({
-      on_hand: '20.000',
-      reserved: '8.000',
-    });
-    const ok = await move(seller, { warehouseId, variantId, type: 'adjustment', qty: '8' });
-    expect(num((ok.body as RecordJson).stock.available)).toBe(0);
-  });
+  // F3.11a-V4 (sayım < rezerve → 409) F4.4a'da `cart/__tests__/order-approval.int.test.ts`'e taşındı:
+  // 0051 `reserve` hareketine sipariş zorunlu kıldı (`stock_movements_reserve_check`).
 
   it('F3.11a-CONC eşzamanlı mal girişleri ve sayımlar kayıpsız sıralanır', async () => {
     const { seller, warehouseId, variantId } = await setup();

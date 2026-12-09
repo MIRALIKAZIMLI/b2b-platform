@@ -69,6 +69,24 @@ export class InventoryRepository {
     };
   }
 
+  /**
+   * F4.4a (R47): birden çok varyantı **kimlik sırasıyla** `FOR NO KEY UPDATE` kilitler; aynı
+   * varyantlara dokunan eşzamanlı onaylar aynı sırada bekler (kilitlenme yok). Arşiv durumu
+   * döner ama süzülmez (açık sipariş arşivden önce verildi, plan T4).
+   */
+  async lockVariantsTx(tx: Tx, sellerId: string, variantIds: readonly string[]): Promise<string[]> {
+    if (variantIds.length === 0) return [];
+    const result = await tx.execute<{ id: string }>(
+      sql`select v.id
+            from product_variants v
+           where v.seller_id = ${sellerId}
+             and v.id = any(${`{${[...variantIds].join(',')}}`}::uuid[])
+           order by v.id
+             for no key update`,
+    );
+    return result.rows.map((row) => row.id);
+  }
+
   async setAvailableTx(
     tx: Tx,
     sellerId: string,

@@ -92,6 +92,11 @@ interface RoundedMark {
 interface SendPeople {
   readonly submittedByUserId: string;
   readonly branchApprovedByUserId: string | null;
+  /**
+   * Teslim iletişimi (F4.3a K2): gönderenin adı ve telefonu. F4.4a (plan T5): onaya gönderen
+   * onay beklerken işletmeden çıkarıldıysa onaylayanınki (gönderen alanı değişmez).
+   */
+  readonly contactUserId: string;
 }
 
 /** `POST /cart/submit` sonucu: siparişler oluştu (`200`) veya sepet onay bekliyor (`202`). */
@@ -302,6 +307,7 @@ export class CartService {
       const sent = await this.sendTx(tx, tenant, branch, cart, loaded, split, language, now, {
         submittedByUserId: tenant.userId,
         branchApprovedByUserId: selfApproved ? tenant.userId : null,
+        contactUserId: tenant.userId,
       });
       await this.repository.clearReturnNoteTx(tx, cart.id, now);
       if (selfApproved) {
@@ -353,10 +359,7 @@ export class CartService {
         language,
         now,
         // F4.2b K1 = A: sipariş onaya gönderenin adına, onaylayan ayrı alanda.
-        {
-          submittedByUserId: cart.submittedByUserId ?? tenant.userId,
-          branchApprovedByUserId: tenant.userId,
-        },
+        await this.approvalPeopleTx(tx, tenant, cart.submittedByUserId ?? tenant.userId),
       );
       await this.repository.setStatusTx(tx, cart.id, {
         status: to,
@@ -504,6 +507,26 @@ export class CartService {
   }
 
   /**
+   * F4.4a (plan T5; eski not "onay beklerken gönderen çıkarılırsa approve 500"): gönderen artık
+   * aktif üye değilse kullanıcı kaydı perakendeci bağlamında okunamaz; teslim iletişimi
+   * onaylayandan alınır. Sipariş yine gönderenin adına yazılır (F4.2b K1 = A).
+   */
+  private async approvalPeopleTx(
+    tx: Tx,
+    tenant: TenantContext,
+    submitterId: string,
+  ): Promise<SendPeople> {
+    const submitterActive =
+      submitterId === tenant.userId ||
+      (await this.repository.isActiveMemberTx(tx, tenant.businessId, submitterId));
+    return {
+      submittedByUserId: submitterId,
+      branchApprovedByUserId: tenant.userId,
+      contactUserId: submitterActive ? submitterId : tenant.userId,
+    };
+  }
+
+  /**
    * Bölünme (F4.3a): gönderilebilir gruplar siparişe döner, gönderilen kalemler silinir. Doğrudan
    * gönderim ve şube onayı aynı yolu kullanır.
    */
@@ -519,7 +542,7 @@ export class CartService {
     people: SendPeople,
   ): Promise<SubmitResultView> {
     // Teslim iletişimi siparişin gönderen kullanıcısınınki (F4.3a K2; F4.2b K1 = A).
-    const contact = await this.repository.contactTx(tx, people.submittedByUserId);
+    const contact = await this.repository.contactTx(tx, people.contactUserId);
     const created = await this.orders.createFromCartTx(
       tx,
       {
