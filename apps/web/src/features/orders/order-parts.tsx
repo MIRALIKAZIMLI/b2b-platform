@@ -386,6 +386,43 @@ export function ChangedBanner({ count }: { count: number }) {
   );
 }
 
+// ---------------------------------------------------------------- tam onay penceresi
+
+/** Tam onay geri alınamaz (stok ayrılır, perakendeciye bildirim gider): kısa onay (Mimar, #115). */
+export function ApproveDialog({
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations('orders');
+  return (
+    <Dialog labelledBy="order-approve-title" describedBy="order-approve-body" onClose={onClose}>
+      <div className="space-y-5" data-testid="order-approve-dialog">
+        <div className="space-y-1">
+          <h2 id="order-approve-title" className="text-lg font-semibold text-slate-900">
+            {t('approve_confirm.title')}
+          </h2>
+          <p id="order-approve-body" className="text-sm text-slate-500">
+            {t('approve_confirm.body')}
+          </p>
+        </div>
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            {t('approve_confirm.cancel')}
+          </Button>
+          <Button data-autofocus disabled={busy} onClick={onConfirm}>
+            {busy ? t('busy') : t('approve_confirm.confirm')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 // ---------------------------------------------------------------- red penceresi
 
 export function RejectDialog({

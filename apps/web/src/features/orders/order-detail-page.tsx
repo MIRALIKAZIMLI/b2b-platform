@@ -2,7 +2,8 @@
 // Sipariş detayı (F4.6b; US-043 AC1–AC5, US-048 detay kısmı). Toptancı ve perakendeci aynı sayfa.
 // UX kararları:
 // - Üstte "← Sifarişlər", numara + durum rozeti, karşı taraf · şube · gönderim zamanı. Toptancı
-//   eylemleri başlığın sağında: `submitted` → "Təsdiqlə" (ana; tam onay tek tık), "Dəyişərək
+//   eylemleri başlığın sağında: `submitted` → "Təsdiqlə" (ana; tam onay küçük onay penceresiyle,
+//   geri alınamaz, Mimar kararı #115), "Dəyişərək
 //   təsdiqlə" (satırlar düzenlenebilir olur), sessiz tehlike "Rədd et" (gerekçe penceresi);
 //   `approved` → "Hazırlanır". Düğmeler izin + duruma göre (`orderActions`), yetki sunucuda.
 // - Geniş ekranda solda satırlar, sağda yapışkan toplamlar, teslim bilgisi ve durum geçmişi.
@@ -34,6 +35,7 @@ import { useShell } from '../shell/use-shell';
 import { Button, Card } from '../ui/primitives';
 import { type Order, useApproveOrder, useOrder, usePrepareOrder, useRejectOrder } from './api';
 import {
+  ApproveDialog,
   ChangedBanner,
   OrderDeliveryCard,
   OrderHistoryCard,
@@ -139,19 +141,24 @@ function LoadedOrder({
   const prepare = usePrepareOrder(businessId, order.id);
   const [editing, setEditing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  // Müfettiş #115 N1: son gönderimden sonra miktarı değiştirilen satırın sunucu hatası bayattır.
+  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
   const [edits, setEdits] = useState<Map<string, ApproveEdit>>(() =>
     initialApproveEdits(order.items),
   );
   const check = checkApproveForm(order.items, edits);
   const busy = approve.isPending || reject.isPending || prepare.isPending;
   const approveError = approve.error instanceof ApiError ? approve.error : null;
-  const serverErrors =
-    approveError === null ? [] : approveErrorLines(approveError.code, approveError.details);
+  const serverErrors = (
+    approveError === null ? [] : approveErrorLines(approveError.code, approveError.details)
+  ).filter((line) => !touched.has(line.itemId));
   const actionError = approve.error ?? prepare.error;
   const generalError =
     actionError === null
       ? null
-      : serverErrors.length > 0
+      : approveError !== null &&
+          approveErrorLines(approveError.code, approveError.details).length > 0
         ? t('approve.error.lines')
         : tErrors(actionError instanceof ApiError ? actionError.code : 'INTERNAL_ERROR');
   const changedCount = order.items.filter((item) => {
@@ -160,9 +167,23 @@ function LoadedOrder({
   }).length;
   const counterparty = side === 'seller' ? order.buyerName : order.sellerName;
 
+  /**
+   * Müfettiş #115 M1: tam onay satır hatasıyla (`STOCK_INSUFFICIENT`, `QTY_NOT_MULTIPLE`) düşerse
+   * düzenleme kendiliğinden açılır ve satılabilir miktar satırda görünür.
+   */
   const submitApprove = (lines: ReturnType<typeof buildApproveLines>) => {
     prepare.reset();
-    approve.mutate(lines);
+    setTouched(new Set());
+    approve.mutate(lines, {
+      onSettled: () => {
+        setConfirming(false);
+      },
+      onError: (error) => {
+        if (error instanceof ApiError && approveErrorLines(error.code, error.details).length > 0) {
+          setEditing(true);
+        }
+      },
+    });
   };
 
   return (
@@ -202,7 +223,6 @@ function LoadedOrder({
                 variant="secondary"
                 disabled={busy}
                 onClick={() => {
-                  approve.reset();
                   setEditing(true);
                 }}
               >
@@ -213,10 +233,11 @@ function LoadedOrder({
               <Button
                 disabled={busy}
                 onClick={() => {
-                  submitApprove(undefined);
+                  approve.reset();
+                  setConfirming(true);
                 }}
               >
-                {approve.isPending ? t('busy') : t('actions.approve')}
+                {t('actions.approve')}
               </Button>
             )}
             {actions.prepare && (
@@ -256,6 +277,7 @@ function LoadedOrder({
                     serverCode: approveError?.code ?? null,
                     disabled: busy,
                     onChange: (itemId, edit) => {
+                      setTouched((current) => new Set(current).add(itemId));
                       setEdits((current) => new Map(current).set(itemId, edit));
                     },
                   }
@@ -310,6 +332,17 @@ function LoadedOrder({
         </aside>
       </div>
 
+      {confirming && (
+        <ApproveDialog
+          busy={approve.isPending}
+          onClose={() => {
+            setConfirming(false);
+          }}
+          onConfirm={() => {
+            submitApprove(undefined);
+          }}
+        />
+      )}
       {rejecting && (
         <RejectDialog
           busy={reject.isPending}

@@ -17,6 +17,7 @@ import {
   randomVoen,
   sellerWithProduct,
   setBusinessVoen,
+  setQuantityStock,
 } from './fixtures';
 
 test.describe.configure({ timeout: 300_000 });
@@ -51,7 +52,7 @@ async function orderFromCart(page: Page, product: string, qty: string): Promise<
   return number;
 }
 
-test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5: kısmi onay, hazırlık, red; iki taraf liste ve detay', async ({
+test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok yetmezliği, kısmi onay, hazırlık, red; iki taraf liste ve detay', async ({
   browser,
 }) => {
   const id = randomUUID().replaceAll('-', '').slice(0, 6);
@@ -77,6 +78,8 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5: kısmi onay, haz
   await createBranch(buyerId, 'Mərkəz');
   const product = `Düyü ${id}`;
   await sellerWithProduct(browser, seller.phone, `DY-${id}`, product, '4');
+  // Miktarlı stok: varsayılan depoda 3 ədəd (5 ədədlik tam onay stok yetmezliğine düşer).
+  await setQuantityStock(sellerId, `DY-${id}-1`, '3');
 
   // İki sipariş: birincisi 5 ədəd, ikincisi 1 ədəd.
   const buyerPage = await (await browser.newContext()).newPage();
@@ -104,8 +107,19 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5: kısmi onay, haz
   await rows.filter({ hasText: first }).click();
   await sellerPage.waitForURL(/\/az\/seller\/orders\/[0-9a-f-]{36}$/);
   await expect(sellerPage.getByRole('heading', { level: 1 })).toContainText(first);
-  await sellerPage.getByRole('button', { name: 'Dəyişərək təsdiqlə' }).click();
+
+  // AC6 (Müfettiş #115 M1): tam onay onay penceresinden geçer; stok yetmezse düzenleme kendiliğinden
+  // açılır ve satılabilir miktar satırda görünür.
+  await sellerPage.getByRole('button', { name: 'Təsdiqlə', exact: true }).click();
+  const approveDialog = sellerPage.getByTestId('order-approve-dialog');
+  await expect(approveDialog).toContainText('geri alınmır');
+  await approveDialog.getByRole('button', { name: 'Bəli, təsdiqlə' }).click();
+  await expect(approveDialog).toHaveCount(0);
   const editor = sellerPage.getByTestId('order-item-editor');
+  await expect(editor).toContainText('Stokda yalnız 3');
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Təsdiq gözləyir/);
+  await shot(sellerPage, '2a-toptanci-stok-yetmedi-az');
+
   await editor.getByLabel(/Təsdiqlənən miqdar/).fill('6');
   await expect(sellerPage.getByText('Miqdarı artırmaq olmaz.')).toBeVisible();
   await expect(sellerPage.getByRole('button', { name: 'Dəyişikliklərlə təsdiqlə' })).toBeDisabled();

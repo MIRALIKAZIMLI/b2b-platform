@@ -9466,9 +9466,9 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     tr: 'Miktar {multiple} {unit} katı olmalı.',
   },
   'orders.approve.error.lines': {
-    az: 'Bəzi məhsullarda xəta var, aşağıda baxın.',
-    ru: 'В некоторых позициях ошибки, см. ниже.',
-    tr: 'Bazı ürünlerde hata var, aşağıya bakın.',
+    az: 'Bəzi məhsullarda xəta var: qırmızı işarələnmiş sətirlərə baxın.',
+    ru: 'В некоторых позициях ошибки: см. строки, отмеченные красным.',
+    tr: 'Bazı ürünlerde hata var: kırmızı işaretli satırlara bakın.',
   },
   'orders.totals.title': {
     az: 'Məbləğ',
@@ -9574,5 +9574,21 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Rədd et',
     ru: 'Отклонить',
     tr: 'Reddet',
+  },
+  'orders.approve_confirm.title': {
+    az: 'Sifarişi təsdiqləyirsiniz?',
+    ru: 'Подтвердить заказ?',
+    tr: 'Sipariş onaylansın mı?',
+  },
+  'orders.approve_confirm.body': {
+    az: 'Bütün məhsullar istənən miqdarda təsdiqlənəcək, stok ayrılacaq və pərakəndəçiyə bildiriş gedəcək. Bu addım geri alınmır.',
+    ru: 'Все позиции будут подтверждены в заказанном количестве, товар будет зарезервирован, покупатель получит уведомление. Это действие нельзя отменить.',
+    tr: 'Tüm ürünler istenen miktarda onaylanacak, stok ayrılacak ve perakendeciye bildirim gidecek. Bu adım geri alınamaz.',
+  },
+  'orders.approve_confirm.cancel': { az: 'İmtina', ru: 'Отмена', tr: 'Vazgeç' },
+  'orders.approve_confirm.confirm': {
+    az: 'Bəli, təsdiqlə',
+    ru: 'Да, подтвердить',
+    tr: 'Evet, onayla',
   },
 };
