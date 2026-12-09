@@ -3075,8 +3075,10 @@ export interface paths {
          *     uygunluktur (en iyi eşleşme önce); diğer süzgeçler aynen geçerlidir. Bir aramada en çok
          *     `catalog.search_max_hits` aday sayfalanır. `q` modundaki `nextCursor` yalnız aynı `q` ile
          *     geçerlidir (aksi `422`, `cursor`: `invalid`); sayfa `limit`'ten kısa dönebilir. İndeks erişilemezse
-         *     `503 SEARCH_UNAVAILABLE` (`q`'suz liste etkilenmez). `purchasedBefore` (F4.6, V1) henüz kayıt
-         *     olmadığından `true` iken boş liste döner.
+         *     `503 SEARCH_UNAVAILABLE` (`q`'suz liste etkilenmez). `purchasedBefore` (F4.6a, V11): `true` iken
+         *     yalnız `branchId` şubesinin `approved` ve sonraki durumdaki (`preparing`, `ready_to_ship`, `shipped`,
+         *     `delivered_pending_confirmation`, `disputed`, `delivered`) siparişlerinde onaylanan miktarı 0'dan büyük
+         *     satırı olan varyantlar; gönderilmiş, reddedilmiş ve iptal edilmiş siparişler sayılmaz.
          *
          *     `favorites` (F3.14, US-045 AC2): `true` iken yalnız çağıran kullanıcının bu işletmedeki favori
          *     ürünleri; diğer süzgeçler ve `q` aynen geçerlidir. Favori ürün de görünürlük kuralından geçer:
@@ -4766,7 +4768,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Siparişler (seller veya buyer bakışı) */
+        /**
+         * Siparişler (seller veya buyer bakışı)
+         * @description F4.6a (R50). İzin `orders.view`; bakış işletmenin yeteneğinden (satıcı yeteneği varsa satıcı).
+         *     Kapsam: satıcıda `all` tüm siparişler, `assigned` bağlantısında temsilci olarak atandığı
+         *     perakendecilerin siparişleri (kargocunun teslimatları F5.1'de eklenir), `warehouse` karşılama deposu
+         *     üyenin deposu olan siparişler (F4.6a K1 = A; depo boş sipariş görünmez); alıcıda `all` tüm şubeler,
+         *     `branch` yalnız üyenin şubesi (şubesiz üye boş liste; başka `branchId` süzgeci `404`). `mine=true`
+         *     yalnız çağıranın gönderdiği siparişler (`submitted_by_user_id`; onaylanan sepette onaya gönderen,
+         *     F4.2b K1 = A). `counterpartyId` satıcıda perakendeci, alıcıda toptancı kimliğidir; `from`/`to`
+         *     `submittedAt` üzerinde (ikisi birlikte verilirse `from` ≤ `to`, değilse `422`). Sıra en yeni önce;
+         *     `nextCursor` son siparişin kimliğidir.
+         */
         get: {
             parameters: {
                 query?: {
@@ -4775,6 +4788,8 @@ export interface paths {
                     counterpartyId?: string;
                     from?: string;
                     to?: string;
+                    /** @description F4.6a: yalnız çağıranın gönderdiği siparişler */
+                    mine?: boolean;
                     cursor?: components["parameters"]["Cursor"];
                     limit?: components["parameters"]["Limit"];
                 };
@@ -4791,8 +4806,13 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["OrderList"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -4810,7 +4830,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sipariş detayı */
+        /**
+         * Sipariş detayı
+         * @description F4.6a. İzin `orders.view`; listeyle aynı kapsam (listede görünmeyen sipariş `404`). Satırlar,
+         *     toptancının miktar değişikliği gerekçesi (`changeReason`), durum geçmişi (`actor`: kişisiz kayıt
+         *     `system`, değilse geçişi yapan taraf) ve 🔒 `deliverySnapshot` (yalnız taraflara; arşivlenen
+         *     perakendecide iletişim alanları boş).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -4833,7 +4859,9 @@ export interface paths {
                         "application/json": components["schemas"]["Order"];
                     };
                 };
+                403: components["responses"]["Error"];
                 404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -9897,20 +9925,50 @@ export interface components {
         };
         /** @enum {string} */
         OrderStatus: "submitted" | "approved" | "rejected" | "cancelled" | "preparing" | "ready_to_ship" | "shipped" | "delivered_pending_confirmation" | "disputed" | "delivered";
+        /** @description F4.6a liste satırı. `sellerName`/`buyerName` yalnız çağıran ve ortak siparişli işletme için dolu. */
+        OrderSummary: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            status: components["schemas"]["OrderStatus"];
+            /** Format: uuid */
+            sellerId: string;
+            sellerName: string | null;
+            /** Format: uuid */
+            buyerId: string;
+            buyerName: string | null;
+            /** Format: uuid */
+            branchId: string;
+            /** @description Gönderim anındaki şube adı (teslim bilgisinden) */
+            branchName: string;
+            currency: components["schemas"]["CurrencyCode"];
+            total: components["schemas"]["Decimal"];
+            itemCount: number;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            approvedAt: string | null;
+        };
+        OrderList: {
+            items: components["schemas"]["OrderSummary"][];
+            nextCursor: string | null;
+        };
         Order: {
             /** Format: uuid */
             id?: string;
             number?: string;
             /** Format: uuid */
             sellerId?: string;
-            sellerName?: string;
+            sellerName?: string | null;
             /** Format: uuid */
             buyerId?: string;
-            buyerName?: string;
+            buyerName?: string | null;
             /** Format: uuid */
             branchId?: string;
+            branchName?: string;
             status?: components["schemas"]["OrderStatus"];
             currency?: components["schemas"]["CurrencyCode"];
+            vatIncluded?: boolean;
             subtotal?: components["schemas"]["Decimal"];
             discountTotal?: components["schemas"]["Decimal"];
             vatTotal?: components["schemas"]["Decimal"];
@@ -9922,16 +9980,36 @@ export interface components {
             approvedAt?: string | null;
             /** Format: date-time */
             deliveredAt?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description F5'te dolar
+             */
             autoConfirmAt?: string | null;
             autoConfirmed?: boolean;
+            /** @description F4.6a; yalnız `rejected` siparişte dolu */
+            rejectReason?: string | null;
+            /** @description 🔒 Teslim bilgisi; log ve audit'e girmez */
             deliverySnapshot?: {
-                [key: string]: unknown;
+                branchName?: string;
+                addressLine?: string;
+                /** Format: uuid */
+                regionId?: string | null;
+                geoLat?: string | null;
+                geoLng?: string | null;
+                contactName?: string | null;
+                contactPhone?: string | null;
             };
             items?: {
                 /** Format: uuid */
                 id?: string;
-                name?: string;
+                /** Format: uuid */
+                variantId?: string;
+                /** Format: uuid */
+                packagingId?: string;
+                /** @description Tüm dillerde ad */
+                name?: {
+                    [key: string]: string;
+                };
                 unitCode?: string;
                 qtyOrdered?: components["schemas"]["Decimal"];
                 qtyApproved?: string | null;
@@ -9939,7 +10017,10 @@ export interface components {
                 priceSource?: string;
                 tierDiscountPercent?: components["schemas"]["Decimal"];
                 branchDiscountPercent?: components["schemas"]["Decimal"];
+                vatRate?: components["schemas"]["Decimal"];
                 lineTotal?: components["schemas"]["Decimal"];
+                /** @description F4.6a (US-043 AC2): toptancının miktar değişikliği gerekçesi */
+                changeReason?: string | null;
                 lotNo?: string | null;
                 /** Format: date */
                 expiryDate?: string | null;
@@ -9949,7 +10030,8 @@ export interface components {
                 to?: string;
                 /** Format: date-time */
                 at?: string;
-                actor?: string;
+                /** @enum {string} */
+                actor?: "buyer" | "seller" | "system";
                 note?: string | null;
             }[];
         };

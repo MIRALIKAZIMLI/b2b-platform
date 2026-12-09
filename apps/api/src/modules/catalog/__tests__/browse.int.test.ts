@@ -761,7 +761,7 @@ describe('F3.12a perakendecinin ürün listesi (entegrasyon)', () => {
       `select has_function_privilege('app_user', 'browse_visible_variants(uuid)', 'EXECUTE') as helper,
               has_function_privilege('app_user', 'buyer_browse_sellers()', 'EXECUTE') as sellers,
               has_function_privilege('app_user',
-                'buyer_visible_products(uuid[], uuid, uuid, text, timestamptz, boolean, timestamptz, uuid, int, uuid[], boolean)',
+                'buyer_visible_products(uuid[], uuid, uuid, text, timestamptz, boolean, timestamptz, uuid, int, uuid[], boolean, uuid)',
                 'EXECUTE') as products,
               has_function_privilege('app_user', 'buyer_price_inputs(uuid[], timestamptz, uuid)', 'EXECUTE')
                 as prices`,

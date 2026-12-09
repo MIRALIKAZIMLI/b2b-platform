@@ -40,6 +40,8 @@ const WAREHOUSE_MANAGER_PERMS = [
   { code: 'catalog.view', scope: 'all' },
   { code: 'inventory.view', scope: 'warehouse' },
   { code: 'inventory.manage', scope: 'warehouse' },
+  // F4.6a K1 = A: Depo Sorumlusu şablonu `orders.view` (warehouse) aldı; yönetici onu verebilmeli.
+  { code: 'orders.view', scope: 'warehouse' },
   { code: 'orders.prepare', scope: 'warehouse' },
   { code: 'delivery.view', scope: 'warehouse' },
   { code: 'delivery.assign', scope: 'warehouse' },

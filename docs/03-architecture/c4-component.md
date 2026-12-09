@@ -195,7 +195,7 @@ flowchart LR
 | `cart.edit` | buyer | all, branch | Sepete ekleme (US-040) |
 | `cart.submit` | buyer | all, branch | Onaya gönderme (US-041) |
 | `cart.approve` | buyer | all, branch | Şube onayı (US-041) |
-| `orders.view` | any | all, branch, assigned | Sipariş listesi ve detay |
+| `orders.view` | any | all, branch, warehouse, assigned | Sipariş listesi ve detay (F4.6a K1 = A: `warehouse` = karşılama deposu üyenin deposu olan siparişler) |
 | `orders.approve` | seller | all | Onay, kısmi onay, red (US-043) |
 | `orders.prepare` | seller | all, warehouse | Hazırlanıyor (US-043 AC5) |
 | `orders.cancel` | seller | all | Onaylı siparişi iptal |
@@ -220,7 +220,7 @@ flowchart LR
 | `seller_sales_manager` | Satış Müdürü | seller | — | `catalog.view`, `catalog.manage`, `pricing.view`, `pricing.manage`, `inventory.view`, `directory.search`, `connections.view`, `connections.request.send`, `connections.terms.manage`, `connections.cancel`, `orders.view`, `orders.approve`, `delivery.view`, `ledger.view`, `reports.view` |
 | `seller_sales_rep` | Satış Temsilcisi | seller | — | `directory.search` (assigned), `connections.view` (assigned), `connections.request.send` (assigned), `catalog.view`, `pricing.view` (assigned), `orders.view` (assigned), `ledger.view` (assigned), `ledger.payment.create` (assigned), `reports.view` (assigned) |
 | `seller_accountant` | Muhasebe | seller | — | `catalog.view`, `pricing.view`, `inventory.view`, `orders.view`, `ledger.view`, `ledger.payment.create`, `ledger.payment.review`, `ledger.courier_cash.manage`, `ledger.export`, `reports.view`, `documents.generate` |
-| `seller_warehouse` | Depo Sorumlusu | seller | — | `catalog.view`, `inventory.view` (warehouse), `inventory.manage` (warehouse), `orders.prepare` (warehouse), `delivery.view` (warehouse), `delivery.assign` (warehouse), `reports.view` (warehouse) |
+| `seller_warehouse` | Depo Sorumlusu | seller | — | `catalog.view`, `inventory.view` (warehouse), `inventory.manage` (warehouse), `orders.view` (warehouse), `orders.prepare` (warehouse), `delivery.view` (warehouse), `delivery.assign` (warehouse), `reports.view` (warehouse) |
 | `seller_courier` | Kargocu | seller | — | `delivery.update_own` (assigned), `orders.view` (assigned), `ledger.payment.create` (assigned) |
 | `buyer_business_admin` | İşletme Admini | buyer | evet | `business.manage`, `team.manage`, `audit.view`, `reports.view`, `documents.generate`, `connections.view`, `connections.request.respond`, `connections.block`, `connections.cancel`, `catalog.browse`, `cart.edit`, `cart.submit`, `cart.approve`, `orders.view`, `orders.cancel_own`, `orders.confirm_delivery`, `ledger.view` |
 | `buyer_branch_admin` | Şube Admini | buyer | — | `catalog.browse` (branch), `cart.edit` (branch), `cart.submit` (branch), `cart.approve` (branch), `orders.view` (branch), `orders.cancel_own` (branch), `orders.confirm_delivery` (branch) |

@@ -32,6 +32,13 @@ export const OrderStateMachine = {
     return actor === undefined || actors.includes(actor);
   },
 
+  /** F4.6a: geçişi yapabilen kişi tarafı (`system` dışı); tabloda yoksa undefined. */
+  personActor(from: OrderStatus, to: OrderStatus): Exclude<OrderActor, 'system'> | undefined {
+    return TRANSITIONS[from][to]?.find(
+      (actor): actor is Exclude<OrderActor, 'system'> => actor !== 'system',
+    );
+  },
+
   /** Tabloda olmayan geçiş veya yetkisiz taraf `409 INVALID_STATE_TRANSITION`. */
   assertTransition(from: OrderStatus, to: OrderStatus, actor: OrderActor): void {
     if (!this.canTransition(from, to, actor)) throw new DomainError('INVALID_STATE_TRANSITION');

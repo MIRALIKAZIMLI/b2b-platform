@@ -1656,8 +1656,10 @@ paths:
         uygunluktur (en iyi eşleşme önce); diğer süzgeçler aynen geçerlidir. Bir aramada en çok
         `catalog.search_max_hits` aday sayfalanır. `q` modundaki `nextCursor` yalnız aynı `q` ile
         geçerlidir (aksi `422`, `cursor`: `invalid`); sayfa `limit`'ten kısa dönebilir. İndeks erişilemezse
-        `503 SEARCH_UNAVAILABLE` (`q`'suz liste etkilenmez). `purchasedBefore` (F4.6, V1) henüz kayıt
-        olmadığından `true` iken boş liste döner.
+        `503 SEARCH_UNAVAILABLE` (`q`'suz liste etkilenmez). `purchasedBefore` (F4.6a, V11): `true` iken
+        yalnız `branchId` şubesinin `approved` ve sonraki durumdaki (`preparing`, `ready_to_ship`, `shipped`,
+        `delivered_pending_confirmation`, `disputed`, `delivered`) siparişlerinde onaylanan miktarı 0'dan büyük
+        satırı olan varyantlar; gönderilmiş, reddedilmiş ve iptal edilmiş siparişler sayılmaz.
 
         `favorites` (F3.14, US-045 AC2): `true` iken yalnız çağıran kullanıcının bu işletmedeki favori
         ürünleri; diğer süzgeçler ve `q` aynen geçerlidir. Favori ürün de görünürlük kuralından geçer:
@@ -2610,6 +2612,16 @@ paths:
     get:
       tags: [orders]
       summary: Siparişler (seller veya buyer bakışı)
+      description: |
+        F4.6a (R50). İzin `orders.view`; bakış işletmenin yeteneğinden (satıcı yeteneği varsa satıcı).
+        Kapsam: satıcıda `all` tüm siparişler, `assigned` bağlantısında temsilci olarak atandığı
+        perakendecilerin siparişleri (kargocunun teslimatları F5.1'de eklenir), `warehouse` karşılama deposu
+        üyenin deposu olan siparişler (F4.6a K1 = A; depo boş sipariş görünmez); alıcıda `all` tüm şubeler,
+        `branch` yalnız üyenin şubesi (şubesiz üye boş liste; başka `branchId` süzgeci `404`). `mine=true`
+        yalnız çağıranın gönderdiği siparişler (`submitted_by_user_id`; onaylanan sepette onaya gönderen,
+        F4.2b K1 = A). `counterpartyId` satıcıda perakendeci, alıcıda toptancı kimliğidir; `from`/`to`
+        `submittedAt` üzerinde (ikisi birlikte verilirse `from` ≤ `to`, değilse `422`). Sıra en yeni önce;
+        `nextCursor` son siparişin kimliğidir.
       parameters:
         - { $ref: '#/components/parameters/BusinessId' }
         - { name: status, in: query, schema: { type: array, items: { $ref: '#/components/schemas/OrderStatus' } } }
@@ -2617,14 +2629,27 @@ paths:
         - { name: counterpartyId, in: query, schema: { type: string, format: uuid } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: mine, in: query, description: 'F4.6a: yalnız çağıranın gönderdiği siparişler', schema: { type: boolean } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
-        '200': { description: Liste }
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderList' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}:
     get:
       tags: [orders]
       summary: Sipariş detayı
+      description: |
+        F4.6a. İzin `orders.view`; listeyle aynı kapsam (listede görünmeyen sipariş `404`). Satırlar,
+        toptancının miktar değişikliği gerekçesi (`changeReason`), durum geçmişi (`actor`: kişisiz kayıt
+        `system`, değilse geçişi yapan taraf) ve 🔒 `deliverySnapshot` (yalnız taraflara; arşivlenen
+        perakendecide iletişim alanları boş).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       responses:
         '200':
@@ -2632,7 +2657,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Order' }
+        '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}/approve:
     post:
       tags: [orders]
@@ -5774,18 +5801,47 @@ components:
     OrderStatus:
       type: string
       enum: [submitted, approved, rejected, cancelled, preparing, ready_to_ship, shipped, delivered_pending_confirmation, disputed, delivered]
+    OrderSummary:
+      type: object
+      description: F4.6a liste satırı. `sellerName`/`buyerName` yalnız çağıran ve ortak siparişli işletme için dolu.
+      required: [id, number, status, sellerId, sellerName, buyerId, buyerName, branchId, branchName, currency, total, itemCount, submittedAt, approvedAt]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        sellerId: { type: string, format: uuid }
+        sellerName: { type: [string, 'null'] }
+        buyerId: { type: string, format: uuid }
+        buyerName: { type: [string, 'null'] }
+        branchId: { type: string, format: uuid }
+        branchName: { type: string, description: Gönderim anındaki şube adı (teslim bilgisinden) }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        total: { $ref: '#/components/schemas/Decimal' }
+        itemCount: { type: integer }
+        submittedAt: { type: string, format: date-time }
+        approvedAt: { type: [string, 'null'], format: date-time }
+    OrderList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OrderSummary' }
+        nextCursor: { type: [string, 'null'] }
     Order:
       type: object
       properties:
         id: { type: string, format: uuid }
         number: { type: string }
         sellerId: { type: string, format: uuid }
-        sellerName: { type: string }
+        sellerName: { type: [string, 'null'] }
         buyerId: { type: string, format: uuid }
-        buyerName: { type: string }
+        buyerName: { type: [string, 'null'] }
         branchId: { type: string, format: uuid }
+        branchName: { type: string }
         status: { $ref: '#/components/schemas/OrderStatus' }
         currency: { $ref: '#/components/schemas/CurrencyCode' }
+        vatIncluded: { type: boolean }
         subtotal: { $ref: '#/components/schemas/Decimal' }
         discountTotal: { $ref: '#/components/schemas/Decimal' }
         vatTotal: { $ref: '#/components/schemas/Decimal' }
@@ -5794,16 +5850,29 @@ components:
         submittedAt: { type: string, format: date-time }
         approvedAt: { type: [string, 'null'], format: date-time }
         deliveredAt: { type: [string, 'null'], format: date-time }
-        autoConfirmAt: { type: [string, 'null'], format: date-time }
+        autoConfirmAt: { type: [string, 'null'], format: date-time, description: F5'te dolar }
         autoConfirmed: { type: boolean }
-        deliverySnapshot: { type: object, additionalProperties: {} }
+        rejectReason: { type: [string, 'null'], description: F4.6a; yalnız `rejected` siparişte dolu }
+        deliverySnapshot:
+          type: object
+          description: 🔒 Teslim bilgisi; log ve audit'e girmez
+          properties:
+            branchName: { type: string }
+            addressLine: { type: string }
+            regionId: { type: [string, 'null'], format: uuid }
+            geoLat: { type: [string, 'null'] }
+            geoLng: { type: [string, 'null'] }
+            contactName: { type: [string, 'null'] }
+            contactPhone: { type: [string, 'null'] }
         items:
           type: array
           items:
             type: object
             properties:
               id: { type: string, format: uuid }
-              name: { type: string }
+              variantId: { type: string, format: uuid }
+              packagingId: { type: string, format: uuid }
+              name: { type: object, additionalProperties: { type: string }, description: Tüm dillerde ad }
               unitCode: { type: string }
               qtyOrdered: { $ref: '#/components/schemas/Decimal' }
               qtyApproved: { type: [string, 'null'] }
@@ -5811,7 +5880,9 @@ components:
               priceSource: { type: string }
               tierDiscountPercent: { $ref: '#/components/schemas/Decimal' }
               branchDiscountPercent: { $ref: '#/components/schemas/Decimal' }
+              vatRate: { $ref: '#/components/schemas/Decimal' }
               lineTotal: { $ref: '#/components/schemas/Decimal' }
+              changeReason: { type: [string, 'null'], description: 'F4.6a (US-043 AC2): toptancının miktar değişikliği gerekçesi' }
               lotNo: { type: [string, 'null'] }
               expiryDate: { type: [string, 'null'], format: date }
         history:
@@ -5822,7 +5893,7 @@ components:
               from: { type: [string, 'null'] }
               to: { type: string }
               at: { type: string, format: date-time }
-              actor: { type: string }
+              actor: { type: string, enum: [buyer, seller, system] }
               note: { type: [string, 'null'] }
     Balance:
       type: object

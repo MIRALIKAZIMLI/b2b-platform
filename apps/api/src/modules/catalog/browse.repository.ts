@@ -46,6 +46,11 @@ export interface BrowseFilter {
   readonly variantIds?: readonly string[];
   /** F3.14: yalnız çağıran kullanıcının bu işletmedeki favori ürünleri. */
   readonly favoritesOnly?: boolean;
+  /**
+   * F4.6a (V11, US-032 AC2): yalnız bu şubenin onaylanmış ve sonraki siparişlerinde (onaylanan
+   * miktarı > 0) geçen varyantlar. Şube çağıranda doğrulanır.
+   */
+  readonly purchasedBranchId?: string | undefined;
 }
 
 export interface BrowseCursor {
@@ -144,7 +149,8 @@ export class BrowseRepository {
                ${cursor?.variantId ?? null}::uuid,
                ${limit}::int,
                ${filter.variantIds === undefined ? sql`null::uuid[]` : uuidArray(filter.variantIds)},
-               ${filter.favoritesOnly === true}::boolean
+               ${filter.favoritesOnly === true}::boolean,
+               ${filter.purchasedBranchId ?? null}::uuid
              ) f`);
     return result.rows.map((row) => ({
       productId: row.product_id,

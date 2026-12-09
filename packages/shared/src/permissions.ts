@@ -44,7 +44,7 @@ export const PERMISSIONS = {
   'cart.edit': { capability: 'buyer', scopes: ['all', 'branch'] },
   'cart.submit': { capability: 'buyer', scopes: ['all', 'branch'] },
   'cart.approve': { capability: 'buyer', scopes: ['all', 'branch'] },
-  'orders.view': { capability: 'any', scopes: ['all', 'branch', 'assigned'] },
+  'orders.view': { capability: 'any', scopes: ['all', 'branch', 'warehouse', 'assigned'] },
   'orders.approve': { capability: 'seller', scopes: ['all'] },
   'orders.prepare': { capability: 'seller', scopes: ['all', 'warehouse'] },
   'orders.cancel': { capability: 'seller', scopes: ['all'] },

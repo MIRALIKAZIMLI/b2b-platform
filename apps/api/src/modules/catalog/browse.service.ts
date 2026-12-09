@@ -140,14 +140,12 @@ export class BrowseService {
       newSince: query.isNew === true ? new Date(now.getTime() - newDays * DAY_MS) : undefined,
       inStock: query.inStock,
       favoritesOnly: query.favorites === true,
+      // F4.6a (V11): "daha önce aldıklarım" o şubenin siparişlerinden.
+      purchasedBranchId: query.purchasedBefore === true ? query.branchId : undefined,
     };
 
     const page = await withTenantTx(tenant, async (tx) => {
       await this.assertBranchTx(tx, tenant, query.branchId);
-      // V1: sipariş kaydı henüz yok (F4.6); süzgeç doğru olarak boş döner.
-      if (query.purchasedBefore === true) {
-        return { sellers: [], items: [], nextCursor: null, favoriteIds: new Set<string>() };
-      }
       const sellers = await this.repository.sellersTx(tx);
       const found =
         q === undefined

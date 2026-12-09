@@ -126,6 +126,8 @@ export const SEED_ROLE_TEMPLATES: readonly SeedRoleTemplate[] = [
       'catalog.view': 'all',
       'inventory.view': 'warehouse',
       'inventory.manage': 'warehouse',
+      // F4.6a K1 = A (kullanıcı 2026-12-09): yalnız kendi deposundan karşılanan siparişler.
+      'orders.view': 'warehouse',
       'orders.prepare': 'warehouse',
       'delivery.view': 'warehouse',
       'delivery.assign': 'warehouse',
