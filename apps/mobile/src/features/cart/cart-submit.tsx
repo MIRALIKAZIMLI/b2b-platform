@@ -5,6 +5,7 @@
 // - Onay bekleyen sepet: başlıkta indigo şerit (kim, ne zaman). Onaylayıcıya "Təsdiqlə və göndər" ve
 //   "Geri göndər" (alttan açılan not sayfası, not zorunlu); çalışana yalnız şerit.
 // - Geri gönderilen sepet: amber şeritte not. Sonuç kartı listenin üstünde (sepet boşalsa da).
+// - F4.6c: sonuçtaki sipariş satırı sipariş detayını açar (web F4.6b ile aynı).
 // - Hata kartta; VÖEN / şube adresi eksikse çözüm ekranına giden ikincil düğme.
 // - Kararlar `@b2b/shared` `cart-submit.ts` (web ile aynı). Mobilde ICU çoğulu yok.
 import {
@@ -220,6 +221,7 @@ export function ResultCard({
   readonly onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const created = result.orders.length > 0;
   return (
     <View style={[styles.result, created && styles.resultCreated]} testID="cart-result">
@@ -228,7 +230,15 @@ export function ResultCard({
       </Text>
       {!created && <Text style={styles.hint}>{t('cart.result.none_body')}</Text>}
       {result.orders.map((order) => (
-        <View key={order.id} style={styles.order} testID="cart-result-order">
+        <Pressable
+          key={order.id}
+          accessibilityRole="link"
+          onPress={() => {
+            router.push({ pathname: '/orders/[id]', params: { id: order.id } });
+          }}
+          style={({ pressed: isPressed }) => [styles.order, isPressed && pressed]}
+          testID="cart-result-order"
+        >
           <View style={styles.flex}>
             <Text style={styles.orderSeller} numberOfLines={1}>
               {order.sellerName}
@@ -240,7 +250,8 @@ export function ResultCard({
           <Text style={styles.orderTotal}>
             {formatMoney(order.total, i18n.language, browseCurrency(order.total.currency))}
           </Text>
-        </View>
+          <Text style={styles.orderChevron}>›</Text>
+        </Pressable>
       ))}
       {result.skippedGroups.length > 0 && (
         <ResultList title={t('cart.result.skipped_groups')}>
@@ -437,6 +448,7 @@ const styles = StyleSheet.create({
     color: colors.successText,
     fontVariant: ['tabular-nums'],
   },
+  orderChevron: { fontSize: 20, color: colors.textSubtle },
   resultList: { gap: space.xs },
   resultListTitle: {
     fontSize: 12,

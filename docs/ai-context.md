@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-09 (F4.6b web sipariş ekranları).
+Son güncelleme: 2026-12-09 (F4.6c mobil sipariş ekranları).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F3 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -34,7 +34,7 @@ Son güncelleme: 2026-12-09 (F4.6b web sipariş ekranları).
 
 **PII ve gizli bilgi:** OTP, JWT, anahtar, `person_data`, istek gövdesi loglanmaz; telefon `maskPhone`; audit 🔒 alanları `MASKED_AUDIT_FIELDS`; token yalnız SMS bağlantısında. Testlerde sır `randomBytes` ile üretilir. **i18n:** arayüz metni çeviri anahtarı (az, ru, tr), çeviriler taslak ve onay bekliyor; hata metni `errors.<KOD>`.
 
-**Kimlik ve oturum (ayrıntı arşivde):** OTP kodu HMAC ile saklanır, hız sınırı/kilit Redis'te (Redis yoksa `503 SMS_UNAVAILABLE`). Erişim anahtarı JWT HS256 (izin içermez, ömür `auth.access_token_minutes`); yenileme anahtarı opak, SHA-256 özeti saklanır, her yenilemede aynı ailede yeni satır, eski anahtar tekrar gelirse aile iptal (`REFRESH_TOKEN_REUSED`). Platform rolünde OTP sonrası TOTP zorunlu. Web: yenileme anahtarı `b2b_rt` HttpOnly cookie (`X-Client: web`, yenilemede `X-Requested-With`), erişim anahtarı yalnız bellekte, `localStorage` yok. Mobil: yenileme anahtarı yalnız `expo-secure-store`, gövdede. Dosya yükleme: private geçici anahtara yükle → `complete` doğrular ve kalıcı anahtara koşullu yazar. Davet token'ı 32 bayt, SHA-256 saklanır, yalnız SMS bağlantısında; kabulde her hata aynı `404`.
+**Kimlik, oturum, dosya yükleme, davet token'ı:** kurallar [arşivde](ai-context-archive-decisions.md) §"Kimlik ve oturum özeti" (OTP HMAC, JWT + opak yenileme anahtarı ailesi, web cookie / mobil secure-store).
 
 **Test:** testler `app_user` ile bağlanır (süper kullanıcı RLS'i atlar); test havuzu `DB_POOL_MAX=1` olabilir, işlem içinde ikinci bağlantı açan çağrı kilitlenir; test fikstürleri durum bekçilerine uyar (bağlam tarafıyla yazar). AC → test adı AC kimliğiyle başlar.
 
@@ -58,9 +58,10 @@ Son güncelleme: 2026-12-09 (F4.6b web sipariş ekranları).
 | F4.2b | #112 | web + mobil gönder / onayla / geri gönder + sonuç kartı (`cart-submit.ts`); K1 = A sipariş onaya gönderenin adına; E2E-06 |
 | F4.4a | #113 | `/orders/{id}/approve|reject|prepare`; `order_item_changes`, `fulfillment_warehouse_id` (0051); `StockService.reserveTx/releaseTx/shipTx` (varsayılan depo, yetmezse `409 STOCK_INSUFFICIENT`); K1 = A en az miktar denetlenmez |
 | F4.6a | #114 | `GET /orders`, `/orders/{id}` (`orderScope`; `mine` = gönderen); DEFINER `order_party_names`, `buyer_visible_products` + `p_purchased_branch` (0052); K1 = A Depo Sorumlusu `orders.view` (warehouse) |
-| F4.6b | — | web `/{seller,buyer}/orders` (+ `[id]`): liste, detay, onay/kısmi onay/red/hazırlık; kararlar `@b2b/shared` `order-view.ts` (F4.6c da); E2E-07 kısmi onay |
+| F4.6b | #115 | web `/{seller,buyer}/orders` (+ `[id]`): liste, detay, onay/kısmi onay/red/hazırlık; kararlar `@b2b/shared` `order-view.ts`; E2E-07 kısmi onay |
+| F4.6c | — | mobil `/orders` (+ `[id]`, iki alanda tek adres, taraf işletme yeteneğinden): aynı kararlar + `order-state.ts`; tarih süzgeci mobilde yok |
 
-Son migration `0052`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.6c → F4.5).
+Son migration `0052`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.5 → F4.7 → F4.8).
 
 **F4 sipariş sözleşmeleri (F4.3a):** gönderim tek `withTenantTx`: kapsam (`cart.submit`) → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → gruplar (`CONNECTION_NOT_ACTIVE`, sağlam satır yok `PRICE_NOT_AVAILABLE`, `BELOW_MIN_ORDER_AMOUNT`; K1 = A sorunlu satır `skippedItems`, sepette kalır) → `approvalNeeded` (gönderilecek grupların KDV dahil toplamı; karışık para biriminde `above_amount` onaya, M3 = A) → onay gerekiyorsa ve gönderen o şubenin onaylayıcısı değilse `pending_approval` (F4.2a) → `OrdersService.createFromCartTx` → gönderilen kalemler silinir. Taslak/tutar `cart/order-drafts.ts` (`order_items.unit_price` = son, `base_unit_price` = indirim öncesi; `discount_total` = Σ taban − satır). `delivery_snapshot` 🔒 (K2 = A gönderen kullanıcının adı/telefonu; arşivde silinir). Durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `business_has_history` / `dormant_eligible` `orders`'ı sayar. Kredi uyarısı `OPEN_ORDER_STATUSES` ekler.
 
