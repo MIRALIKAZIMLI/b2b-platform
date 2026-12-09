@@ -14,6 +14,7 @@ export const colors = {
   accent: '#4f46e5', // indigo-600
   accentSoft: '#eef2ff', // indigo-50
   accentAlt: '#7c3aed', // violet-600
+  accentAltSoft: '#f5f3ff', // violet-50 (F4.6c durum rozeti)
   success: '#10b981', // emerald-500
   successSoft: '#ecfdf5', // emerald-50
   successText: '#047857', // emerald-700

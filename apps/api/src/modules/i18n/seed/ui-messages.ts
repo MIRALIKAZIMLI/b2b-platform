@@ -9591,4 +9591,10 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Да, подтвердить',
     tr: 'Evet, onayla',
   },
+  // F4.6c: mobil son kullanma tarihi alanı (tarih seçici yok; biçim ipucu).
+  'orders.mobile.date_placeholder': {
+    az: 'İİİİ-AA-GG',
+    ru: 'ГГГГ-ММ-ДД',
+    tr: 'YYYY-AA-GG',
+  },
 };
