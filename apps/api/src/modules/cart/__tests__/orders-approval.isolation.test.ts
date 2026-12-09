@@ -187,6 +187,21 @@ describe('F4.4a-ISO toptancı kararı kiracı izolasyonu', () => {
     }
   });
 
+  it('F4.4a-ISO M2 onayda indirim toplamı yuvarlamayla artabilir (bilgi alanı; toplamlar artmaz)', async () => {
+    // Taban 1,0050 / son 1,0049: 2 adette indirim 0,00, 1 adette 0,01 (Müfettiş #113 M2).
+    const { orderId } = await newOrder();
+    const sellerCtx = { businessId: s.seller.businessId, userId: s.seller.admin.userId };
+    const result = await asApp(sellerCtx, (c) =>
+      c.query(
+        `update orders set status = 'approved', approved_at = now(),
+                seller_decided_by_user_id = '${s.seller.admin.userId}',
+                discount_total = discount_total + 0.01 where id = $1`,
+        [orderId],
+      ),
+    );
+    expect(result.rowCount).toBe(1);
+  });
+
   it('F4.4a-ISO order_item_changes: iki taraf okur, üçüncü okumaz; alıcı ve platform ekleyemez', async () => {
     const { orderId, itemId } = await newOrder();
     const res = await (

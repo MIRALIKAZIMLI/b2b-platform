@@ -141,12 +141,10 @@ BEGIN
   IF OLD.status = 'submitted' AND NEW.status = 'approved' THEN
     IF NEW.approved_at IS NULL
        OR NEW.seller_decided_by_user_id IS DISTINCT FROM v_user
-       OR NEW.fulfillment_warehouse_id IS NULL
        OR NEW.reject_reason IS NOT NULL
        OR NEW.total > OLD.total
        OR NEW.subtotal > OLD.subtotal
-       OR NEW.vat_total > OLD.vat_total
-       OR NEW.discount_total > OLD.discount_total THEN
+       OR NEW.vat_total > OLD.vat_total THEN
       RAISE EXCEPTION 'orders: onay alanları geçersiz' USING ERRCODE = '23514';
     END IF;
   ELSIF OLD.status = 'submitted' AND NEW.status = 'rejected' THEN

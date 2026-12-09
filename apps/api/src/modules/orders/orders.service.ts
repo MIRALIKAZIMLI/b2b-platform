@@ -160,13 +160,16 @@ export class OrdersService {
       const items = await this.repository.approvalItemsTx(tx, sellerId, orderId);
       const decided = decideLines(items, body);
       const profile = await this.sellerSetup.findSellerProfileTx(tx, sellerId);
+      // Müfettiş #113 M1: depo açmamış toptancı miktarsız modda depo boş onaylar; miktarlı
+      // modda rezervasyon için varsayılan depo şart.
       const warehouseId = profile?.defaultWarehouseId ?? null;
-      if (warehouseId === null) {
+      const quantityMode = profile?.stockMode === 'quantity';
+      if (quantityMode && warehouseId === null) {
         throw new DomainError('INVALID_STATE_TRANSITION', { reason: 'no_default_warehouse' });
       }
 
       // S3 = A: varsayılan depo; S6 = A: miktarlı mod değilse rezervasyon yok.
-      if (profile?.stockMode === 'quantity') {
+      if (quantityMode && warehouseId !== null) {
         const outcome = await this.stock.reserveTx(tx, {
           sellerId,
           orderId,

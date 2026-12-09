@@ -117,6 +117,8 @@ describe('F4.4a toptancı sipariş kararı (entegrasyon)', () => {
     stock?: string[];
     vatIncluded?: boolean;
     who?: Who;
+    /** Müfettiş #113 M1: toptancı hiç depo açmaz (`warehouseId` boş). */
+    noWarehouse?: boolean;
     /** Miktarlı moda geçmeden ve sepete yazmadan önce ek kurulum (ör. başka depoya stok). */
     beforeMode?: (seller: Seller, products: Published[]) => Promise<void>;
   }): Promise<Placed> {
@@ -135,7 +137,7 @@ describe('F4.4a toptancı sipariş kararı (entegrasyon)', () => {
       await w.setPrice(base.seller, base.listId, product.caseId, line.price);
       products.push(product);
     }
-    const warehouseId = await warehouse(base.seller);
+    const warehouseId = options.noWarehouse === true ? '' : await warehouse(base.seller);
     if (options.stock !== undefined) {
       for (const [index, qty] of options.stock.entries()) {
         const product = products[index];
@@ -633,6 +635,20 @@ describe('F4.4a toptancı sipariş kararı (entegrasyon)', () => {
       ['reserve', '48.000'],
       ['release', '-48.000'],
     ]);
+  });
+
+  it('F4.4a-AC1 M1 depo açmamış toptancı (miktarsız mod) onaylar: depo boş; hazırlık çalışır', async () => {
+    const placed = await placeOrder({ lines: [{ qty: '2', price: '10' }], noWarehouse: true });
+    const res = await approve(placed);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const [row] = await businessRows<{ status: string; fulfillment_warehouse_id: string | null }>(
+      placed.seller.businessId,
+      'select status, fulfillment_warehouse_id from orders where id = $1',
+      [placed.orderId],
+    );
+    expect(row).toEqual({ status: 'approved', fulfillment_warehouse_id: null });
+    expect(await movements(placed)).toHaveLength(0);
+    expect((await prepare(placed)).status).toBe(200);
   });
 
   it('F3.11a-V4 sayılan miktar rezerveden az olamaz (409 STOCK_INSUFFICIENT); stok değişmez (F4.4a: gerçek rezervasyonla)', async () => {

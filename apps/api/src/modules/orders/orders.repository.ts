@@ -355,7 +355,7 @@ export class OrdersRepository {
       approvedAt?: Date;
       sellerDecidedByUserId?: string;
       rejectReason?: string;
-      fulfillmentWarehouseId?: string;
+      fulfillmentWarehouseId?: string | null;
       subtotal?: string;
       discountTotal?: string;
       vatTotal?: string;

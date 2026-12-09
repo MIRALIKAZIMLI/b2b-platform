@@ -2641,7 +2641,8 @@ paths:
         F4.4a (US-043 AC1–AC2, AC4; US-039 AC2, AC5; SF-05). İzin `orders.approve` (satıcı). Başka
         işletmenin siparişi `404`. `Idempotency-Key` **zorunlu** (yoksa `422 VALIDATION_FAILED`). Salt-okunur
         abonelik `403 SUBSCRIPTION_READ_ONLY`. Yalnız `submitted` sipariş; değilse `409 INVALID_STATE_TRANSITION`.
-        Varsayılan depo yoksa `409 INVALID_STATE_TRANSITION` (`reason: no_default_warehouse`).
+        `quantity` modunda varsayılan depo yoksa `409 INVALID_STATE_TRANSITION` (`reason: no_default_warehouse`);
+        diğer modlarda depo açmamış toptancı onaylar, karşılama deposu boş kalır.
         `lines` yoksa tüm satırlar istenen miktarla onaylanır; verilmeyen satır da istenen miktarla.
         İstenenden fazla miktar `422 ORDER_QTY_INCREASE_NOT_ALLOWED`; değişen ve 0 olmayan miktar ambalajın
         sipariş katı değilse `422 QTY_NOT_MULTIPLE`; tüm satırlar 0 ise `422 ORDER_EMPTY_USE_REJECT`.
