@@ -1,8 +1,26 @@
-import { Body, Controller, Headers, HttpCode, Inject, Param, Post } from '@nestjs/common';
-import { orderApproveSchema, type OrderDecisionView, orderRejectSchema } from '@b2b/shared';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  orderApproveSchema,
+  type OrderDecisionView,
+  type OrderDetailView,
+  orderListQuerySchema,
+  type OrderListView,
+  orderRejectSchema,
+} from '@b2b/shared';
 import { z } from 'zod';
 import { RequirePermission } from '../../core/auth/access-decorators';
 import { CurrentTenant, type TenantContext } from '../../core/tenant-context';
+import { OrderViewsService } from './order-views.service';
 import { OrdersService } from './orders.service';
 
 // openapi `IdempotencyKey` (16–64); onayda zorunlu (F4 §6 madde 8, R55).
@@ -12,11 +30,34 @@ const idSchema = z.uuid();
 /**
  * Toptancının sipariş kararı (openapi `POST /api/v1/orders/{id}/approve|reject|prepare`; F4.4a,
  * US-043). Yalnız siparişin satıcısı; başka işletmenin veya olmayan sipariş `404`. Liste ve
- * detay F4.6a, iptal F4.5.
+ * detay (F4.6a) iki taraf için `orders.view` kapsamıyla; iptal F4.5.
  */
 @Controller('api/v1/orders')
 export class OrdersController {
-  constructor(@Inject(OrdersService) private readonly orders: OrdersService) {}
+  constructor(
+    @Inject(OrdersService) private readonly orders: OrdersService,
+    @Inject(OrderViewsService) private readonly views: OrderViewsService,
+  ) {}
+
+  /** F4.6a: satıcı veya alıcı bakışı; kapsam `orders.view` (all / branch / assigned / warehouse). */
+  @Get()
+  @RequirePermission('orders.view')
+  async list(
+    @CurrentTenant() tenant: TenantContext,
+    @Query() query: unknown,
+  ): Promise<OrderListView> {
+    return await this.views.list(tenant, orderListQuerySchema.parse(query));
+  }
+
+  /** F4.6a: satırlar, değişiklik gerekçeleri, durum geçmişi; kapsam dışı `404`. */
+  @Get(':id')
+  @RequirePermission('orders.view')
+  async detail(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+  ): Promise<OrderDetailView> {
+    return await this.views.detail(tenant, idSchema.parse(id));
+  }
 
   /** US-043 AC1, AC2, AC4; US-039 AC2. İzin `orders.approve`; `Idempotency-Key` zorunlu. */
   @Post(':id/approve')

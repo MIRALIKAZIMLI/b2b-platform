@@ -71,6 +71,8 @@ const EXPECTED_FUNCTIONS = [
   'order_item_packaging_matches',
   // F4.3a (V7): toptancı + yıl başına sipariş numarası.
   'order_next_number',
+  // F4.6a: sipariş listesi/detayında taraf ünvanları (yalnız ortak siparişli işletme).
+  'order_party_names',
   // F4.3a (US-054 "Yeni sipariş"): satıcının `orders.approve` izinli aktif üyeleri.
   'order_submitted_recipients',
   'otp_challenge_close',

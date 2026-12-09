@@ -515,7 +515,7 @@ Onayımı bekle.
 - **Kabul:** US-043 AC1–AC5; US-039 AC2–AC5; eşzamanlı son stok testi.
 - **Test:** Entegrasyon (paralel işlem).
 - **Bölündü:** **F4.4a** (API + rezervasyon; kart [docs/tasks/F4.4a.md](../tasks/F4.4a.md)) · toptancı onay düğmeleri F4.6b (web) / F4.6c (mobil) sipariş detayında (faz spesifikasyonu §2 madde 2).
-- **Durum:** F4.4a 🔄 PR açık.
+- **Durum:** F4.4a ✅ (#113).
 
 ### F4.5 — İptaller
 
@@ -530,6 +530,8 @@ Onayımı bekle.
 - **Dosyalar:** `GET /api/v1/orders`, `GET /api/v1/orders/{id}`, toptancı ve perakendeci liste/detay ekranları (web + mobil).
 - **Kabul:** Filtreler; perakendeci yalnızca kendi şubesini (kapsam `branch`) görür; durum geçmişi görünür.
 - **Test:** Entegrasyon + izolasyon.
+- **Bölündü:** **F4.6a** (liste/detay API + `purchasedBefore` + Depo Sorumlusu `orders.view` (warehouse), kart [docs/tasks/F4.6a.md](../tasks/F4.6a.md)) · F4.6b (web) · F4.6c (mobil).
+- **Durum:** F4.6a 🔄 PR açık.
 
 ### F4.7 — Sipariş belgesi PDF
 

@@ -222,7 +222,8 @@ describe('F2.8 işletmeye özel rol (US-014)', () => {
         {
           templateId: source,
           name: { az: 'X' },
-          permissions: [{ code: 'orders.view', scope: 'warehouse' }],
+          // F4.6a: `orders.view` artık `warehouse` alır; geçersiz kapsam örneği `orders.approve`.
+          permissions: [{ code: 'orders.approve', scope: 'warehouse' }],
         },
         {
           templateId: source,

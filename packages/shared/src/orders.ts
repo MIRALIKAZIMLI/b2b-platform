@@ -144,3 +144,141 @@ export interface StockInsufficientLine {
   readonly itemId: string;
   readonly availableQty: string;
 }
+
+// ---------------------------------------------------------------- F4.6a liste ve detay
+
+/** Sayfa başına en fazla sipariş (openapi `Limit`). */
+export const ORDER_PAGE_MAX = 100;
+export const ORDER_PAGE_DEFAULT = 20;
+
+/**
+ * V11 (US-032 AC2 "daha önce aldıklarım"): toptancının onayladığı ve sonraki durumlar. Satırda
+ * `qty_approved > 0` ayrıca aranır (kısmi onayda çıkarılan satır sayılmaz).
+ */
+export const PURCHASED_BEFORE_STATUSES: readonly OrderStatus[] = [
+  'approved',
+  'preparing',
+  'ready_to_ship',
+  'shipped',
+  'delivered_pending_confirmation',
+  'disputed',
+  'delivered',
+];
+
+const orderBooleanParam = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true')
+  .optional();
+
+/** Sorgu dizesindeki tekil veya tekrarlı değer (`status=a&status=b`) → dizi. */
+const orderStatusList = z.preprocess(
+  (value) => (value === undefined ? undefined : Array.isArray(value) ? value : [value]),
+  z.array(z.enum(ORDER_STATUSES)).min(1).max(ORDER_STATUSES.length).optional(),
+);
+
+/** `GET /api/v1/orders` sorgusu (openapi; F4.6a). */
+export const orderListQuerySchema = z
+  .strictObject({
+    status: orderStatusList,
+    branchId: z.uuid().optional(),
+    counterpartyId: z.uuid().optional(),
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+    /** F4.2b K1 = A: yalnız çağıranın gönderdiği siparişler (`submitted_by_user_id`). */
+    mine: orderBooleanParam,
+    cursor: z.uuid().optional(),
+    limit: z.coerce.number().int().min(1).max(ORDER_PAGE_MAX).default(ORDER_PAGE_DEFAULT),
+  })
+  .superRefine((query, ctx) => {
+    if (
+      query.from !== undefined &&
+      query.to !== undefined &&
+      Date.parse(query.from) > Date.parse(query.to)
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['to'], message: 'before_from' });
+    }
+  });
+export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
+
+/** openapi `OrderSummary` (liste satırı). */
+export interface OrderSummaryView {
+  readonly id: string;
+  readonly number: string;
+  readonly status: OrderStatus;
+  readonly sellerId: string;
+  readonly sellerName: string | null;
+  readonly buyerId: string;
+  readonly buyerName: string | null;
+  readonly branchId: string;
+  /** Teslim anlık görüntüsündeki şube adı (gönderim anındaki). */
+  readonly branchName: string;
+  readonly currency: string;
+  readonly total: string;
+  readonly itemCount: number;
+  readonly submittedAt: string;
+  readonly approvedAt: string | null;
+}
+
+export interface OrderListView {
+  readonly items: readonly OrderSummaryView[];
+  readonly nextCursor: string | null;
+}
+
+/** Durum geçmişinde işlemi yapan taraf (state-machines §3). */
+export type OrderHistoryActor = 'buyer' | 'seller' | 'system';
+
+export interface OrderItemView {
+  readonly id: string;
+  readonly variantId: string;
+  readonly packagingId: string;
+  /** Tüm dillerde ad (`name_snapshot`); istemci kendi dilini seçer. */
+  readonly name: Readonly<Record<string, string>>;
+  readonly unitCode: string;
+  readonly qtyOrdered: string;
+  readonly qtyApproved: string | null;
+  readonly unitPrice: string;
+  readonly priceSource: OrderPriceSource;
+  readonly tierDiscountPercent: string;
+  readonly branchDiscountPercent: string;
+  readonly vatRate: string;
+  readonly lineTotal: string;
+  /** US-043 AC2: toptancının miktar değişikliği gerekçesi (yoksa null). */
+  readonly changeReason: string | null;
+  readonly lotNo: string | null;
+  readonly expiryDate: string | null;
+}
+
+export interface OrderHistoryView {
+  readonly from: OrderStatus | null;
+  readonly to: OrderStatus;
+  readonly at: string;
+  readonly actor: OrderHistoryActor;
+  readonly note: string | null;
+}
+
+/** 🔒 Teslim bilgisi (yalnız siparişin taraflarına; log/audit'e girmez). */
+export interface OrderDeliverySnapshotView {
+  readonly branchName: string;
+  readonly addressLine: string;
+  readonly regionId: string | null;
+  readonly geoLat: string | null;
+  readonly geoLng: string | null;
+  readonly contactName: string | null;
+  readonly contactPhone: string | null;
+}
+
+/** openapi `Order` (detay). */
+export interface OrderDetailView extends Omit<OrderSummaryView, 'itemCount' | 'total'> {
+  readonly vatIncluded: boolean;
+  readonly subtotal: string;
+  readonly discountTotal: string;
+  readonly vatTotal: string;
+  readonly total: string;
+  readonly paymentTermDays: number;
+  readonly deliveredAt: string | null;
+  readonly autoConfirmed: boolean;
+  readonly rejectReason: string | null;
+  readonly deliverySnapshot: OrderDeliverySnapshotView;
+  readonly items: readonly OrderItemView[];
+  readonly history: readonly OrderHistoryView[];
+}
