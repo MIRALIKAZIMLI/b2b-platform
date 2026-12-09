@@ -135,7 +135,14 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
     { key: 'prices', anyOf: ['pricing.view'], ready: true, path: 'prices' },
     // F3.11b: depo stok ekranı (US-039); web. F3.11d: mobil.
     { key: 'stock', anyOf: ['inventory.view'], ready: true, path: 'stock' },
-    soon('orders', ['orders.view', 'orders.prepare']),
+    // F4.6b: sipariş listesi ve detay (US-043); toptancı onayı detayda. Depo Sorumlusu (`orders.prepare`,
+    // F4.6a K1 = A `orders.view` warehouse) kendi deposunun siparişlerini görür. Mobil F4.6c.
+    {
+      key: 'orders',
+      anyOf: ['orders.view', 'orders.prepare'],
+      ready: true,
+      path: 'orders',
+    },
     soon('delivery', ['delivery.view']),
     soon('ledger', ['ledger.view']),
     soon('reports', ['reports.view']),
@@ -159,7 +166,8 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
     // F4.1b: şube sepeti (US-040); mobil F4.1c.
     { key: 'cart', anyOf: ['cart.edit'], ready: true, path: 'cart' },
     soon('approvals', ['cart.approve']),
-    soon('orders', ['orders.view']),
+    // F4.6b: şubenin siparişleri ve detay (US-048 liste/detay); mobil F4.6c.
+    { key: 'orders', anyOf: ['orders.view'], ready: true, path: 'orders' },
     // F2.15b: bağlı toptancılar ve iptal (US-025).
     { key: 'suppliers', anyOf: ['connections.view'], ready: true, path: 'suppliers' },
     soon('ledger', ['ledger.view']),

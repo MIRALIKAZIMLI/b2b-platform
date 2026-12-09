@@ -7,7 +7,7 @@
 // F2.5b: şubeler ve onay kuralı; F3.1: birim kataloğu; F3.2b: kategori, marka, faaliyet alanı;
 // F3.3b: toptancı ürün listesi ve formu; F3.6b: fiyat ekranları; F3.5b: Excel içe aktarma sihirbazı;
 // F3.11c: Excel stok sayımı; F3.11d: mobil depo ekranı; F3.12b: perakendeci ürün ekranı; F4.1b:
-// şube sepeti).
+// şube sepeti; F4.6b: sipariş listesi ve detay).
 // Taslak AI tarafından yazıldı; platform sahibi PR'da gözden geçirir (az/ru/tr onayı bekliyor).
 // Yer tutucular next-intl (ICU) biçiminde: {phone}.
 import type { ErrorMessageText } from './error-messages';
@@ -9088,5 +9088,491 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Bağla',
     ru: 'Закрыть',
     tr: 'Kapat',
+  },
+  // F4.6b: sipariş listesi ve detay (toptancı + perakendeci).
+  'orders.seller.eyebrow': {
+    az: 'Sifarişlər',
+    ru: 'Заказы',
+    tr: 'Siparişler',
+  },
+  'orders.seller.title': {
+    az: 'Gələn sifarişlər',
+    ru: 'Входящие заказы',
+    tr: 'Gelen siparişler',
+  },
+  'orders.seller.description': {
+    az: 'Müştərilərinizin sifarişlərini təsdiqləyin, dəyişin və ya rədd edin.',
+    ru: 'Подтверждайте, изменяйте или отклоняйте заказы ваших клиентов.',
+    tr: 'Müşterilerinizin siparişlerini onaylayın, değiştirin veya reddedin.',
+  },
+  'orders.seller.counterparty': {
+    az: 'Müştəri',
+    ru: 'Клиент',
+    tr: 'Müşteri',
+  },
+  'orders.seller.empty_hint': {
+    az: 'Müştəriləriniz sifariş göndərəndə burada görünəcək.',
+    ru: 'Заказы клиентов появятся здесь.',
+    tr: 'Müşterileriniz sipariş gönderince burada görünecek.',
+  },
+  'orders.buyer.eyebrow': {
+    az: 'Sifarişlər',
+    ru: 'Заказы',
+    tr: 'Siparişler',
+  },
+  'orders.buyer.title': {
+    az: 'Sifarişlərim',
+    ru: 'Мои заказы',
+    tr: 'Siparişlerim',
+  },
+  'orders.buyer.description': {
+    az: 'Topdançılara göndərdiyiniz sifarişlər və onların vəziyyəti.',
+    ru: 'Заказы, отправленные поставщикам, и их статус.',
+    tr: 'Toptancılara gönderdiğiniz siparişler ve durumları.',
+  },
+  'orders.buyer.counterparty': {
+    az: 'Topdançı',
+    ru: 'Поставщик',
+    tr: 'Toptancı',
+  },
+  'orders.buyer.empty_hint': {
+    az: 'Səbətdən sifariş göndərəndə burada görünəcək.',
+    ru: 'Заказы из корзины появятся здесь.',
+    tr: 'Sepetten sipariş gönderince burada görünecek.',
+  },
+  'orders.tabs_label': {
+    az: 'Sifariş vəziyyəti',
+    ru: 'Статус заказа',
+    tr: 'Sipariş durumu',
+  },
+  'orders.tab.new': {
+    az: 'Yeni',
+    ru: 'Новые',
+    tr: 'Yeni',
+  },
+  'orders.tab.in_progress': {
+    az: 'İcrada',
+    ru: 'В работе',
+    tr: 'Süreçte',
+  },
+  'orders.tab.delivered': {
+    az: 'Çatdırılıb',
+    ru: 'Доставлены',
+    tr: 'Teslim edildi',
+  },
+  'orders.tab.closed': {
+    az: 'Bağlanıb',
+    ru: 'Закрыты',
+    tr: 'Kapandı',
+  },
+  'orders.tab.all': {
+    az: 'Hamısı',
+    ru: 'Все',
+    tr: 'Tümü',
+  },
+  'orders.filter.any': {
+    az: 'Hamısı',
+    ru: 'Все',
+    tr: 'Tümü',
+  },
+  'orders.filter.branch': {
+    az: 'Filial',
+    ru: 'Филиал',
+    tr: 'Şube',
+  },
+  'orders.filter.from': {
+    az: 'Tarixdən',
+    ru: 'С даты',
+    tr: 'Başlangıç',
+  },
+  'orders.filter.to': {
+    az: 'Tarixədək',
+    ru: 'По дату',
+    tr: 'Bitiş',
+  },
+  'orders.filter.range_invalid': {
+    az: 'Son tarix başlanğıcdan əvvəl ola bilməz.',
+    ru: 'Конечная дата не может быть раньше начальной.',
+    tr: 'Bitiş tarihi başlangıçtan önce olamaz.',
+  },
+  'orders.filter.mine': {
+    az: 'Yalnız mənim sifarişlərim',
+    ru: 'Только мои заказы',
+    tr: 'Yalnız benim siparişlerim',
+  },
+  'orders.empty.filtered_title': {
+    az: 'Seçimə uyğun sifariş yoxdur',
+    ru: 'Нет заказов по фильтру',
+    tr: 'Seçime uygun sipariş yok',
+  },
+  'orders.empty.new': {
+    az: 'Yeni sifariş yoxdur',
+    ru: 'Новых заказов нет',
+    tr: 'Yeni sipariş yok',
+  },
+  'orders.empty.in_progress': {
+    az: 'İcrada olan sifariş yoxdur',
+    ru: 'Заказов в работе нет',
+    tr: 'Süreçte sipariş yok',
+  },
+  'orders.empty.delivered': {
+    az: 'Çatdırılmış sifariş yoxdur',
+    ru: 'Доставленных заказов нет',
+    tr: 'Teslim edilmiş sipariş yok',
+  },
+  'orders.empty.closed': {
+    az: 'Bağlanmış sifariş yoxdur',
+    ru: 'Закрытых заказов нет',
+    tr: 'Kapanmış sipariş yok',
+  },
+  'orders.empty.all': {
+    az: 'Hələ sifariş yoxdur',
+    ru: 'Заказов пока нет',
+    tr: 'Henüz sipariş yok',
+  },
+  'orders.loading': {
+    az: 'Yüklənir…',
+    ru: 'Загрузка…',
+    tr: 'Yükleniyor…',
+  },
+  'orders.load_more': {
+    az: 'Daha çox göstər',
+    ru: 'Показать ещё',
+    tr: 'Daha fazla göster',
+  },
+  'orders.number': {
+    az: 'Sifariş № {number}',
+    ru: 'Заказ № {number}',
+    tr: 'Sipariş No {number}',
+  },
+  'orders.closed_business': {
+    az: 'Bağlanmış müəssisə',
+    ru: 'Закрытая организация',
+    tr: 'Kapanmış işletme',
+  },
+  'orders.item_count': {
+    az: 'Məhsul: {count}',
+    ru: 'Позиций: {count}',
+    tr: 'Ürün: {count}',
+  },
+  'orders.busy': {
+    az: 'Göndərilir…',
+    ru: 'Отправка…',
+    tr: 'Gönderiliyor…',
+  },
+  'orders.status.submitted': {
+    az: 'Təsdiq gözləyir',
+    ru: 'Ожидает подтверждения',
+    tr: 'Onay bekliyor',
+  },
+  'orders.status.approved': {
+    az: 'Təsdiqlənib',
+    ru: 'Подтверждён',
+    tr: 'Onaylandı',
+  },
+  'orders.status.rejected': {
+    az: 'Rədd edilib',
+    ru: 'Отклонён',
+    tr: 'Reddedildi',
+  },
+  'orders.status.cancelled': {
+    az: 'Ləğv edilib',
+    ru: 'Отменён',
+    tr: 'İptal edildi',
+  },
+  'orders.status.preparing': {
+    az: 'Hazırlanır',
+    ru: 'Готовится',
+    tr: 'Hazırlanıyor',
+  },
+  'orders.status.ready_to_ship': {
+    az: 'Göndərişə hazırdır',
+    ru: 'Готов к отправке',
+    tr: 'Sevkiyata hazır',
+  },
+  'orders.status.shipped': {
+    az: 'Yoldadır',
+    ru: 'В пути',
+    tr: 'Yolda',
+  },
+  'orders.status.delivered_pending_confirmation': {
+    az: 'Qəbul təsdiqi gözləyir',
+    ru: 'Ожидает подтверждения получения',
+    tr: 'Teslim onayı bekliyor',
+  },
+  'orders.status.disputed': {
+    az: 'Etiraz edilib',
+    ru: 'Оспорен',
+    tr: 'İtiraz edildi',
+  },
+  'orders.status.delivered': {
+    az: 'Çatdırılıb',
+    ru: 'Доставлен',
+    tr: 'Teslim edildi',
+  },
+  'orders.detail.items': {
+    az: 'Məhsullar ({count})',
+    ru: 'Позиции ({count})',
+    tr: 'Ürünler ({count})',
+  },
+  'orders.detail.back': {
+    az: 'Sifarişlər',
+    ru: 'Заказы',
+    tr: 'Siparişler',
+  },
+  'orders.detail.not_found': {
+    az: 'Sifariş tapılmadı',
+    ru: 'Заказ не найден',
+    tr: 'Sipariş bulunamadı',
+  },
+  'orders.detail.not_found_hint': {
+    az: 'Sifariş silinib və ya ona baxmaq icazəniz yoxdur.',
+    ru: 'Заказ не существует или у вас нет доступа.',
+    tr: 'Sipariş yok veya görme yetkiniz yok.',
+  },
+  'orders.line.tier_discount': {
+    az: 'Pillə endirimi {percent}',
+    ru: 'Скидка за объём {percent}',
+    tr: 'Kademe indirimi {percent}',
+  },
+  'orders.line.branch_discount': {
+    az: 'Filial endirimi {percent}',
+    ru: 'Скидка филиала {percent}',
+    tr: 'Şube indirimi {percent}',
+  },
+  'orders.line.vat': {
+    az: 'ƏDV {rate}%',
+    ru: 'НДС {rate}%',
+    tr: 'KDV %{rate}',
+  },
+  'orders.line.reason': {
+    az: 'Dəyişiklik səbəbi: {reason}',
+    ru: 'Причина изменения: {reason}',
+    tr: 'Değişiklik nedeni: {reason}',
+  },
+  'orders.line.lot': {
+    az: 'Partiya: {lot}',
+    ru: 'Партия: {lot}',
+    tr: 'Parti: {lot}',
+  },
+  'orders.line.expiry': {
+    az: 'Son istifadə: {date}',
+    ru: 'Годен до: {date}',
+    tr: 'Son kullanma: {date}',
+  },
+  'orders.line.removed': {
+    az: 'Çıxarılıb',
+    ru: 'Удалено',
+    tr: 'Çıkarıldı',
+  },
+  'orders.actions.approve': {
+    az: 'Təsdiqlə',
+    ru: 'Подтвердить',
+    tr: 'Onayla',
+  },
+  'orders.actions.approve_with_changes': {
+    az: 'Dəyişərək təsdiqlə',
+    ru: 'Подтвердить с изменениями',
+    tr: 'Değiştirerek onayla',
+  },
+  'orders.actions.reject': {
+    az: 'Rədd et',
+    ru: 'Отклонить',
+    tr: 'Reddet',
+  },
+  'orders.actions.prepare': {
+    az: 'Hazırlanır',
+    ru: 'Начать сборку',
+    tr: 'Hazırlanıyor',
+  },
+  'orders.approve.edit_hint': {
+    az: 'Miqdarı yalnız azalda bilərsiniz; 0 məhsulu çıxarır.',
+    ru: 'Количество можно только уменьшить; 0 удаляет позицию.',
+    tr: 'Miktarı yalnız azaltabilirsiniz; 0 ürünü çıkarır.',
+  },
+  'orders.approve.qty': {
+    az: 'Təsdiqlənən miqdar (istənən {ordered} {unit})',
+    ru: 'Подтверждаемое кол-во (заказано {ordered} {unit})',
+    tr: 'Onaylanan miktar (istenen {ordered} {unit})',
+  },
+  'orders.approve.reason': {
+    az: 'Dəyişiklik səbəbi',
+    ru: 'Причина изменения',
+    tr: 'Değişiklik nedeni',
+  },
+  'orders.approve.reason_placeholder': {
+    az: 'Məs.: stokda azdır',
+    ru: 'Напр.: мало на складе',
+    tr: 'Örn.: stokta az',
+  },
+  'orders.approve.lot': {
+    az: 'Partiya nömrəsi',
+    ru: 'Номер партии',
+    tr: 'Parti numarası',
+  },
+  'orders.approve.expiry': {
+    az: 'Son istifadə tarixi',
+    ru: 'Срок годности',
+    tr: 'Son kullanma tarihi',
+  },
+  'orders.approve.all_removed': {
+    az: 'Bütün məhsullar çıxarılıb. Sifarişi təsdiqləmək əvəzinə rədd edin.',
+    ru: 'Все позиции удалены. Вместо подтверждения отклоните заказ.',
+    tr: 'Tüm ürünler çıkarıldı. Onaylamak yerine siparişi reddedin.',
+  },
+  'orders.approve.changed': {
+    az: 'Dəyişən məhsul: {count}',
+    ru: 'Изменено позиций: {count}',
+    tr: 'Değişen ürün: {count}',
+  },
+  'orders.approve.cancel': {
+    az: 'İmtina',
+    ru: 'Отмена',
+    tr: 'Vazgeç',
+  },
+  'orders.approve.submit': {
+    az: 'Dəyişikliklərlə təsdiqlə',
+    ru: 'Подтвердить с изменениями',
+    tr: 'Değişikliklerle onayla',
+  },
+  'orders.approve.error.invalid_qty': {
+    az: 'Düzgün miqdar daxil edin (məs. 3 və ya 2.5).',
+    ru: 'Введите корректное количество (напр. 3 или 2.5).',
+    tr: 'Geçerli bir miktar girin (örn. 3 veya 2.5).',
+  },
+  'orders.approve.error.qty_increase': {
+    az: 'Miqdarı artırmaq olmaz.',
+    ru: 'Нельзя увеличивать количество.',
+    tr: 'Miktar artırılamaz.',
+  },
+  'orders.approve.error.invalid_date': {
+    az: 'Tarix düzgün deyil.',
+    ru: 'Неверная дата.',
+    tr: 'Tarih geçersiz.',
+  },
+  'orders.approve.error.too_long': {
+    az: 'Mətn çox uzundur.',
+    ru: 'Слишком длинный текст.',
+    tr: 'Metin çok uzun.',
+  },
+  'orders.approve.error.stock': {
+    az: 'Stokda yalnız {qty} {unit} var.',
+    ru: 'На складе только {qty} {unit}.',
+    tr: 'Stokta yalnız {qty} {unit} var.',
+  },
+  'orders.approve.error.multiple': {
+    az: 'Miqdar {multiple} {unit} qatı olmalıdır.',
+    ru: 'Количество должно быть кратно {multiple} {unit}.',
+    tr: 'Miktar {multiple} {unit} katı olmalı.',
+  },
+  'orders.approve.error.lines': {
+    az: 'Bəzi məhsullarda xəta var, aşağıda baxın.',
+    ru: 'В некоторых позициях ошибки, см. ниже.',
+    tr: 'Bazı ürünlerde hata var, aşağıya bakın.',
+  },
+  'orders.totals.title': {
+    az: 'Məbləğ',
+    ru: 'Сумма',
+    tr: 'Tutar',
+  },
+  'orders.totals.subtotal': {
+    az: 'Ara cəm',
+    ru: 'Промежуточный итог',
+    tr: 'Ara toplam',
+  },
+  'orders.totals.discount': {
+    az: 'Endirim',
+    ru: 'Скидка',
+    tr: 'İndirim',
+  },
+  'orders.totals.vat': {
+    az: 'ƏDV',
+    ru: 'НДС',
+    tr: 'KDV',
+  },
+  'orders.totals.total': {
+    az: 'Cəmi',
+    ru: 'Итого',
+    tr: 'Toplam',
+  },
+  'orders.totals.vat_included': {
+    az: 'Qiymətlərə ƏDV daxildir',
+    ru: 'Цены с НДС',
+    tr: 'Fiyatlara KDV dahil',
+  },
+  'orders.totals.vat_excluded': {
+    az: 'Qiymətlərə ƏDV daxil deyil',
+    ru: 'Цены без НДС',
+    tr: 'Fiyatlara KDV hariç',
+  },
+  'orders.totals.payment_term': {
+    az: 'Ödəniş müddəti {days} gün',
+    ru: 'Отсрочка {days} дн.',
+    tr: 'Vade {days} gün',
+  },
+  'orders.delivery.title': {
+    az: 'Çatdırılma',
+    ru: 'Доставка',
+    tr: 'Teslimat',
+  },
+  'orders.history.title': {
+    az: 'Tarixçə',
+    ru: 'История',
+    tr: 'Geçmiş',
+  },
+  'orders.history.actor.buyer': {
+    az: 'Pərakəndəçi',
+    ru: 'Покупатель',
+    tr: 'Perakendeci',
+  },
+  'orders.history.actor.seller': {
+    az: 'Topdançı',
+    ru: 'Поставщик',
+    tr: 'Toptancı',
+  },
+  'orders.history.actor.system': {
+    az: 'Sistem',
+    ru: 'Система',
+    tr: 'Sistem',
+  },
+  'orders.rejected.title': {
+    az: 'Sifariş rədd edilib',
+    ru: 'Заказ отклонён',
+    tr: 'Sipariş reddedildi',
+  },
+  'orders.changed.title': {
+    az: 'Topdançı {count} məhsulu dəyişib',
+    ru: 'Поставщик изменил позиций: {count}',
+    tr: 'Toptancı {count} ürünü değiştirdi',
+  },
+  'orders.changed.body': {
+    az: 'Məbləğ təsdiqlənən miqdarla yenidən hesablanıb.',
+    ru: 'Сумма пересчитана по подтверждённому количеству.',
+    tr: 'Tutar onaylanan miktarla yeniden hesaplandı.',
+  },
+  'orders.reject.title': {
+    az: 'Sifarişi rədd et',
+    ru: 'Отклонить заказ',
+    tr: 'Siparişi reddet',
+  },
+  'orders.reject.body': {
+    az: 'Səbəbi pərakəndəçi görəcək.',
+    ru: 'Причину увидит покупатель.',
+    tr: 'Nedeni perakendeci görecek.',
+  },
+  'orders.reject.reason': {
+    az: 'Rədd səbəbi',
+    ru: 'Причина отклонения',
+    tr: 'Ret nedeni',
+  },
+  'orders.reject.cancel': {
+    az: 'İmtina',
+    ru: 'Отмена',
+    tr: 'Vazgeç',
+  },
+  'orders.reject.confirm': {
+    az: 'Rədd et',
+    ru: 'Отклонить',
+    tr: 'Reddet',
   },
 };

@@ -531,7 +531,7 @@ Onayımı bekle.
 - **Kabul:** Filtreler; perakendeci yalnızca kendi şubesini (kapsam `branch`) görür; durum geçmişi görünür.
 - **Test:** Entegrasyon + izolasyon.
 - **Bölündü:** **F4.6a** (liste/detay API + `purchasedBefore` + Depo Sorumlusu `orders.view` (warehouse), kart [docs/tasks/F4.6a.md](../tasks/F4.6a.md)) · F4.6b (web) · F4.6c (mobil).
-- **Durum:** F4.6a 🔄 PR açık.
+- **Durum:** F4.6a ✅ #114 · F4.6b 🔄 PR açık (kart [docs/tasks/F4.6b.md](../tasks/F4.6b.md)) · F4.6c ⏳.
 
 ### F4.7 — Sipariş belgesi PDF
 

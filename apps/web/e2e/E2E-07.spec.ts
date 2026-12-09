@@ -1,0 +1,177 @@
+// E2E-07 (web, F4.6b) — yalnız "kısmi onay" kısmı (kargocu, teslim ve cari F5'te eklenir).
+// Perakendeci İşletme Admini iki sipariş gönderir (onaylayıcının kendi gönderimi doğrudan gider,
+// F4.2a K1 = A). Toptancı listede görür; birincisini miktarı azaltıp gerekçeyle onaylar ve
+// "Hazırlanır" der; ikincisini gerekçeyle reddeder. Perakendeci listede ikisini, detayda değişen
+// satırı, gerekçeyi ve red gerekçesini görür. SHOTS verilirse ekran görüntüsü (F4.6b-ekran).
+import { expect, type Page, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import {
+  addBranchMember,
+  addMembership,
+  addSubscription,
+  createActiveConnection,
+  createBranch,
+  createSellerProfile,
+  createUser,
+  loginThroughUi,
+  randomVoen,
+  sellerWithProduct,
+  setBusinessVoen,
+} from './fixtures';
+
+test.describe.configure({ timeout: 300_000 });
+
+const SHOTS = process.env.SHOTS;
+
+async function shot(page: Page, name: string): Promise<void> {
+  if (SHOTS !== undefined && SHOTS !== '') {
+    await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  }
+}
+
+/** Ürün kartından sepete atar, sepette miktarı yazar ve gönderir; oluşan siparişin numarası. */
+async function orderFromCart(page: Page, product: string, qty: string): Promise<string> {
+  await page.goto('/az/buyer/products');
+  const card = page.getByTestId('browse-card').filter({ hasText: product });
+  await card.getByRole('button', { name: 'Səbətə at' }).click();
+  await expect(card.getByRole('textbox')).toHaveValue('1');
+  await page.goto('/az/buyer/cart');
+  const group = page.getByTestId('cart-group');
+  if (qty !== '1') {
+    await group.getByRole('textbox').fill(qty);
+    await group.getByRole('textbox').press('Enter');
+    await expect(group.getByRole('textbox')).toHaveValue(qty);
+  }
+  await page.getByRole('button', { name: 'Sifarişi göndər' }).click();
+  const order = page.getByTestId('cart-result-order');
+  await expect(order).toHaveCount(1);
+  const text = (await order.getByRole('link').textContent()) ?? '';
+  const number = /\d{4}-\d{6}/.exec(text)?.[0];
+  if (number === undefined) throw new Error(`sipariş numarası yok: ${text}`);
+  return number;
+}
+
+test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5: kısmi onay, hazırlık, red; iki taraf liste ve detay', async ({
+  browser,
+}) => {
+  const id = randomUUID().replaceAll('-', '').slice(0, 6);
+  const seller = await createUser('az');
+  // Ürünü açan admin az önce giriş yaptı (aynı numaraya SMS bekleme süresi); siparişleri işletmenin
+  // ikinci admini yönetir.
+  const manager = await createUser('az');
+  const buyer = await createUser('az');
+  const sellerName = `E2E Sumqayıt Topdan ${id}`;
+  const buyerName = `E2E Market ${id}`;
+  const { businessId: sellerId } = await addMembership(
+    seller.id,
+    'seller_business_admin',
+    sellerName,
+  );
+  const { businessId: buyerId } = await addMembership(buyer.id, 'buyer_business_admin', buyerName);
+  await addBranchMember(manager.id, sellerId, 'seller_business_admin', null);
+  await addSubscription(sellerId, 'pilot');
+  await createSellerProfile(sellerId);
+  await createActiveConnection(sellerId, buyerId, seller.id, buyer.id);
+  await addSubscription(buyerId, 'buyer_free');
+  await setBusinessVoen(buyerId, randomVoen());
+  await createBranch(buyerId, 'Mərkəz');
+  const product = `Düyü ${id}`;
+  await sellerWithProduct(browser, seller.phone, `DY-${id}`, product, '4');
+
+  // İki sipariş: birincisi 5 ədəd, ikincisi 1 ədəd.
+  const buyerPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(buyerPage, 'az', buyer.phone);
+  await buyerPage.waitForURL('**/az/buyer');
+  const first = await orderFromCart(buyerPage, product, '5');
+  const second = await orderFromCart(buyerPage, product, '1');
+
+  // AC1: toptancı "Yeni" sekmesinde iki siparişi görür (en yeni üstte).
+  const sellerPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(sellerPage, 'az', manager.phone);
+  await sellerPage.waitForURL('**/az/seller');
+  await sellerPage.getByRole('link', { name: 'Sifarişlər' }).first().click();
+  await sellerPage.waitForURL('**/az/seller/orders');
+  const rows = sellerPage.getByTestId('orders-row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText(second);
+  await expect(rows.first()).toContainText(buyerName);
+  await expect(rows.first()).toContainText('Təsdiq gözləyir');
+  await sellerPage.getByLabel('Müştəri').selectOption({ label: buyerName });
+  await expect(rows).toHaveCount(2);
+  await shot(sellerPage, '1-toptanci-yeni-siparisler-az');
+
+  // AC2: birinci sipariş: 5 → 3, gerekçeyle onay.
+  await rows.filter({ hasText: first }).click();
+  await sellerPage.waitForURL(/\/az\/seller\/orders\/[0-9a-f-]{36}$/);
+  await expect(sellerPage.getByRole('heading', { level: 1 })).toContainText(first);
+  await sellerPage.getByRole('button', { name: 'Dəyişərək təsdiqlə' }).click();
+  const editor = sellerPage.getByTestId('order-item-editor');
+  await editor.getByLabel(/Təsdiqlənən miqdar/).fill('6');
+  await expect(sellerPage.getByText('Miqdarı artırmaq olmaz.')).toBeVisible();
+  await expect(sellerPage.getByRole('button', { name: 'Dəyişikliklərlə təsdiqlə' })).toBeDisabled();
+  await editor.getByLabel(/Təsdiqlənən miqdar/).fill('3');
+  await editor.getByLabel('Dəyişiklik səbəbi').fill('Stokda azdır');
+  await editor.getByLabel('Partiya nömrəsi').fill('L-2026-12');
+  await shot(sellerPage, '2-toptanci-degisiklikle-onay-az');
+  await sellerPage.getByRole('button', { name: 'Dəyişikliklərlə təsdiqlə' }).click();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Təsdiqlənib/);
+  await expect(sellerPage.getByTestId('order-changed')).toBeVisible();
+  await expect(sellerPage.getByTestId('order-item')).toHaveAttribute('data-state', 'reduced');
+  await expect(sellerPage.getByTestId('order-total')).toContainText(/12[.,]00/);
+
+  // AC4: "Hazırlanır".
+  await sellerPage.getByRole('button', { name: 'Hazırlanır' }).click();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Hazırlanır/);
+  await expect(sellerPage.getByTestId('order-actions')).toHaveCount(0);
+  await expect(sellerPage.getByTestId('order-history')).toContainText('Topdançı');
+  await shot(sellerPage, '3-toptanci-hazirlaniyor-az');
+
+  // AC3: ikinci sipariş gerekçeyle reddedilir (gerekçesiz düğme kapalı).
+  await sellerPage.goto('/az/seller/orders');
+  await sellerPage.getByTestId('orders-row').filter({ hasText: second }).click();
+  await expect(sellerPage.getByRole('heading', { level: 1 })).toContainText(second);
+  await sellerPage.getByRole('button', { name: 'Rədd et' }).click();
+  const dialog = sellerPage.getByRole('alertdialog');
+  const confirm = dialog.getByRole('button', { name: 'Rədd et' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox').fill('Bu həftə çatdırılma yoxdur');
+  await shot(sellerPage, '4-toptanci-red-penceresi-az');
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sellerPage.getByTestId('order-rejected')).toContainText(
+    'Bu həftə çatdırılma yoxdur',
+  );
+
+  // "Bağlanıb" sekmesi reddedileni, "İcrada" hazırlananı gösterir.
+  await sellerPage.goto('/az/seller/orders?tab=closed');
+  await expect(sellerPage.getByTestId('orders-row')).toHaveCount(1);
+  await expect(sellerPage.getByTestId('orders-row')).toContainText(second);
+  await sellerPage.getByTestId('orders-tab-in_progress').click();
+  await expect(sellerPage.getByTestId('orders-row')).toHaveCount(1);
+  await expect(sellerPage.getByTestId('orders-row')).toContainText(first);
+
+  // AC5: perakendeci liste ve detay.
+  await buyerPage.goto('/az/buyer/orders');
+  const buyerRows = buyerPage.getByTestId('orders-row');
+  await expect(buyerRows).toHaveCount(2);
+  await expect(buyerRows.filter({ hasText: first })).toContainText('Hazırlanır');
+  await expect(buyerRows.filter({ hasText: second })).toContainText('Rədd edilib');
+  await shot(buyerPage, '5-perakendeci-siparisler-az');
+  await buyerRows.filter({ hasText: first }).click();
+  await expect(buyerPage.getByTestId('order-changed')).toBeVisible();
+  await expect(buyerPage.getByTestId('order-item-reason')).toContainText('Stokda azdır');
+  await expect(buyerPage.getByTestId('order-item-qty')).toContainText('3');
+  await expect(buyerPage.getByTestId('order-actions')).toHaveCount(0);
+  await shot(buyerPage, '6-perakendeci-degisen-siparis-az');
+  await buyerPage.goto('/az/buyer/orders');
+  await buyerPage.getByTestId('orders-row').filter({ hasText: second }).click();
+  await expect(buyerPage.getByTestId('order-rejected')).toContainText('Bu həftə çatdırılma yoxdur');
+
+  await buyerPage.setViewportSize({ width: 390, height: 844 });
+  await buyerPage.goto('/az/buyer/orders');
+  await expect(buyerPage.getByTestId('orders-row')).toHaveCount(2);
+  await shot(buyerPage, '7-dar-ekran-az');
+
+  await buyerPage.context().close();
+  await sellerPage.context().close();
+});

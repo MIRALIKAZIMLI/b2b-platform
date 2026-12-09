@@ -589,13 +589,14 @@ export async function sellerWithProduct(
 
 /**
  * F4.2b: işletmeye şablondan (ör. `buyer_purchaser`) şubeye bağlı üye. Şablonun kopya rolü yoksa
- * açılır (izinler varsayılan kapsamıyla); üyelik adı verilen şubeye bağlanır.
+ * açılır (izinler varsayılan kapsamıyla); üyelik adı verilen şubeye bağlanır. F4.6b: `branchId`
+ * `null` = şubesiz üye (ör. toptancıya ikinci `seller_business_admin`).
  */
 export async function addBranchMember(
   userId: string,
   businessId: string,
   templateCode: string,
-  branchId: string,
+  branchId: string | null,
 ): Promise<void> {
   await addRoleFromTemplate(businessId, templateCode);
   await withMigrator(async (client) => {

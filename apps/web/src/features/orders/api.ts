@@ -1,0 +1,168 @@
+'use client';
+// Siparişler (F4.6b; openapi `GET /api/v1/orders`, `GET /api/v1/orders/{id}` (F4.6a), `POST
+// /api/v1/orders/{id}/approve | reject | prepare` (F4.4a)). Yalnız `packages/api-client`.
+// Onay `Idempotency-Key` ister: her tıklamada yeni (çift tıklama düğme kilidiyle önlenir, R55; hata
+// sonrası düzeltilmiş gövde aynı anahtarla gitmesin). Karar sonrası liste ve detay sunucudan yenilenir.
+import type { components } from '@b2b/api-client';
+import {
+  type ApproveLineBody,
+  CONNECTION_PAGE_MAX,
+  createIdempotencyKey,
+  type OrderStatus,
+} from '@b2b/shared';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { webApi } from '../../lib/session';
+import { ApiError } from '../admin-sellers/api';
+
+export type OrderSummary = components['schemas']['OrderSummary'];
+export type OrderList = components['schemas']['OrderList'];
+export type Order = components['schemas']['Order'];
+export type OrderItem = Order['items'][number];
+export type OrderDecision = components['schemas']['OrderDecisionResult'];
+
+export const ORDERS_KEY = ['orders'] as const;
+
+export interface OrderFilters {
+  readonly status: readonly OrderStatus[];
+  readonly branchId?: string | undefined;
+  readonly counterpartyId?: string | undefined;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly mine?: boolean | undefined;
+}
+
+const PAGE = 20;
+
+/** Liste: en yeni önce, sonraki sayfa yalnız `nextCursor` ile (Müfettiş #114 notu). */
+export function useOrders(businessId: string | undefined, filters: OrderFilters) {
+  return useInfiniteQuery({
+    queryKey: [...ORDERS_KEY, 'list', businessId ?? null, filters],
+    enabled: businessId !== undefined,
+    retry: false,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }): Promise<OrderList> => {
+      const { data, error, response } = await webApi.client.GET('/api/v1/orders', {
+        params: {
+          header: { 'X-Business-Id': businessId ?? '' },
+          query: {
+            limit: PAGE,
+            ...(filters.status.length > 0 ? { status: [...filters.status] } : {}),
+            ...(filters.branchId === undefined ? {} : { branchId: filters.branchId }),
+            ...(filters.counterpartyId === undefined
+              ? {}
+              : { counterpartyId: filters.counterpartyId }),
+            ...(filters.from === undefined ? {} : { from: filters.from }),
+            ...(filters.to === undefined ? {} : { to: filters.to }),
+            ...(filters.mine === true ? { mine: true } : {}),
+            ...(pageParam === undefined ? {} : { cursor: pageParam }),
+          },
+        },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useOrder(businessId: string | undefined, id: string) {
+  return useQuery({
+    queryKey: [...ORDERS_KEY, 'detail', businessId ?? null, id],
+    enabled: businessId !== undefined,
+    retry: false,
+    queryFn: async (): Promise<Order> => {
+      const { data, error, response } = await webApi.client.GET('/api/v1/orders/{id}', {
+        params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id } },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+  });
+}
+
+function useRefreshOrders() {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: ORDERS_KEY });
+}
+
+/** US-043 AC1–AC2, AC4: tam (`lines` yok) veya kısmi onay. */
+export function useApproveOrder(businessId: string | undefined, id: string) {
+  const refresh = useRefreshOrders();
+  return useMutation({
+    mutationFn: async (lines: ApproveLineBody[] | undefined): Promise<OrderDecision> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/approve', {
+        params: {
+          header: {
+            'X-Business-Id': businessId ?? '',
+            'Idempotency-Key': createIdempotencyKey('order'),
+          },
+          path: { id },
+        },
+        body: lines === undefined ? {} : { lines },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+}
+
+/** US-043 AC3: red (gerekçe zorunlu). */
+export function useRejectOrder(businessId: string | undefined, id: string) {
+  const refresh = useRefreshOrders();
+  return useMutation({
+    mutationFn: async (reason: string): Promise<OrderDecision> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/reject', {
+        params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id } },
+        body: { reason: reason.trim() },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+}
+
+/** US-043 AC5: "Hazırlanır". */
+export function usePrepareOrder(businessId: string | undefined, id: string) {
+  const refresh = useRefreshOrders();
+  return useMutation({
+    mutationFn: async (): Promise<OrderDecision> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/prepare', {
+        params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id } },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+}
+
+export interface CounterpartyOption {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Toptancının müşteri süzgeci: aktif bağlantılar (ilk sayfa, `CONNECTION_PAGE_MAX`; `connections.view` yoksa süzgeç yok).
+ * Perakendecinin toptancı ve şube süzgeci `useBrowseOptions`'tan gelir.
+ */
+export function useCustomerOptions(businessId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [...ORDERS_KEY, 'customers', businessId ?? null],
+    enabled: businessId !== undefined && enabled,
+    retry: false,
+    queryFn: async (): Promise<CounterpartyOption[]> => {
+      const { data, error, response } = await webApi.client.GET('/api/v1/connections', {
+        params: {
+          header: { 'X-Business-Id': businessId ?? '' },
+          query: { limit: CONNECTION_PAGE_MAX, status: 'active' },
+        },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data.items.flatMap((item) =>
+        item.counterpartyName === null ? [] : [{ id: item.buyerId, name: item.counterpartyName }],
+      );
+    },
+  });
+}
