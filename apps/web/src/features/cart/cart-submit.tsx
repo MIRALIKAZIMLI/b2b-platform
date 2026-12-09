@@ -260,9 +260,12 @@ export function ResultCard({ result, onClose }: { result: CartResultView; onClos
                 <span className="block truncate text-sm font-semibold text-slate-900">
                   {order.sellerName}
                 </span>
-                <span className="text-xs text-slate-500 tabular-nums">
+                <Link
+                  href={`/${locale}/buyer/orders/${order.id}`}
+                  className="text-xs font-medium text-indigo-600 tabular-nums transition-colors duration-200 hover:text-indigo-800 focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:outline-none"
+                >
                   {t('result.order', { number: order.number })}
-                </span>
+                </Link>
               </span>
               <span className="text-sm font-semibold whitespace-nowrap text-slate-900 tabular-nums">
                 {formatMoney(order.total, locale, browseCurrency(order.total.currency))}

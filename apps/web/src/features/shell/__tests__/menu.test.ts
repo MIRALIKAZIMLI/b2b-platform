@@ -189,4 +189,16 @@ describe('İzinden menü', () => {
       'cart',
     );
   });
+  it('F4.6b-AC7 "Sifarişlər" menüsü iki alanda hazır ve orders yoluna gider', () => {
+    expect(MENUS.seller.find((entry) => entry.key === 'orders')).toMatchObject({
+      ready: true,
+      path: 'orders',
+    });
+    expect(MENUS.buyer.find((entry) => entry.key === 'orders')).toMatchObject({
+      ready: true,
+      path: 'orders',
+      anyOf: ['orders.view'],
+    });
+    expect(visibleMenu('buyer', ['cart.edit']).map((entry) => entry.key)).not.toContain('orders');
+  });
 });

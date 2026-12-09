@@ -589,13 +589,14 @@ export async function sellerWithProduct(
 
 /**
  * F4.2b: işletmeye şablondan (ör. `buyer_purchaser`) şubeye bağlı üye. Şablonun kopya rolü yoksa
- * açılır (izinler varsayılan kapsamıyla); üyelik adı verilen şubeye bağlanır.
+ * açılır (izinler varsayılan kapsamıyla); üyelik adı verilen şubeye bağlanır. F4.6b: `branchId`
+ * `null` = şubesiz üye (ör. toptancıya ikinci `seller_business_admin`).
  */
 export async function addBranchMember(
   userId: string,
   businessId: string,
   templateCode: string,
-  branchId: string,
+  branchId: string | null,
 ): Promise<void> {
   await addRoleFromTemplate(businessId, templateCode);
   await withMigrator(async (client) => {
@@ -626,6 +627,44 @@ export async function setUserName(userId: string, fullName: string): Promise<voi
     await client.query('begin');
     await client.query("select set_config('app.is_platform', 'true', true)");
     await client.query('update users set full_name = $2 where id = $1', [userId, fullName]);
+    await client.query('commit');
+  });
+}
+
+/**
+ * F4.6b: toptancıyı miktarlı stok moduna alır; varsayılan depo açar ve varyanta `qty` giriş hareketi
+ * yazar (stok yalnız `stock_movements` ile değişir; tetikleyici `stock` satırını günceller).
+ */
+export async function setQuantityStock(
+  sellerId: string,
+  variantSku: string,
+  qty: string,
+): Promise<void> {
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.business_id', $1, true)", [sellerId]);
+    const warehouseId = randomUUID();
+    await client.query(
+      `insert into warehouses (id, business_id, name, is_default) values ($1, $2, 'Əsas anbar', true)`,
+      [warehouseId, sellerId],
+    );
+    await client.query(
+      `update seller_profiles set stock_mode = 'quantity', default_warehouse_id = $2
+        where business_id = $1`,
+      [sellerId, warehouseId],
+    );
+    const variant = await client.query<{ id: string }>(
+      'select id from product_variants where seller_id = $1 and sku = $2',
+      [sellerId, variantSku],
+    );
+    const variantId = variant.rows[0]?.id;
+    if (variantId === undefined) throw new Error(`varyant yok: ${variantSku}`);
+    await client.query(
+      `insert into stock_movements
+         (id, seller_id, warehouse_id, variant_id, type, on_hand_delta, created_at)
+       values ($1, $2, $3, $4, 'receipt', $5, now())`,
+      [randomUUID(), sellerId, warehouseId, variantId, qty],
+    );
     await client.query('commit');
   });
 }

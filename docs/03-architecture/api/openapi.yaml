@@ -5830,6 +5830,8 @@ components:
         nextCursor: { type: [string, 'null'] }
     Order:
       type: object
+      description: F4.6a detay; F4.6b ekranları için alanlar zorunlu işaretlendi (`autoConfirmAt` F5'te).
+      required: [id, number, sellerId, sellerName, buyerId, buyerName, branchId, branchName, status, currency, vatIncluded, subtotal, discountTotal, vatTotal, total, paymentTermDays, submittedAt, approvedAt, deliveredAt, autoConfirmed, rejectReason, deliverySnapshot, items, history]
       properties:
         id: { type: string, format: uuid }
         number: { type: string }
@@ -5856,6 +5858,7 @@ components:
         deliverySnapshot:
           type: object
           description: 🔒 Teslim bilgisi; log ve audit'e girmez
+          required: [branchName, addressLine, regionId, geoLat, geoLng, contactName, contactPhone]
           properties:
             branchName: { type: string }
             addressLine: { type: string }
@@ -5868,6 +5871,7 @@ components:
           type: array
           items:
             type: object
+            required: [id, variantId, packagingId, name, unitCode, qtyOrdered, qtyApproved, unitPrice, priceSource, tierDiscountPercent, branchDiscountPercent, vatRate, lineTotal, changeReason, lotNo, expiryDate]
             properties:
               id: { type: string, format: uuid }
               variantId: { type: string, format: uuid }
@@ -5889,6 +5893,7 @@ components:
           type: array
           items:
             type: object
+            required: [from, to, at, actor, note]
             properties:
               from: { type: [string, 'null'] }
               to: { type: string }

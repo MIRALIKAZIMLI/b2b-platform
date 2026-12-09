@@ -9953,86 +9953,87 @@ export interface components {
             items: components["schemas"]["OrderSummary"][];
             nextCursor: string | null;
         };
+        /** @description F4.6a detay; F4.6b ekranları için alanlar zorunlu işaretlendi (`autoConfirmAt` F5'te). */
         Order: {
             /** Format: uuid */
-            id?: string;
-            number?: string;
+            id: string;
+            number: string;
             /** Format: uuid */
-            sellerId?: string;
-            sellerName?: string | null;
+            sellerId: string;
+            sellerName: string | null;
             /** Format: uuid */
-            buyerId?: string;
-            buyerName?: string | null;
+            buyerId: string;
+            buyerName: string | null;
             /** Format: uuid */
-            branchId?: string;
-            branchName?: string;
-            status?: components["schemas"]["OrderStatus"];
-            currency?: components["schemas"]["CurrencyCode"];
-            vatIncluded?: boolean;
-            subtotal?: components["schemas"]["Decimal"];
-            discountTotal?: components["schemas"]["Decimal"];
-            vatTotal?: components["schemas"]["Decimal"];
-            total?: components["schemas"]["Decimal"];
-            paymentTermDays?: number;
+            branchId: string;
+            branchName: string;
+            status: components["schemas"]["OrderStatus"];
+            currency: components["schemas"]["CurrencyCode"];
+            vatIncluded: boolean;
+            subtotal: components["schemas"]["Decimal"];
+            discountTotal: components["schemas"]["Decimal"];
+            vatTotal: components["schemas"]["Decimal"];
+            total: components["schemas"]["Decimal"];
+            paymentTermDays: number;
             /** Format: date-time */
-            submittedAt?: string;
+            submittedAt: string;
             /** Format: date-time */
-            approvedAt?: string | null;
+            approvedAt: string | null;
             /** Format: date-time */
-            deliveredAt?: string | null;
+            deliveredAt: string | null;
             /**
              * Format: date-time
              * @description F5'te dolar
              */
             autoConfirmAt?: string | null;
-            autoConfirmed?: boolean;
+            autoConfirmed: boolean;
             /** @description F4.6a; yalnız `rejected` siparişte dolu */
-            rejectReason?: string | null;
+            rejectReason: string | null;
             /** @description 🔒 Teslim bilgisi; log ve audit'e girmez */
-            deliverySnapshot?: {
-                branchName?: string;
-                addressLine?: string;
+            deliverySnapshot: {
+                branchName: string;
+                addressLine: string;
                 /** Format: uuid */
-                regionId?: string | null;
-                geoLat?: string | null;
-                geoLng?: string | null;
-                contactName?: string | null;
-                contactPhone?: string | null;
+                regionId: string | null;
+                geoLat: string | null;
+                geoLng: string | null;
+                contactName: string | null;
+                contactPhone: string | null;
             };
-            items?: {
+            items: {
                 /** Format: uuid */
-                id?: string;
+                id: string;
                 /** Format: uuid */
-                variantId?: string;
+                variantId: string;
                 /** Format: uuid */
-                packagingId?: string;
+                packagingId: string;
                 /** @description Tüm dillerde ad */
-                name?: {
+                name: {
                     [key: string]: string;
                 };
-                unitCode?: string;
-                qtyOrdered?: components["schemas"]["Decimal"];
-                qtyApproved?: string | null;
-                unitPrice?: components["schemas"]["Decimal"];
-                priceSource?: string;
-                tierDiscountPercent?: components["schemas"]["Decimal"];
-                branchDiscountPercent?: components["schemas"]["Decimal"];
-                vatRate?: components["schemas"]["Decimal"];
-                lineTotal?: components["schemas"]["Decimal"];
+                unitCode: string;
+                qtyOrdered: components["schemas"]["Decimal"];
+                qtyApproved: string | null;
+                unitPrice: components["schemas"]["Decimal"];
+                priceSource: string;
+                tierDiscountPercent: components["schemas"]["Decimal"];
+                branchDiscountPercent: components["schemas"]["Decimal"];
+                vatRate: components["schemas"]["Decimal"];
+                lineTotal: components["schemas"]["Decimal"];
                 /** @description F4.6a (US-043 AC2): toptancının miktar değişikliği gerekçesi */
-                changeReason?: string | null;
-                lotNo?: string | null;
+                changeReason: string | null;
+                lotNo: string | null;
                 /** Format: date */
-                expiryDate?: string | null;
+                expiryDate: string | null;
             }[];
-            history?: {
-                from?: string | null;
-                to?: string;
+            history: {
+                from: string | null;
+                to: string;
                 /** Format: date-time */
-                at?: string;
+                at: string;
                 /** @enum {string} */
-                actor?: "buyer" | "seller" | "system";
-                note?: string | null;
+                actor: "buyer" | "seller" | "system";
+                note: string | null;
             }[];
         };
         Balance: {
