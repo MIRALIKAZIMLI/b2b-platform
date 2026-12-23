@@ -156,7 +156,7 @@ test.describe('F4.5', () => {
     await buyerPage.getByTestId('orders-row').filter({ hasText: first }).click();
     await buyerPage.waitForURL(/\/az\/buyer\/orders\/[0-9a-f-]{36}$/);
     await buyerPage.getByRole('button', { name: 'Ləğv et', exact: true }).click();
-    const dialog = buyerPage.getByRole('dialog');
+    const dialog = buyerPage.getByRole('alertdialog');
     const confirm = dialog.getByRole('button', { name: 'Sifarişi ləğv et' });
     await expect(confirm).toBeDisabled();
     await dialog.getByLabel('Ləğv səbəbi').fill('Səhvən göndərildi');

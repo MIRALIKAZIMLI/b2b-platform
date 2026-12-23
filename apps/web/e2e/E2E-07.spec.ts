@@ -136,7 +136,10 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok y
   // AC4: "Hazırlanır".
   await sellerPage.getByRole('button', { name: 'Hazırlanır' }).click();
   await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Hazırlanır/);
-  await expect(sellerPage.getByTestId('order-actions')).toHaveCount(0);
+  // F4.5: hazırlanan siparişte yalnız "Ləğv et" kalır (onay / hazırlık düğmesi yok).
+  const actions = sellerPage.getByTestId('order-actions');
+  await expect(actions.getByRole('button')).toHaveCount(1);
+  await expect(actions.getByRole('button', { name: 'Ləğv et', exact: true })).toBeVisible();
   await expect(sellerPage.getByTestId('order-history')).toContainText('Topdançı');
   await shot(sellerPage, '3-toptanci-hazirlaniyor-az');
 
