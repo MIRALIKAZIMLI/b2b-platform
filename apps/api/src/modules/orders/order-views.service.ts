@@ -4,11 +4,21 @@
 // veya başka işletmenin siparişi `404`. `deliverySnapshot` 🔒 yalnız yanıtta; log/audit'e girmez.
 import { Inject, Injectable } from '@nestjs/common';
 import type { OrderDetailView, OrderListQuery, OrderListView, OrderSummaryView } from '@b2b/shared';
-import { withTenantTx } from '../../core/db';
+import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import type { TenantContext } from '../../core/tenant-context';
 import { historyActor, orderScope } from './order-scope';
 import { type OrderRow, OrderViewsRepository } from './order-views.repository';
+
+/** F4.8 tekrar sipariş kaynağı: siparişin şubesi ve satırları (satır sırası korunur). */
+export interface ReorderSource {
+  readonly branchId: string;
+  readonly lines: readonly {
+    readonly packagingId: string;
+    readonly qtyOrdered: string;
+    readonly nameSnapshot: Record<string, string>;
+  }[];
+}
 
 @Injectable()
 export class OrderViewsService {
@@ -45,6 +55,31 @@ export class OrderViewsService {
         nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
       };
     });
+  }
+
+  /**
+   * F4.8 (US-045 AC1): perakendecinin `orders.view` kapsamında gördüğü siparişin satırları. Çağıranın
+   * işlemi içinde (`cart` sepete yazar). Görünmeyen, toptancı bakışındaki veya başka işletmenin
+   * siparişi `undefined` (çağıran `404`). K1 = A: miktar perakendecinin istediği (`qty_ordered`).
+   */
+  async reorderSourceTx(
+    tx: Tx,
+    tenant: TenantContext,
+    orderId: string,
+  ): Promise<ReorderSource | undefined> {
+    const scope = orderScope(tenant);
+    if (scope.side !== 'buyer') return undefined;
+    const row = await this.repository.findTx(tx, tenant.businessId, scope, orderId);
+    if (row === undefined) return undefined;
+    const items = await this.repository.itemsTx(tx, orderId);
+    return {
+      branchId: row.branchId,
+      lines: items.map((item) => ({
+        packagingId: item.packagingId,
+        qtyOrdered: item.qtyOrdered,
+        nameSnapshot: item.nameSnapshot,
+      })),
+    };
   }
 
   async detail(tenant: TenantContext, orderId: string): Promise<OrderDetailView> {

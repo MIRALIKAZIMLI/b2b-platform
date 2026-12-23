@@ -548,7 +548,7 @@ Onayımı bekle.
 - **Dosyalar:** `POST /api/v1/orders/{id}/reorder`.
 - **Kabul:** US-045 AC1.
 - **Test:** Entegrasyon.
-- **Durum:** 🔄 PR açık (kart [docs/tasks/F4.8.md](../tasks/F4.8.md)).
+- **Durum:** 🔄 PR açık #120 (kart [docs/tasks/F4.8.md](../tasks/F4.8.md); migration yok; uç `cart` modülünde).
 
 ---
 

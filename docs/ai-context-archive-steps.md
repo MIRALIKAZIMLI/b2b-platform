@@ -93,3 +93,5 @@ Bu dosya `ai-context.md` §4'ün eski, ayrıntılı hâlidir (2026-12-04'te sık
 | F4.1c | #108: mobil sepet `/cart?branch=` + "Səbətə at" (`cart-state.ts`); ru ICU çoğulu mobilde kullanılmaz |
 | F4.2a | #111: şube onayı: `cart_approvals` (0050, yalnız ekleme), `CartStateMachine`; onay gereken sepet `202 pending_approval`, `POST /cart/approve`, `/cart/return`; K1 = A onaylayıcının gönderimi doğrudan |
 | F4.2b | #112: web + mobil gönder / onayla / geri gönder + sonuç kartı (`cart-submit.ts`); K1 = A sipariş onaya gönderenin adına; E2E-06 |
+| F4.3a | #109: sipariş çekirdeği: `orders`, `order_items`, `order_status_history` (P, guard, yalnız alıcı ekler; UPDATE F4.4a), `seller_sequences` (`order_next_number`, `YYYY-NNNNNN`) (0049); `OrderStateMachine` (tam tablo + taraf); `POST /cart/submit` tek işlemde bölünme; `order.submitted` bildirimi |
+| F4.4a | #113: `/orders/{id}/approve|reject|prepare`; `order_item_changes`, `fulfillment_warehouse_id` (0051); `StockService.reserveTx/releaseTx/shipTx` (varsayılan depo, yetmezse `409 STOCK_INSUFFICIENT`); K1 = A en az miktar denetlenmez |

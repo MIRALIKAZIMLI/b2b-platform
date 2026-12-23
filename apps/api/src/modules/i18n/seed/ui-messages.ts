@@ -9598,6 +9598,72 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     tr: 'İptal et',
   },
   // F4.7 sipariş belgesi (US-044).
+  // F4.8 tekrar sipariş (US-045 AC1). Mobil ICU çoğulu çözmez: yalnız `{count}`.
+  'orders.reorder.button': {
+    az: 'Yenidən sifariş et',
+    ru: 'Повторить заказ',
+    tr: 'Tekrar sipariş ver',
+  },
+  'orders.reorder.busy': {
+    az: 'Səbətə əlavə olunur…',
+    ru: 'Добавляем в корзину…',
+    tr: 'Sepete ekleniyor…',
+  },
+  'orders.reorder.title': {
+    az: 'Yenidən sifariş',
+    ru: 'Повторный заказ',
+    tr: 'Tekrar sipariş',
+  },
+  'orders.reorder.added': {
+    az: 'Səbətə əlavə olunan məhsul: {count}. Qiymətlər bugünkü qiymətlərdir.',
+    ru: 'Добавлено в корзину товаров: {count}. Цены — сегодняшние.',
+    tr: 'Sepete eklenen ürün: {count}. Fiyatlar bugünkü fiyatlardır.',
+  },
+  'orders.reorder.none_added': {
+    az: 'Heç bir məhsul səbətə əlavə olunmadı.',
+    ru: 'Ни один товар не добавлен в корзину.',
+    tr: 'Sepete hiçbir ürün eklenmedi.',
+  },
+  'orders.reorder.rounded': {
+    az: 'Miqdarı bugünkü sifariş qaydasına uyğunlaşdırılan məhsul: {count}.',
+    ru: 'Товаров с количеством, приведённым к текущим правилам заказа: {count}.',
+    tr: 'Miktarı bugünkü sipariş kuralına uyarlanan ürün: {count}.',
+  },
+  'orders.reorder.skipped_title': {
+    az: 'Əlavə olunmayanlar',
+    ru: 'Не добавлены',
+    tr: 'Eklenemeyenler',
+  },
+  'orders.reorder.reason.not_available': {
+    az: 'Artıq satışda deyil',
+    ru: 'Больше не продаётся',
+    tr: 'Artık satışta değil',
+  },
+  'orders.reorder.reason.out_of_stock': {
+    az: 'Stokda yoxdur',
+    ru: 'Нет в наличии',
+    tr: 'Stokta yok',
+  },
+  'orders.reorder.reason.no_price': {
+    az: 'Qiyməti yoxdur',
+    ru: 'Нет цены',
+    tr: 'Fiyatı yok',
+  },
+  'orders.reorder.reason.cart_limit': {
+    az: 'Səbət doludur',
+    ru: 'Корзина заполнена',
+    tr: 'Sepet dolu',
+  },
+  'orders.reorder.go_to_cart': {
+    az: 'Səbətə keç',
+    ru: 'Перейти в корзину',
+    tr: 'Sepete git',
+  },
+  'orders.reorder.close': {
+    az: 'Bağla',
+    ru: 'Закрыть',
+    tr: 'Kapat',
+  },
   'orders.document.button': {
     az: 'Sənəd (PDF)',
     ru: 'Документ (PDF)',

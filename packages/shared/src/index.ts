@@ -25,6 +25,7 @@ export * from './pricing';
 export * from './pricing-form';
 export * from './tier-prices';
 export * from './privacy';
+export * from './reorder';
 export * from './role-catalog';
 export * from './units';
 export * from './catalog-taxonomy';

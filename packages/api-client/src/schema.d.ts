@@ -5366,7 +5366,19 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tekrar sipariş — kalemleri sepete ekler (US-045) */
+        /**
+         * Tekrar sipariş — kalemleri sepete ekler (US-045)
+         * @description F4.8 (US-045 AC1). İzin `cart.edit` (yetenek `buyer`; toptancı `403`). Sipariş `orders.view`
+         *     kapsamında görünmeli ve `cart.edit` siparişin şubesini kapsamalı; değilse `404`. Kalemler
+         *     siparişin şubesinin sepetine, sepet kurallarıyla (F4.1a) yazılır: K1 = A miktar perakendecinin
+         *     istediği (`qty_ordered`), bugünkü en az miktar / kata yuvarlanır (`rounded`); K2 = A ürün
+         *     sepette varsa büyük miktar kalır (`kept`; ikinci çağrı aynı sonucu verir, Idempotency-Key
+         *     gerekmez); K3 = A her durumdaki sipariş (iptal / red dahil). Fiyat sepete yazılmaz; sepet
+         *     açılışında güncel fiyatla hesaplanır. Eklenemeyenler `skipped` (`not_available` görünmez,
+         *     arşivli veya bağlantı yok; `out_of_stock`; `no_price`; `cart_limit` sepet satır sınırı).
+         *     Pasif şube `409 BRANCH_INACTIVE`; onay bekleyen sepet `409 CART_NOT_OPEN` (hiçbir satır
+         *     yazılmaz).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5385,8 +5397,13 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ReorderResult"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -9933,6 +9950,29 @@ export interface components {
         SubmitPending: {
             /** @enum {string} */
             status: "pending_approval";
+        };
+        /** @description F4.8 tekrar sipariş sonucu (US-045 AC1); sıra siparişin satır sırası. */
+        ReorderResult: {
+            /** Format: uuid */
+            branchId: string;
+            added: {
+                /** Format: uuid */
+                packagingId: string;
+                name: string;
+                /** @description Sepetteki miktar (satış biriminde) */
+                qty: string;
+                /** @description Bugünkü en az miktar / kata yuvarlandı */
+                rounded: boolean;
+                /** @description K2 = A sepetteki miktar büyük olduğu için korundu */
+                kept: boolean;
+            }[];
+            skipped: {
+                /** Format: uuid */
+                packagingId: string;
+                name: string;
+                /** @enum {string} */
+                reason: "not_available" | "out_of_stock" | "no_price" | "cart_limit";
+            }[];
         };
         SubmitResult: {
             orders: {

@@ -13,7 +13,8 @@ import { OrdersService } from './orders.service';
 /**
  * Sipariş (c4 §2 `orders`): F4.3a sipariş tabloları, `OrderStateMachine`, sepetten oluşum (çağıran
  * `cart`); F4.4a toptancı onayı / red / hazırlık ve rezervasyon (`inventory`). F4.6a liste/detay
- * (`OrderViewsService`); F4.5 iptal ve bağlantı iptali kancası (`OrdersConnectionCancelledHandler`).
+ * (`OrderViewsService`); F4.5 iptal ve bağlantı iptali kancası (`OrdersConnectionCancelledHandler`); F4.8 tekrar sipariş
+ * kaynağı (`OrderViewsService.reorderSourceTx`, çağıran `cart`).
  */
 @Module({
   imports: [OutboxModule, BillingModule, BusinessesModule, InventoryModule],
@@ -25,6 +26,6 @@ import { OrdersService } from './orders.service';
     OrderViewsService,
     OrdersConnectionCancelledHandler,
   ],
-  exports: [OrdersService, OrdersConnectionCancelledHandler],
+  exports: [OrdersService, OrderViewsService, OrdersConnectionCancelledHandler],
 })
 export class OrdersModule {}

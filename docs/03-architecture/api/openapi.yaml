@@ -2886,9 +2886,27 @@ paths:
     post:
       tags: [orders]
       summary: Tekrar sipariş — kalemleri sepete ekler (US-045)
+      description: |
+        F4.8 (US-045 AC1). İzin `cart.edit` (yetenek `buyer`; toptancı `403`). Sipariş `orders.view`
+        kapsamında görünmeli ve `cart.edit` siparişin şubesini kapsamalı; değilse `404`. Kalemler
+        siparişin şubesinin sepetine, sepet kurallarıyla (F4.1a) yazılır: K1 = A miktar perakendecinin
+        istediği (`qty_ordered`), bugünkü en az miktar / kata yuvarlanır (`rounded`); K2 = A ürün
+        sepette varsa büyük miktar kalır (`kept`; ikinci çağrı aynı sonucu verir, Idempotency-Key
+        gerekmez); K3 = A her durumdaki sipariş (iptal / red dahil). Fiyat sepete yazılmaz; sepet
+        açılışında güncel fiyatla hesaplanır. Eklenemeyenler `skipped` (`not_available` görünmez,
+        arşivli veya bağlantı yok; `out_of_stock`; `no_price`; `cart_limit` sepet satır sınırı).
+        Pasif şube `409 BRANCH_INACTIVE`; onay bekleyen sepet `409 CART_NOT_OPEN` (hiçbir satır
+        yazılmaz).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       responses:
-        '200': { description: Eklenen ve eklenemeyen kalemler }
+        '200':
+          description: Eklenen ve eklenemeyen kalemler
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReorderResult' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   # ---------------------------------------------------------------- delivery
   /api/v1/orders/{id}/delivery:
@@ -5802,6 +5820,32 @@ components:
       required: [status]
       properties:
         status: { type: string, enum: [pending_approval] }
+    ReorderResult:
+      type: object
+      description: F4.8 tekrar sipariş sonucu (US-045 AC1); sıra siparişin satır sırası.
+      required: [branchId, added, skipped]
+      properties:
+        branchId: { type: string, format: uuid }
+        added:
+          type: array
+          items:
+            type: object
+            required: [packagingId, name, qty, rounded, kept]
+            properties:
+              packagingId: { type: string, format: uuid }
+              name: { type: string }
+              qty: { type: string, description: Sepetteki miktar (satış biriminde) }
+              rounded: { type: boolean, description: Bugünkü en az miktar / kata yuvarlandı }
+              kept: { type: boolean, description: K2 = A sepetteki miktar büyük olduğu için korundu }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [packagingId, name, reason]
+            properties:
+              packagingId: { type: string, format: uuid }
+              name: { type: string }
+              reason: { type: string, enum: [not_available, out_of_stock, no_price, cart_limit] }
     SubmitResult:
       type: object
       required: [orders, skippedGroups, skippedItems, priceChangedPackagingIds]
