@@ -79,7 +79,7 @@ export function CancelSheet({
               {t('connections.cancel.title', { name })}
             </Text>
             <View style={styles.points}>
-              {(['point_1', 'point_2_buyer', 'point_3'] as const).map((point) => (
+              {(['point_1', 'point_2_buyer', 'point_orders', 'point_3'] as const).map((point) => (
                 <View key={point} style={styles.point}>
                   <View style={styles.dot} />
                   <Text style={styles.pointText}>{t(`connections.cancel.${point}`, { name })}</Text>

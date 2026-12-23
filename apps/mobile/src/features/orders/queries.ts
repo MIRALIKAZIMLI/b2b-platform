@@ -6,6 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { mobileApi } from '../../lib/session';
 import {
   approveOrder,
+  cancelOrder,
   fetchCustomerOptions,
   fetchOrder,
   fetchOrders,
@@ -46,7 +47,7 @@ export function useCustomerOptions(businessId: string | undefined, enabled: bool
   });
 }
 
-/** Onay / red / hazırlık; her biri bitince sipariş önbelleği yenilenir. */
+/** Onay / red / hazırlık / iptal (F4.5); her biri bitince sipariş önbelleği yenilenir. */
 export function useOrderDecisions(businessId: string | undefined, id: string) {
   const client = useQueryClient();
   const refresh = async () => {
@@ -65,5 +66,9 @@ export function useOrderDecisions(businessId: string | undefined, id: string) {
     mutationFn: () => prepareOrder(mobileApi().client, businessId ?? '', id),
     onSettled: refresh,
   });
-  return { approve, reject, prepare };
+  const cancel = useMutation({
+    mutationFn: (reason: string) => cancelOrder(mobileApi().client, businessId ?? '', id, reason),
+    onSettled: refresh,
+  });
+  return { approve, reject, prepare, cancel };
 }

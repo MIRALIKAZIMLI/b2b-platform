@@ -8,7 +8,6 @@ import { BusinessesModule } from '../businesses';
 import { FilesModule } from '../files';
 import { SettingsModule } from '../settings';
 import { BlocksController } from './blocks.controller';
-import { CONNECTION_CANCELLED_HANDLERS } from './connection-cancelled.handler';
 import { ConnectionArchiveService } from './connection-archive.service';
 import { ConnectionCancellationService } from './connection-cancellation.service';
 import { ConnectionRelationsService } from './connection-relations.service';
@@ -26,7 +25,7 @@ import { ExpireRequestsJob, ExpireRequestsSchedule } from './jobs/expire-request
  * durumu (`ConnectionRelationsService`, directory → connections, c4 §1). F2.13a: gelen istekler,
  * kabul/red/geri çekme, engel listesi (`/blocks`); satıcı logosu için connections → files.
  * F2.14a: bağlantı listesi ve koşullar (`/connections`). F2.15a: iptal (`/connections/{id}/cancel`),
- * `ConnectionCancelledHandler` kancası.
+ * `ConnectionCancelledHandler` kancası (uygulamaları F4.5: cart `ConnectionCancelledHandlersModule`).
  */
 @Module({
   imports: [
@@ -47,8 +46,6 @@ import { ExpireRequestsJob, ExpireRequestsSchedule } from './jobs/expire-request
     ConnectionRelationsService,
     ConnectionCancellationService,
     ConnectionArchiveService,
-    // F2.15a: kanca listesi; `cart` ve `orders` uygulamaları F4.5'te eklenir.
-    { provide: CONNECTION_CANCELLED_HANDLERS, useValue: [] },
   ],
   exports: [ConnectionRelationsService, ConnectionArchiveService],
 })

@@ -217,3 +217,25 @@ describe('toptancı kararı bildirimleri (F4.4a)', () => {
     expect(() => intentsForEvent('order.approved', { ...base, outcome: 'x' })).toThrow();
   });
 });
+
+describe('sipariş iptali bildirimleri (F4.5, K1 = A)', () => {
+  const base = {
+    orderId: randomUUID(),
+    sellerId: randomUUID(),
+    buyerId: randomUUID(),
+    userId: randomUUID(),
+  };
+
+  it('F4.5-AC1 F4.5-AC2 iptal edenin karşı tarafına, konu sipariş; az/ru/tr şablon', () => {
+    for (const [by, businessId, type] of [
+      ['buyer', base.sellerId, 'order_cancelled_by_buyer'],
+      ['seller', base.buyerId, 'order_cancelled_by_seller'],
+    ] as const) {
+      expect(intentsForEvent('order.cancelled', { ...base, by })).toEqual([
+        { userId: base.userId, businessId, type, subjectId: base.orderId, params: {} },
+      ]);
+      expect(Object.keys(NOTIFICATION_TEMPLATES[type] ?? {}).sort()).toEqual(['az', 'ru', 'tr']);
+    }
+    expect(NOTIFICATION_EVENT_TYPES).toContain('order.cancelled');
+  });
+});

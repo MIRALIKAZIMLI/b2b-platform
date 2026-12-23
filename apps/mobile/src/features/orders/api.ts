@@ -1,5 +1,5 @@
 // Siparişler — mobil (F4.6c; openapi `GET /api/v1/orders`, `GET /api/v1/orders/{id}` (F4.6a),
-// `POST /api/v1/orders/{id}/approve | reject | prepare` (F4.4a); web F4.6b `api.ts` karşılığı).
+// `POST /api/v1/orders/{id}/approve | reject | prepare` (F4.4a), `cancel` (F4.5); web F4.6b `api.ts` karşılığı).
 // Saf: istemci parametreyle gelir (test edilebilir, expo yok). Yalnız `packages/api-client`.
 // İstemciden fiyat, tutar veya durum gönderilmez; onay gövdesi yalnız miktar / gerekçe / lot.
 import type { ApiClient, components } from '@b2b/api-client';
@@ -99,6 +99,21 @@ export async function rejectOrder(
   reason: string,
 ): Promise<OrderDecision> {
   const { data, error, response } = await client.POST('/api/v1/orders/{id}/reject', {
+    params: { header: header(businessId), path: { id } },
+    body: { reason: reason.trim() },
+  });
+  if (data === undefined) throw new OrderError(error, response.status);
+  return data;
+}
+
+/** F4.5: iptal (perakendeci `submitted`, toptancı `approved` / `preparing`; gerekçe zorunlu). */
+export async function cancelOrder(
+  client: ApiClient,
+  businessId: string,
+  id: string,
+  reason: string,
+): Promise<OrderDecision> {
+  const { data, error, response } = await client.POST('/api/v1/orders/{id}/cancel', {
     params: { header: header(businessId), path: { id } },
     body: { reason: reason.trim() },
   });

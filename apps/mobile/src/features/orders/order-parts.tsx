@@ -463,12 +463,39 @@ export function ApproveSheet({
 }
 
 /** Red (US-043 AC3): gerekçe boşken düğme kapalı. */
-export function RejectSheet({
+export function RejectSheet(props: {
+  readonly busy: boolean;
+  readonly error: string | null;
+  readonly onClose: () => void;
+  readonly onConfirm: (reason: string) => void;
+}) {
+  return <ReasonSheet kind="reject" {...props} />;
+}
+
+/** F4.5: iptal gerekçesi (metin tarafa göre: perakendeci / toptancı). */
+export function CancelSheet({
+  side,
+  ...props
+}: {
+  readonly side: 'seller' | 'buyer';
+  readonly busy: boolean;
+  readonly error: string | null;
+  readonly onClose: () => void;
+  readonly onConfirm: (reason: string) => void;
+}) {
+  return <ReasonSheet kind="cancel" body={`orders.cancel.body_${side}`} {...props} />;
+}
+
+function ReasonSheet({
+  kind,
+  body,
   busy,
   error,
   onClose,
   onConfirm,
 }: {
+  readonly kind: 'reject' | 'cancel';
+  readonly body?: string;
   readonly busy: boolean;
   readonly error: string | null;
   readonly onClose: () => void;
@@ -476,35 +503,36 @@ export function RejectSheet({
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
+  const close = t(kind === 'reject' ? 'orders.reject.cancel' : 'orders.cancel.close');
   return (
-    <Sheet onClose={onClose} closeLabel={t('orders.reject.cancel')} testID="order-reject-sheet">
+    <Sheet onClose={onClose} closeLabel={close} testID={`order-${kind}-sheet`}>
       <Text style={styles.sheetTitle} accessibilityRole="header">
-        {t('orders.reject.title')}
+        {t(`orders.${kind}.title`)}
       </Text>
-      <Text style={styles.body}>{t('orders.reject.body')}</Text>
-      <Text style={styles.label}>{t('orders.reject.reason')}</Text>
+      <Text style={styles.body}>{t(body ?? 'orders.reject.body')}</Text>
+      <Text style={styles.label}>{t(`orders.${kind}.reason`)}</Text>
       <TextInput
         multiline
         autoFocus
         maxLength={500}
         value={reason}
         onChangeText={setReason}
-        accessibilityLabel={t('orders.reject.reason')}
+        accessibilityLabel={t(`orders.${kind}.reason`)}
         style={styles.note}
-        testID="order-reject-reason"
+        testID={`order-${kind}-reason`}
       />
       {error !== null && <ErrorLine text={error} />}
       <Primary
-        label={t('orders.reject.confirm')}
+        label={t(`orders.${kind}.confirm`)}
         tone="danger"
         busy={busy}
         disabled={reason.trim() === ''}
         onPress={() => {
           onConfirm(reason);
         }}
-        testID="order-reject-confirm"
+        testID={`order-${kind}-confirm`}
       />
-      <Secondary label={t('orders.reject.cancel')} disabled={busy} onPress={onClose} />
+      <Secondary label={close} disabled={busy} onPress={onClose} />
     </Sheet>
   );
 }

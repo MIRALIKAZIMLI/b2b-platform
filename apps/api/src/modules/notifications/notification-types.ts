@@ -26,6 +26,8 @@ export const NOTIFICATION_TYPES = [
   'order_approved',
   'order_approved_with_changes',
   'order_rejected',
+  'order_cancelled_by_buyer',
+  'order_cancelled_by_seller',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -141,6 +143,13 @@ const orderApprovedPayload = z.object({
   buyerId: z.uuid(),
   userId: z.uuid(),
   outcome: z.enum(['full', 'partial']),
+});
+const orderCancelledPayload = z.object({
+  orderId: z.uuid(),
+  sellerId: z.uuid(),
+  buyerId: z.uuid(),
+  userId: z.uuid(),
+  by: z.enum(['buyer', 'seller']),
 });
 const orderSubmittedPayload = z.object({
   orderId: z.uuid(),
@@ -359,6 +368,24 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
           userId: event.userId,
           businessId: event.buyerId,
           type: 'order_rejected',
+          subjectId: event.orderId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F4.5 (K1 = A): perakendeci iptal ettiyse toptancının onay yetkilisine, toptancı iptal ettiyse
+    // gönderen + şube onaylayıcısına; konu sipariş. Gerekçe bildirime girmez (siparişte görünür).
+    'order.cancelled',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderCancelledPayload.parse(payload);
+      const byBuyer = event.by === 'buyer';
+      return [
+        {
+          userId: event.userId,
+          businessId: byBuyer ? event.sellerId : event.buyerId,
+          type: byBuyer ? 'order_cancelled_by_buyer' : 'order_cancelled_by_seller',
           subjectId: event.orderId,
           params: {},
         },

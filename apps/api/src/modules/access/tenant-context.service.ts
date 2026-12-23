@@ -99,3 +99,21 @@ export function assertAllowed(tenant: TenantContext, code: PermissionCode): void
   if (!hasCapability) throw new DomainError('CAPABILITY_REQUIRED');
   if (!tenant.permissions.has(code)) throw new DomainError('PERMISSION_DENIED');
 }
+
+/**
+ * F4.5: birden çok izinden biri (`RequirePermission(code, ...alsoAllowed)`). Üyeliğin yeteneğine
+ * uyan izinler denenir; hiçbiri yeteneğe uymuyorsa `CAPABILITY_REQUIRED`, uyan izin rolde yoksa
+ * `PERMISSION_DENIED` (tek izinli `assertAllowed` ile aynı hata sırası).
+ */
+export function assertAnyAllowed(tenant: TenantContext, codes: readonly PermissionCode[]): void {
+  const fitting = codes.filter((code) => {
+    const required = PERMISSIONS[code].capability;
+    return required === 'any'
+      ? tenant.capabilities.length > 0
+      : tenant.capabilities.includes(required);
+  });
+  if (fitting.length === 0) throw new DomainError('CAPABILITY_REQUIRED');
+  if (!fitting.some((code) => tenant.permissions.has(code))) {
+    throw new DomainError('PERMISSION_DENIED');
+  }
+}

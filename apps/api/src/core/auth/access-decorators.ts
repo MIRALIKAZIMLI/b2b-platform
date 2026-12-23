@@ -12,7 +12,15 @@ export const ACCESS_METADATA = 'b2b:access';
 export type AccessRule =
   | { readonly kind: 'public' }
   | { readonly kind: 'authenticated' }
-  | { readonly kind: 'permission'; readonly code: PermissionCode }
+  | {
+      readonly kind: 'permission';
+      readonly code: PermissionCode;
+      /**
+       * F4.5: aynı uçta başka yeteneğin karşılık izni (ör. sipariş iptali: satıcı `orders.cancel`,
+       * alıcı `orders.cancel_own`). Üyelik tek yeteneklidir; üyenin yeteneğine uyan izin aranır.
+       */
+      readonly alsoAllowed?: readonly PermissionCode[];
+    }
   | { readonly kind: 'platform'; readonly roles: readonly PlatformRole[] };
 
 /** Kimliksiz erişim (sağlık, çeviriler, OTP isteği…). JWT bakılmaz. */
@@ -27,8 +35,16 @@ export const Authenticated = (): MethodDecorator & ClassDecorator =>
  * İşletme bağlamlı uç: `X-Business-Id` + aktif üyelik + işletme durumu + yetenek + izin.
  * Bağlam `@CurrentTenant()` ile okunur.
  */
-export const RequirePermission = (code: PermissionCode): MethodDecorator & ClassDecorator =>
-  SetMetadata(ACCESS_METADATA, { kind: 'permission', code } satisfies AccessRule);
+export const RequirePermission = (
+  code: PermissionCode,
+  ...alsoAllowed: PermissionCode[]
+): MethodDecorator & ClassDecorator =>
+  SetMetadata(
+    ACCESS_METADATA,
+    (alsoAllowed.length === 0
+      ? { kind: 'permission', code }
+      : { kind: 'permission', code, alsoAllowed }) satisfies AccessRule,
+  );
 
 /** Platform uç noktası: aktif platform rolü bu listede olmalı (c4 §5). */
 export const RequirePlatformRole = (

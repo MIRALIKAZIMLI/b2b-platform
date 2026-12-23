@@ -10,6 +10,8 @@
 // - Değiştirerek onayda satır başına miktar (artırılamaz, US-043 AC4), gerekçe (yalnız değişen
 //   satırda), lot ve son kullanma (V13). Hata satırın altında (`STOCK_INSUFFICIENT` satılabilir
 //   miktarla, `QTY_NOT_MULTIPLE` katla); hepsi 0 ise "rədd edin" uyarısı ve onay kapalı.
+// - F4.5: "Ləğv et" sessiz tehlike düğmesi (perakendeci `submitted`, toptancı `approved` /
+//   `preparing`; `orderCancelAllowed`), gerekçe penceresi; gerekçe durum geçmişinde görünür.
 // - Reddedilen siparişte gerekçe kartı; kısmen onaylanan siparişte "dəyişdirilib" kartı (iki taraf).
 // - Yükleniyor iskelet; bulunamadı / kapsam dışı `404` ayrı metin; diğer hata yeniden dene.
 import {
@@ -20,6 +22,7 @@ import {
   formatDateTime,
   initialApproveEdits,
   orderActions,
+  orderCancelAllowed,
   orderLineState,
   orderSide,
   pickLocalizedText,
@@ -33,9 +36,17 @@ import { useUnits } from '../products/api';
 import { LoadFailed } from '../seller-settings/status';
 import { useShell } from '../shell/use-shell';
 import { Button, Card } from '../ui/primitives';
-import { type Order, useApproveOrder, useOrder, usePrepareOrder, useRejectOrder } from './api';
+import {
+  type Order,
+  useApproveOrder,
+  useCancelOrder,
+  useOrder,
+  usePrepareOrder,
+  useRejectOrder,
+} from './api';
 import {
   ApproveDialog,
+  CancelDialog,
   ChangedBanner,
   OrderDeliveryCard,
   OrderHistoryCard,
@@ -135,7 +146,11 @@ function LoadedOrder({
   const t = useTranslations('orders');
   const tErrors = useTranslations('errors');
   const shell = useShell();
-  const actions = orderActions(side, order.status, shell.me?.activeBusiness?.permissions ?? []);
+  const permissions = shell.me?.activeBusiness?.permissions ?? [];
+  const actions = orderActions(side, order.status, permissions);
+  const canCancel = orderCancelAllowed(side, order.status, permissions);
+  const cancel = useCancelOrder(businessId, order.id);
+  const [cancelling, setCancelling] = useState(false);
   const approve = useApproveOrder(businessId, order.id);
   const reject = useRejectOrder(businessId, order.id);
   const prepare = usePrepareOrder(businessId, order.id);
@@ -148,7 +163,7 @@ function LoadedOrder({
     initialApproveEdits(order.items),
   );
   const check = checkApproveForm(order.items, edits);
-  const busy = approve.isPending || reject.isPending || prepare.isPending;
+  const busy = approve.isPending || reject.isPending || prepare.isPending || cancel.isPending;
   const approveError = approve.error instanceof ApiError ? approve.error : null;
   const serverErrors = (
     approveError === null ? [] : approveErrorLines(approveError.code, approveError.details)
@@ -204,8 +219,20 @@ function LoadedOrder({
             <span className="tabular-nums">{formatAt(order.submittedAt)}</span>
           </p>
         </div>
-        {(actions.approve || actions.reject || actions.prepare) && !editing && (
+        {(actions.approve || actions.reject || actions.prepare || canCancel) && !editing && (
           <div className="flex flex-col gap-2 sm:flex-row" data-testid="order-actions">
+            {canCancel && (
+              <Button
+                variant="quiet-danger"
+                disabled={busy}
+                onClick={() => {
+                  cancel.reset();
+                  setCancelling(true);
+                }}
+              >
+                {t('actions.cancel')}
+              </Button>
+            )}
             {actions.reject && (
               <Button
                 variant="quiet-danger"
@@ -340,6 +367,27 @@ function LoadedOrder({
           }}
           onConfirm={() => {
             submitApprove(undefined);
+          }}
+        />
+      )}
+      {cancelling && (
+        <CancelDialog
+          side={side}
+          busy={cancel.isPending}
+          error={
+            cancel.error === null
+              ? null
+              : tErrors(cancel.error instanceof ApiError ? cancel.error.code : 'INTERNAL_ERROR')
+          }
+          onClose={() => {
+            setCancelling(false);
+          }}
+          onConfirm={(reason) => {
+            cancel.mutate(reason, {
+              onSuccess: () => {
+                setCancelling(false);
+              },
+            });
           }}
         />
       )}

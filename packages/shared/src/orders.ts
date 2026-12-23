@@ -125,6 +125,13 @@ export type OrderApprove = z.infer<typeof orderApproveSchema>;
 export const orderRejectSchema = z.strictObject({ reason: z.string().trim().min(1).max(500) });
 export type OrderReject = z.infer<typeof orderRejectSchema>;
 
+/**
+ * F4.5 (openapi `POST /orders/{id}/cancel`, state-machines §3; T1): iptal gerekçesi iki tarafta
+ * zorunlu, serbest metin (V9), kırpılmış 1–500. Durum geçmişinde iki tarafa görünür.
+ */
+export const orderCancelSchema = z.strictObject({ reason: z.string().trim().min(1).max(500) });
+export type OrderCancel = z.infer<typeof orderCancelSchema>;
+
 /** openapi `OrderDecisionResult`: onay, red ve hazırlık yanıtı. */
 export interface OrderDecisionView {
   readonly id: string;

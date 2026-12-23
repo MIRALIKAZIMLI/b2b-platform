@@ -37,6 +37,9 @@ const EXPECTED_FUNCTIONS = [
   // F3.8a (R31): toptancı, aktif bağlantılı perakendecinin şube adı ve bölgesini okur.
   'connection_buyer_branches',
   'connection_buyer_targets',
+  'connection_cancel_assert_caller',
+  'connection_cancel_clear_cart',
+  'connection_cancel_submitted_orders',
   'connection_counterpart_admins',
   'connection_request_recipients',
   'connection_requests_expire',
@@ -66,6 +69,7 @@ const EXPECTED_FUNCTIONS = [
   'invitation_accept',
   'list_my_memberships',
   // F4.4a (US-054): onay/red bildirimi alıcıları (gönderen + şube onaylayıcıları).
+  'order_cancel_recipients',
   'order_decision_recipients',
   // F4.3a: sipariş satırı ambalajı varyantın ambalajı mı (guard yardımcısı).
   'order_item_packaging_matches',

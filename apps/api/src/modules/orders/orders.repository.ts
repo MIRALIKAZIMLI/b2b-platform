@@ -23,6 +23,11 @@ export interface DecisionOrderRow {
   readonly fulfillmentWarehouseId: string | null;
 }
 
+/** F4.5: iptal edilecek sipariş (iki taraftan biri; satır `FOR UPDATE` kilitli). */
+export interface CancelOrderRow extends DecisionOrderRow {
+  readonly branchId: string;
+}
+
 /** F4.4a: onaydaki satır + ambalajın bugünkü sipariş katı (satıcının kendi kuralı). */
 export interface ApprovalItemRow {
   readonly id: string;
@@ -184,6 +189,8 @@ export class OrdersRepository {
       from: OrderStatus | null;
       to: OrderStatus;
       actorUserId: string;
+      /** F4.5: iptal gerekçesi (V9, T1); diğer geçişlerde yok. */
+      note?: string;
       now: Date;
     },
   ): Promise<void> {
@@ -196,6 +203,7 @@ export class OrdersRepository {
       toStatus: input.to,
       actorUserId: input.actorUserId,
       actorType: 'user',
+      note: input.note ?? null,
       createdAt: input.now,
     });
   }
@@ -376,5 +384,91 @@ export class OrdersRepository {
       sql`select user_id from order_decision_recipients(${orderId}::uuid)`,
     );
     return rows.rows.map((row) => row.user_id);
+  }
+
+  /**
+   * F4.5: çağıranın (satıcı veya alıcı) siparişi `FOR UPDATE`; eşzamanlı onay / iptal birbirini
+   * bekler ve güncel durumu görür (R51, R55). RLS iki tarafa da gösterir; taraf burada açıkça aranır.
+   */
+  async lockPartyOrderTx(
+    tx: Tx,
+    side: 'seller' | 'buyer',
+    businessId: string,
+    orderId: string,
+  ): Promise<CancelOrderRow | undefined> {
+    const rows = await tx
+      .select({
+        id: orders.id,
+        number: orders.number,
+        sellerId: orders.sellerId,
+        buyerId: orders.buyerId,
+        branchId: orders.branchId,
+        status: orders.status,
+        currencyCode: orders.currencyCode,
+        subtotal: orders.subtotal,
+        discountTotal: orders.discountTotal,
+        vatTotal: orders.vatTotal,
+        total: orders.total,
+        fulfillmentWarehouseId: orders.fulfillmentWarehouseId,
+      })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.id, orderId),
+          side === 'seller' ? eq(orders.sellerId, businessId) : eq(orders.buyerId, businessId),
+        ),
+      )
+      .for('update');
+    const row = rows[0];
+    return row === undefined ? undefined : { ...row, status: row.status as OrderStatus };
+  }
+
+  /** F4.5: iptal; guard yalnız `status`, `cancelled_at`, `updated_at` değişimine izin verir. */
+  async cancelTx(tx: Tx, orderId: string, now: Date): Promise<void> {
+    await tx
+      .update(orders)
+      .set({ status: 'cancelled', cancelledAt: now, updatedAt: now })
+      .where(eq(orders.id, orderId));
+  }
+
+  /** F4.5 K1 = A: iptal edenin karşı tarafındaki alıcılar (DEFINER `order_cancel_recipients`). */
+  async cancelRecipientsTx(tx: Tx, orderId: string): Promise<string[]> {
+    const rows = await tx.execute<{ user_id: string }>(
+      sql`select user_id from order_cancel_recipients(${orderId}::uuid)`,
+    );
+    return rows.rows.map((row) => row.user_id);
+  }
+
+  /** F4.5 (US-025 AC3): bağlantının toptancı onayı bekleyen siparişleri (iki taraf ve platform okur). */
+  async submittedOrderIdsTx(tx: Tx, connectionId: string): Promise<string[]> {
+    const rows = await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(eq(orders.connectionId, connectionId), eq(orders.status, 'submitted')))
+      .orderBy(orders.id);
+    return rows.map((row) => row.id);
+  }
+
+  /**
+   * F4.5 (US-025 AC3): DEFINER `connection_cancel_submitted_orders` (bağlantı `cancelled`, çağıran
+   * taraf veya arşivdeki platform). Hâlâ `submitted` olanlar iptal edilir; kimlikleri döner.
+   */
+  async cancelSubmittedForConnectionTx(
+    tx: Tx,
+    input: {
+      connectionId: string;
+      orderIds: readonly string[];
+      historyIds: readonly string[];
+      now: Date;
+    },
+  ): Promise<string[]> {
+    const rows = await tx.execute<{ order_id: string }>(
+      sql`select order_id from connection_cancel_submitted_orders(
+            ${input.connectionId}::uuid,
+            ${`{${input.orderIds.join(',')}}`}::uuid[],
+            ${`{${input.historyIds.join(',')}}`}::uuid[],
+            ${input.now.toISOString()}::timestamptz)`,
+    );
+    return rows.rows.map((row) => row.order_id);
   }
 }

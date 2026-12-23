@@ -1,6 +1,6 @@
 'use client';
 // Siparişler (F4.6b; openapi `GET /api/v1/orders`, `GET /api/v1/orders/{id}` (F4.6a), `POST
-// /api/v1/orders/{id}/approve | reject | prepare` (F4.4a)). Yalnız `packages/api-client`.
+// /api/v1/orders/{id}/approve | reject | prepare` (F4.4a), `cancel` (F4.5)). Yalnız `packages/api-client`.
 // Onay `Idempotency-Key` ister: her tıklamada yeni (çift tıklama düğme kilidiyle önlenir, R55; hata
 // sonrası düzeltilmiş gövde aynı anahtarla gitmesin). Karar sonrası liste ve detay sunucudan yenilenir.
 import type { components } from '@b2b/api-client';
@@ -113,6 +113,22 @@ export function useRejectOrder(businessId: string | undefined, id: string) {
   return useMutation({
     mutationFn: async (reason: string): Promise<OrderDecision> => {
       const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/reject', {
+        params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id } },
+        body: { reason: reason.trim() },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+}
+
+/** F4.5: iptal (perakendeci `submitted`, toptancı `approved` / `preparing`; gerekçe zorunlu). */
+export function useCancelOrder(businessId: string | undefined, id: string) {
+  const refresh = useRefreshOrders();
+  return useMutation({
+    mutationFn: async (reason: string): Promise<OrderDecision> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/cancel', {
         params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id } },
         body: { reason: reason.trim() },
       });

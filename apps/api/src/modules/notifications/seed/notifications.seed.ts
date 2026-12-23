@@ -355,6 +355,35 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Toptancı siparişinizi reddetti. Nedenini siparişte görebilirsiniz.',
     },
   },
+  // F4.5 (K1 = A). Taslak çeviri (AI); kullanıcı onayı bekliyor.
+  order_cancelled_by_buyer: {
+    az: {
+      title: 'Sifariş ləğv edildi',
+      body: 'Pərakəndəçi təsdiq gözləyən sifarişini ləğv etdi. Səbəbi sifarişdə görə bilərsiniz.',
+    },
+    ru: {
+      title: 'Заказ отменён',
+      body: 'Покупатель отменил заказ, ожидавший подтверждения. Причина указана в заказе.',
+    },
+    tr: {
+      title: 'Sipariş iptal edildi',
+      body: 'Perakendeci onay bekleyen siparişini iptal etti. Nedenini siparişte görebilirsiniz.',
+    },
+  },
+  order_cancelled_by_seller: {
+    az: {
+      title: 'Sifariş ləğv edildi',
+      body: 'Topdançı təsdiqlənmiş sifarişinizi ləğv etdi. Səbəbi sifarişdə görə bilərsiniz.',
+    },
+    ru: {
+      title: 'Заказ отменён',
+      body: 'Поставщик отменил ваш подтверждённый заказ. Причина указана в заказе.',
+    },
+    tr: {
+      title: 'Sipariş iptal edildi',
+      body: 'Toptancı onaylanmış siparişinizi iptal etti. Nedenini siparişte görebilirsiniz.',
+    },
+  },
 };
 
 export interface NotificationsSeedResult {

@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   orderApproveSchema,
+  orderCancelSchema,
   type OrderDecisionView,
   type OrderDetailView,
   orderListQuerySchema,
@@ -30,7 +31,7 @@ const idSchema = z.uuid();
 /**
  * Toptancının sipariş kararı (openapi `POST /api/v1/orders/{id}/approve|reject|prepare`; F4.4a,
  * US-043). Yalnız siparişin satıcısı; başka işletmenin veya olmayan sipariş `404`. Liste ve
- * detay (F4.6a) iki taraf için `orders.view` kapsamıyla; iptal F4.5.
+ * detay (F4.6a) iki taraf için `orders.view` kapsamıyla; iptal (F4.5) iki taraf için.
  */
 @Controller('api/v1/orders')
 export class OrdersController {
@@ -100,5 +101,20 @@ export class OrdersController {
     @Param('id') id: string,
   ): Promise<OrderDecisionView> {
     return await this.orders.prepare(tenant, idSchema.parse(id));
+  }
+
+  /**
+   * F4.5 (state-machines §3). Perakendeci `orders.cancel_own` (`submitted`), toptancı
+   * `orders.cancel` (`approved` / `preparing`; stok geri bırakılır). Gerekçe zorunlu.
+   */
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @RequirePermission('orders.cancel', 'orders.cancel_own')
+  async cancel(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<OrderDecisionView> {
+    return await this.orders.cancel(tenant, idSchema.parse(id), orderCancelSchema.parse(body));
   }
 }
