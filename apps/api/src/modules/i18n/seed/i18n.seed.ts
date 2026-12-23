@@ -5,6 +5,7 @@
 // - Pilot bölgeler (F2.1a): docs/tasks/F2-seed-listeleri.md §1. Bölge kimliği veritabanında
 //   üretildiği için eşleşme (ülke, tip, üst bölge, `name->>'az'`) ile yapılır; var olan atlanır.
 import { ERROR_MESSAGES } from './error-messages';
+import { DOCUMENT_MESSAGES } from './document-messages';
 import { IMPORT_MESSAGES } from './import-messages';
 import { PERMISSION_MESSAGES } from './permission-messages';
 import { PILOT_REGIONS, type SeedRegionName } from './regions';
@@ -74,6 +75,7 @@ async function insertAll(client: SeedClient): Promise<number> {
     ...Object.entries(UI_MESSAGES),
     ...Object.entries(PERMISSION_MESSAGES),
     ...Object.entries(IMPORT_MESSAGES),
+    ...Object.entries(DOCUMENT_MESSAGES),
   ]) {
     for (const lang of SEED_LANGS) {
       keys.push(key);

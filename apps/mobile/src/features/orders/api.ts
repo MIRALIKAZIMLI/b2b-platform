@@ -155,3 +155,31 @@ export async function fetchCustomerOptions(
     item.counterpartyName === null ? [] : [{ id: item.buyerId, name: item.counterpartyName }],
   );
 }
+
+export type DocumentRef = components['schemas']['DocumentRef'];
+
+/** US-044 AC1 (F4.7): sipariş belgesini iste (`202` üretiliyor, `200` hazır). */
+export async function requestOrderDocument(
+  client: ApiClient,
+  businessId: string,
+  id: string,
+): Promise<DocumentRef> {
+  const { data, error, response } = await client.POST('/api/v1/orders/{id}/document', {
+    params: { header: header(businessId), path: { id } },
+  });
+  if (data === undefined) throw new OrderError(error, response.status);
+  return data;
+}
+
+/** US-044 AC1 (F4.7): belge durumu ve süreli indirme bağlantısı. */
+export async function fetchDocument(
+  client: ApiClient,
+  businessId: string,
+  id: string,
+): Promise<DocumentRef> {
+  const { data, error, response } = await client.GET('/api/v1/documents/{id}', {
+    params: { header: header(businessId), path: { id } },
+  });
+  if (data === undefined) throw new OrderError(error, response.status);
+  return data;
+}

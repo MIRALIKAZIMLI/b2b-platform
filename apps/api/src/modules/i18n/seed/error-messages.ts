@@ -319,6 +319,11 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, ErrorMessageText>> = {
     ru: 'Чтобы отправить заказ, укажите адрес филиала.',
     tr: 'Sipariş göndermek için şubenin adresini girin.',
   },
+  ORDER_DOCUMENT_NOT_AVAILABLE: {
+    az: 'Sənəd yalnız təsdiqlənmiş sifariş üçün hazırlanır.',
+    ru: 'Документ формируется только для подтверждённого заказа.',
+    tr: 'Belge yalnız onaylanmış sipariş için hazırlanır.',
+  },
   INTERNAL_ERROR: {
     az: 'Gözlənilməz xəta baş verdi. Bir az sonra yenidən cəhd edin.',
     ru: 'Произошла непредвиденная ошибка. Повторите попытку позже.',

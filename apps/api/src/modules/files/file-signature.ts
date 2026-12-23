@@ -9,6 +9,19 @@ export const XLSX_CONTENT_TYPE =
 
 export type AllowedContentType = (typeof IMAGE_CONTENT_TYPES)[number] | typeof XLSX_CONTENT_TYPE;
 
+/** F4.7: yalnız sunucunun ürettiği tür (sipariş belgesi); yükleme ucunda kabul edilmez. */
+export const PDF_CONTENT_TYPE = 'application/pdf';
+export type GeneratedContentType = AllowedContentType | typeof PDF_CONTENT_TYPE;
+
+/** Sunucu üretimi dosyanın anahtar uzantısı. */
+export const GENERATED_CONTENT_EXTENSION: Readonly<Record<GeneratedContentType, string>> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  [XLSX_CONTENT_TYPE]: 'xlsx',
+  [PDF_CONTENT_TYPE]: 'pdf',
+};
+
 /** Anahtar uzantısı. */
 export const CONTENT_TYPE_EXTENSION: Readonly<Record<AllowedContentType, string>> = {
   'image/jpeg': 'jpg',

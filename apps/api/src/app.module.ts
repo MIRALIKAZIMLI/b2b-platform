@@ -25,6 +25,7 @@ import { BusinessesModule, LoginActivityHookModule } from './modules/businesses'
 import { CartModule, ConnectionCancelledHandlersModule } from './modules/cart';
 import { CatalogModule } from './modules/catalog';
 import { ImportsModule } from './modules/imports';
+import { DocumentsModule } from './modules/documents';
 import { DevModule, isDevModuleEnabled } from './modules/dev';
 import { ConnectionsModule } from './modules/connections';
 import { DirectoryApiModule } from './modules/directory';
@@ -89,6 +90,7 @@ export class AppModule implements NestModule {
         // F4.5: `ConnectionCancelledHandler` uygulamaları (sepet + siparişler), connections'a global.
         ConnectionCancelledHandlersModule,
         ImportsModule,
+        DocumentsModule,
         SearchModule.forRoot({ url: env.MEILI_URL, apiKey: env.MEILI_MASTER_KEY }),
         DirectoryApiModule,
         ConnectionsModule,

@@ -2844,6 +2844,14 @@ paths:
     post:
       tags: [documents]
       summary: Sipariş belgesi PDF üret / getir (US-044)
+      description: |
+        F4.7. İzin `documents.generate` (iki taraf; kapsam satıcıda `all` / `assigned`, alıcıda
+        `all` / `branch`; kapsam dışı veya başka işletmenin siparişi `404`). Belge `Accept-Language`
+        dilinde (az, ru, tr; desteklenmeyen dil → varsayılan) üretilir. Sipariş `approved` veya sonraki
+        teslim durumunda olmalı; `submitted`, `rejected`, `cancelled` → `409 ORDER_DOCUMENT_NOT_AVAILABLE`.
+        Aynı sipariş, dil ve içerik için belge yeniden üretilmez: hazırsa `200` + 5 dk geçerli bağlantı;
+        üretiliyorsa (veya `failed` belge yeniden kuyruğa alındıysa) `202` + `status: pending`. İstemci
+        `GET /api/v1/documents/{id}` ile yoklar. Gövde yok; idempotent (`Idempotency-Key` gerekmez).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       responses:
         '200':
@@ -2851,7 +2859,14 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DocumentRef' }
-        '202': { description: Üretiliyor; tekrar sorgulayın }
+        '202':
+          description: Üretiliyor; `GET /api/v1/documents/{id}` ile tekrar sorgulayın
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentRef' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}/einvoice-number:
     put:
       tags: [orders]
@@ -3051,6 +3066,10 @@ paths:
     get:
       tags: [documents]
       summary: Belge durumu ve süreli indirme bağlantısı
+      description: |
+        F4.7. İzin `documents.generate`; belgenin siparişi çağıranın kapsamında olmalı (değilse `404`).
+        `ready` ise `downloadUrl` 5 dk geçerli (`files.download_url_ttl_minutes`); `pending` ve `failed`
+        belgede `null`. Sipariş sonradan iptal edilse de üretilmiş belge okunur.
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       responses:
         '200':
@@ -3058,6 +3077,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DocumentRef' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /api/v1/exports/einvoice:
     post:
       tags: [documents]
@@ -4499,6 +4520,7 @@ components:
         - BRANCH_INACTIVE
         - CART_EMPTY
         - BRANCH_ADDRESS_REQUIRED
+        - ORDER_DOCUMENT_NOT_AVAILABLE
         - INTERNAL_ERROR
     PhoneE164:
       type: string
@@ -5930,6 +5952,7 @@ components:
         dueNext7Days: { $ref: '#/components/schemas/Decimal' }
     DocumentRef:
       type: object
+      required: [id, status, downloadUrl]
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [pending, ready, failed] }

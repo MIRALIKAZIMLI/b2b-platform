@@ -12,6 +12,8 @@ import {
   FILE_PURPOSE_BUCKET,
   type FilePurpose,
   FileStorage,
+  isUploadPurpose,
+  type StoredFilePurpose,
   stagingKeyOf,
 } from '../../core/ports/file-storage';
 import type { TenantContext } from '../../core/tenant-context';
@@ -22,6 +24,8 @@ import {
   type AllowedContentType,
   CONTENT_TYPE_EXTENSION,
   detectContentType,
+  GENERATED_CONTENT_EXTENSION,
+  type GeneratedContentType,
   IMAGE_CONTENT_TYPES,
   SIGNATURE_BYTES,
   XLSX_CONTENT_TYPE,
@@ -166,7 +170,8 @@ export class FilesService {
    */
   async complete(tenant: TenantContext, fileId: string): Promise<CompletedFile> {
     const file = await this.repository.findById(tenant, fileId);
-    if (file === undefined) throw new DomainError('NOT_FOUND');
+    // F4.7: sunucunun ürettiği dosya (sipariş belgesi) yükleme akışında yoktur.
+    if (file === undefined || !isUploadPurpose(file.purpose)) throw new DomainError('NOT_FOUND');
     assertPurposeAllowed(tenant, file.purpose);
 
     if (file.status === 'ready') return await this.completedView(tenant, file);
@@ -258,13 +263,13 @@ export class FilesService {
   async storeGenerated(
     ctx: TenantTxContext & { userId: string },
     input: {
-      readonly purpose: FilePurpose;
-      readonly contentType: AllowedContentType;
+      readonly purpose: StoredFilePurpose;
+      readonly contentType: GeneratedContentType;
       readonly body: Buffer;
     },
   ): Promise<string> {
     const fileId = this.ids.next();
-    const key = `${ctx.businessId}/${input.purpose}/${fileId}.${CONTENT_TYPE_EXTENSION[input.contentType]}`;
+    const key = `${ctx.businessId}/${input.purpose}/${fileId}.${GENERATED_CONTENT_EXTENSION[input.contentType]}`;
     await this.storage.put(key, input.body, input.contentType);
     await this.repository.insertReady(ctx, {
       id: fileId,
@@ -346,7 +351,9 @@ export class FilesService {
     businessId: string,
   ): Promise<string | null> {
     if (size <= 0 || size !== file.sizeBytes) return 'size';
-    if (!isAllowedType(file.purpose, file.contentType)) return 'content_type';
+    if (!isUploadPurpose(file.purpose) || !isAllowedType(file.purpose, file.contentType)) {
+      return 'content_type';
+    }
     if (size > (await this.maxBytes(file.contentType, businessId))) return 'size';
     return null;
   }

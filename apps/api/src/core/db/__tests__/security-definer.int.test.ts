@@ -53,6 +53,9 @@ const EXPECTED_FUNCTIONS = [
   'directory_buyer_documents',
   'directory_buyer_exact_match',
   'directory_buyer_page',
+  // F4.7 (US-044): belge dosyası nesnesi ve taraf ünvanı/VÖEN'i (yalnız siparişin tarafı).
+  'document_file_ref',
+  'document_order_parties',
   'dormant_advance',
   'dormant_archive',
   'dormant_recipients',

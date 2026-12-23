@@ -178,6 +178,8 @@ export const PLATFORM_WRITE_FORBIDDEN_TABLES: readonly string[] = [
   'seller_sequences',
   // F4.4a (R44): kısmi onay değişiklikleri; platform yalnız okur.
   'order_item_changes',
+  // F4.7 (R53): sipariş belgeleri; platform yalnız okur.
+  'documents',
   'ledger_entries',
   'payments',
   'price_lists',

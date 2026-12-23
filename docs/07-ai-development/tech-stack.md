@@ -269,6 +269,14 @@ Eklenmeyenler: `@testing-library/react-native`, `jest-expo` (listede yok; mantı
 
 Eklenmeyenler: `semver` (listede yok; `X.Y.Z` için `packages/shared/src/version.ts`), `expo-device` (Expo Go tespiti `expo-constants` `executionEnvironment` ile).
 
+## 7.14 Kurulu sürümler (F4.7, 2026-12-23)
+
+| Paket / araç | Kurulu sürüm | Not |
+| --- | --- | --- |
+| `pdfkit` | 0.21.0 | api (`modules/documents/order-document.renderer.ts`, sipariş belgesi PDF; listedeki "PDF üretimi"). Yazı tipi Noto Sans Regular/Bold `apps/api/assets/fonts/` (SIL OFL 1.1, `OFL.txt` yanında) |
+| `@types/pdfkit` | 0.17.7 | api (dev); `pdfkit` kendi tipini getirmez. **Kullanıcı onayı K2 = A, 2026-12-23** |
+| `pdfjs-dist` | 6.5.438 | api (dev; yalnız `test/pdf-text.ts`, PDF metin çıkarımıyla AC testleri: dil, Kiril/Azerbaycan harfi, sayfa numarası). Üretim kodunda kullanılmaz. **Kullanıcı onayı K2 = A, 2026-12-23** |
+
 ## 8. Kullanılmayacak teknolojiler
 
 | Kullanılmaz | Yerine | Neden |

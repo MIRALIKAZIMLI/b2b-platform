@@ -10,13 +10,14 @@ import { SearchModule } from './infrastructure/search';
 import { StorageModule } from './infrastructure/storage';
 import { CatalogWorkerModule } from './modules/catalog';
 import { DirectoryWorkerModule } from './modules/directory';
+import { DocumentsWorkerModule } from './modules/documents';
 import { ImportsWorkerModule } from './modules/imports';
 import { NotificationsWorkerModule } from './modules/notifications';
 
 // Worker giriş noktasının modülü: outbox dağıtıcısı (F1.2b). Kuyruk tüketicileri: access (F1.8b),
 // notifications (F1.11; push sağlayıcısı PUSH_PROVIDER ile), directory (F2.11a; Meilisearch),
 // connections (F2.16; istek süre dolumu zamanlanmış işi), catalog (F3.4a; görsel küçültme, depo
-// STORAGE_PROVIDER ile), imports (F3.5a; Excel doğrulama ve önizleme süre dolumu).
+// STORAGE_PROVIDER ile), imports (F3.5a; Excel doğrulama ve önizleme süre dolumu), documents (F4.7; sipariş belgesi PDF).
 // Ayarların Redis istemcisi (RedisModule) ile BullMQ bağlantısı ayrıdır (Müfettiş notu b).
 @Module({})
 export class WorkerModule {
@@ -41,6 +42,7 @@ export class WorkerModule {
         StorageModule.forRoot(env),
         CatalogWorkerModule,
         ImportsWorkerModule,
+        DocumentsWorkerModule,
       ],
     };
   }

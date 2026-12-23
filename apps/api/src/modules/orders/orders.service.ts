@@ -249,6 +249,14 @@ export class OrdersService {
       await this.transitionTx(tx, order, 'approved', tenant.userId, now);
       const outcome = changes.length === 0 ? 'full' : 'partial';
       await this.notifyDecisionTx(tx, order, 'order.approved', { outcome });
+      // F4.7 V16: belge sipariş dilinde önceden üretilir (worker, satıcı bağlamı, onaylayan adına).
+      await this.outbox.write(tx, {
+        type: 'order.document_prerender',
+        aggregateType: 'order',
+        aggregateId: order.id,
+        businessIds: [order.sellerId],
+        payload: { orderId: order.id, userId: tenant.userId },
+      });
       return {
         id: order.id,
         number: order.number,
