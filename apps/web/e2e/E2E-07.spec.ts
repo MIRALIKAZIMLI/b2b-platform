@@ -179,8 +179,10 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok y
   await expect(buyerPage.getByTestId('order-changed')).toBeVisible();
   await expect(buyerPage.getByTestId('order-item-reason')).toContainText('Stokda azdır');
   await expect(buyerPage.getByTestId('order-item-qty')).toContainText('3');
-  // Hazırlanan siparişte perakendecinin iptal düğmesi yok; yalnız F4.7 "Sənəd (PDF)".
-  await expect(buyerPage.getByTestId('order-actions').getByRole('button')).toHaveCount(1);
+  // Hazırlanan siparişte perakendecinin iptal düğmesi yok; yalnız F4.8 "Yenidən sifariş et" ve
+  // F4.7 "Sənəd (PDF)".
+  await expect(buyerPage.getByTestId('order-actions').getByRole('button')).toHaveCount(2);
+  await expect(buyerPage.getByTestId('order-reorder')).toBeVisible();
   await expect(buyerPage.getByTestId('order-document')).toBeVisible();
   await shot(buyerPage, '6-perakendeci-degisen-siparis-az');
   await buyerPage.goto('/az/buyer/orders');
