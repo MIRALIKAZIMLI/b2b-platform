@@ -260,6 +260,10 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION "connection_cancel_assert_caller"(uuid, text) FROM PUBLIC;
 --> statement-breakpoint
+-- Yalnız denetim yapar (taraf ya da platform arşivi değilse hata); diğer DEFINER'lar gibi app_user'a açık
+-- (security-definer bekçi testi D6), dönen satır çağıranın zaten görebildiği bağlantıdır.
+GRANT EXECUTE ON FUNCTION "connection_cancel_assert_caller"(uuid, text) TO app_user;
+--> statement-breakpoint
 -- 5) US-025 AC3: iptal edilen bağlantının `submitted` siparişleri `cancelled` (aktör `system`, not
 --    yok: bağlantı gerekçesi karşı tarafa sızmaz). Kimlikler uygulamadan (UUIDv7, `IdGenerator`):
 --    `p_order_ids[i]` için geçmiş kimliği `p_history_ids[i]`. Listede olup artık `submitted` olmayan
