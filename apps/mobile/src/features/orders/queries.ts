@@ -13,7 +13,9 @@ import {
   type OrderFilters,
   prepareOrder,
   rejectOrder,
+  reorderOrder,
 } from './api';
+import { CART_KEY } from '../cart/queries';
 
 export const ORDERS_KEY = ['orders'] as const;
 
@@ -71,4 +73,15 @@ export function useOrderDecisions(businessId: string | undefined, id: string) {
     onSettled: refresh,
   });
   return { approve, reject, prepare, cancel };
+}
+
+/** F4.8: tekrar sipariş; bitince sepet önbelleği yenilenir. */
+export function useReorder(businessId: string | undefined, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => reorderOrder(mobileApi().client, businessId ?? '', id),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: CART_KEY });
+    },
+  });
 }

@@ -540,7 +540,7 @@ Onayımı bekle.
 - **Dosyalar:** `m/documents/*` (`documents`), `jobs/render-order-document.job.ts` (pdfkit + Noto Sans), `POST /api/v1/orders/{id}/document`, `GET /api/v1/documents/{id}`.
 - **Kabul:** US-044 AC1–AC3; az/ru/tr karakterleri doğru (ə, ş, ç, Kiril); NFR-16.
 - **Test:** Entegrasyon (PDF metin çıkarımıyla doğrulama).
-- **Durum:** 🔄 PR açık (kart [docs/tasks/F4.7.md](../tasks/F4.7.md)).
+- **Durum:** ✅ #119 (kart [docs/tasks/F4.7.md](../tasks/F4.7.md)).
 
 ### F4.8 — Tekrar sipariş
 
@@ -548,6 +548,7 @@ Onayımı bekle.
 - **Dosyalar:** `POST /api/v1/orders/{id}/reorder`.
 - **Kabul:** US-045 AC1.
 - **Test:** Entegrasyon.
+- **Durum:** 🔄 PR açık #120 (kart [docs/tasks/F4.8.md](../tasks/F4.8.md); migration yok; uç `cart` modülünde).
 
 ---
 

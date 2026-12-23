@@ -27,6 +27,7 @@ import {
   orderDocumentVisible,
   orderLineState,
   pickLocalizedText,
+  reorderVisible,
 } from '@b2b/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -47,6 +48,7 @@ import { useUnits } from '../inventory/queries';
 import { useShell } from '../shell/use-shell';
 import type { Order } from './api';
 import { OrderDocumentButton } from './document-button';
+import { ReorderButton } from './reorder-button';
 import {
   ApproveSheet,
   ChangedBanner,
@@ -164,6 +166,7 @@ function LoadedOrder({
   const actions = orderActions(side, order.status, permissions);
   const canCancel = orderCancelAllowed(side, order.status, permissions);
   const canDocument = orderDocumentVisible(order.status, permissions);
+  const canReorder = reorderVisible(side, permissions);
   const { approve, reject, prepare, cancel } = useOrderDecisions(businessId, order.id);
   const [cancelling, setCancelling] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -229,7 +232,12 @@ function LoadedOrder({
             </Text>
           </View>
 
-          {(actions.approve || actions.reject || actions.prepare || canCancel || canDocument) &&
+          {(actions.approve ||
+            actions.reject ||
+            actions.prepare ||
+            canCancel ||
+            canDocument ||
+            canReorder) &&
             !editing && (
               <View style={styles.actions} testID="order-actions">
                 {actions.approve && (
@@ -277,6 +285,7 @@ function LoadedOrder({
                     testID="order-prepare"
                   />
                 )}
+                {canReorder && <ReorderButton businessId={businessId} orderId={order.id} />}
                 {canDocument && <OrderDocumentButton businessId={businessId} orderId={order.id} />}
                 {canCancel && (
                   <Secondary

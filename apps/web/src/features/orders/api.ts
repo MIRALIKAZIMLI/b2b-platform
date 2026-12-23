@@ -1,6 +1,6 @@
 'use client';
 // Siparişler (F4.6b; openapi `GET /api/v1/orders`, `GET /api/v1/orders/{id}` (F4.6a), `POST
-// /api/v1/orders/{id}/approve | reject | prepare` (F4.4a), `cancel` (F4.5)). Yalnız `packages/api-client`.
+// /api/v1/orders/{id}/approve | reject | prepare` (F4.4a), `cancel` (F4.5), `reorder` (F4.8)). Yalnız `packages/api-client`.
 // Onay `Idempotency-Key` ister: her tıklamada yeni (çift tıklama düğme kilidiyle önlenir, R55; hata
 // sonrası düzeltilmiş gövde aynı anahtarla gitmesin). Karar sonrası liste ve detay sunucudan yenilenir.
 import type { components } from '@b2b/api-client';
@@ -12,6 +12,7 @@ import {
 } from '@b2b/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { webApi } from '../../lib/session';
+import { CART_KEY } from '../cart/api';
 import { ApiError } from '../admin-sellers/api';
 
 export type OrderSummary = components['schemas']['OrderSummary'];
@@ -19,6 +20,7 @@ export type OrderList = components['schemas']['OrderList'];
 export type Order = components['schemas']['Order'];
 export type OrderItem = Order['items'][number];
 export type OrderDecision = components['schemas']['OrderDecisionResult'];
+export type ReorderResult = components['schemas']['ReorderResult'];
 
 export const ORDERS_KEY = ['orders'] as const;
 
@@ -207,4 +209,22 @@ export async function fetchDocument(
   });
   if (data === undefined) throw new ApiError(error, response.status);
   return data;
+}
+
+/**
+ * F4.8 (US-045 AC1): siparişin kalemlerini şubesinin sepetine yazar; sepet önbelleği yenilenir.
+ * Idempotency-Key gerekmez (K2 = A: ikinci çağrı aynı sonuç).
+ */
+export function useReorder(businessId: string | undefined, id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<ReorderResult> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/reorder', {
+        params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id } },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: CART_KEY }),
+  });
 }

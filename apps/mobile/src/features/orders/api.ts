@@ -1,5 +1,5 @@
 // Siparişler — mobil (F4.6c; openapi `GET /api/v1/orders`, `GET /api/v1/orders/{id}` (F4.6a),
-// `POST /api/v1/orders/{id}/approve | reject | prepare` (F4.4a), `cancel` (F4.5); web F4.6b `api.ts` karşılığı).
+// `POST /api/v1/orders/{id}/approve | reject | prepare` (F4.4a), `cancel` (F4.5), `reorder` (F4.8); web F4.6b `api.ts` karşılığı).
 // Saf: istemci parametreyle gelir (test edilebilir, expo yok). Yalnız `packages/api-client`.
 // İstemciden fiyat, tutar veya durum gönderilmez; onay gövdesi yalnız miktar / gerekçe / lot.
 import type { ApiClient, components } from '@b2b/api-client';
@@ -10,6 +10,7 @@ export type OrderList = components['schemas']['OrderList'];
 export type Order = components['schemas']['Order'];
 export type OrderItem = Order['items'][number];
 export type OrderDecision = components['schemas']['OrderDecisionResult'];
+export type ReorderResult = components['schemas']['ReorderResult'];
 
 /** API hata gövdesinden `code`, `details` ve HTTP durumu (onay hatası satıra iner). */
 export class OrderError extends Error {
@@ -178,6 +179,19 @@ export async function fetchDocument(
   id: string,
 ): Promise<DocumentRef> {
   const { data, error, response } = await client.GET('/api/v1/documents/{id}', {
+    params: { header: header(businessId), path: { id } },
+  });
+  if (data === undefined) throw new OrderError(error, response.status);
+  return data;
+}
+
+/** F4.8 (US-045 AC1): siparişin kalemlerini şubesinin sepetine yazar (Idempotency-Key gerekmez). */
+export async function reorderOrder(
+  client: ApiClient,
+  businessId: string,
+  id: string,
+): Promise<ReorderResult> {
+  const { data, error, response } = await client.POST('/api/v1/orders/{id}/reorder', {
     params: { header: header(businessId), path: { id } },
   });
   if (data === undefined) throw new OrderError(error, response.status);

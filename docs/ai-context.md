@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-23 (F4.7 sipariş belgesi PDF).
+Son güncelleme: 2026-12-23 (F4.8 tekrar sipariş).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F3 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -51,13 +51,13 @@ Son güncelleme: 2026-12-23 (F4.7 sipariş belgesi PDF).
 | F3.10–F3.15 | #89–#104 | stok modları 0–1 ve miktarlı stok + hareketler + depo ekranları + Excel stok; perakendeci ürün listesi + `q` araması + web/mobil ekran; barkod; favoriler; şube fiyatı/indirimi; F3 temizlik |
 
 | F4.1–F4.2 | #106–#108, #111–#112 | şube sepeti API + web + mobil (0048); şube onayı `cart_approvals` (0050), gönder/onayla/geri gönder ekranları, E2E-06 |
-| F4.3a | #109 | sipariş çekirdeği: `orders`, `order_items`, `order_status_history` (P, guard, yalnız alıcı ekler; UPDATE F4.4a), `seller_sequences` (`order_next_number`, `YYYY-NNNNNN`) (0049); `OrderStateMachine` (tam tablo + taraf); `POST /cart/submit` tek işlemde bölünme; `order.submitted` bildirimi |
-| F4.4a | #113 | `/orders/{id}/approve|reject|prepare`; `order_item_changes`, `fulfillment_warehouse_id` (0051); `StockService.reserveTx/releaseTx/shipTx` (varsayılan depo, yetmezse `409 STOCK_INSUFFICIENT`); K1 = A en az miktar denetlenmez |
+| F4.3a, F4.4a | #109, #113 | sipariş çekirdeği (`orders`, `order_items`, geçmiş, `seller_sequences`; 0049), `OrderStateMachine`, `POST /cart/submit` bölünmesi; toptancı onay/red/hazırlık + stok `reserve/release/ship` (0051) |
 | F4.6a | #114 | `GET /orders`, `/orders/{id}` (`orderScope`; `mine` = gönderen); DEFINER `order_party_names`, `buyer_visible_products` + `p_purchased_branch` (0052); K1 = A Depo Sorumlusu `orders.view` (warehouse) |
 | F4.6b | #115 | web `/{seller,buyer}/orders` (+ `[id]`): liste, detay, onay/kısmi onay/red/hazırlık; kararlar `@b2b/shared` `order-view.ts`; E2E-07 kısmi onay |
 | F4.6c | #116 | mobil `/orders` (+ `[id]`, iki alanda tek adres, taraf işletme yeteneğinden): aynı kararlar + `order-state.ts`; tarih süzgeci mobilde yok |
 | F4.5 | #117 | `POST /orders/{id}/cancel` (gerekçe zorunlu; alıcı `submitted` `orders.cancel_own`, satıcı `approved`/`preparing` `orders.cancel` + stok `release`); bağlantı iptali kancaları (sepet temizliği, `submitted` → `cancelled` system); stok hareketi sipariş durumu bekçisi (0053); K1 = A karşı tarafa bildirim |
-| F4.7 | — | `POST /orders/{id}/document` (202/200) + `GET /documents/{id}`; `documents` (P, guard, içerik SHA-256 ile yeniden kullanım; DEFINER `document_file_ref`, `document_order_parties`) (0054); `documents` kuyruğu (pdfkit, yeniden deneme `documents.render_retry_delays_seconds`, onayda önden üretim); dosya amacı `order_document` (yükleme akışında yok); K1 = A yalnız `documents.generate` |
+| F4.7 | #119 | `POST /orders/{id}/document` (202/200) + `GET /documents/{id}`; `documents` (P, guard, içerik SHA-256 ile yeniden kullanım; DEFINER `document_file_ref`, `document_order_parties`) (0054); `documents` kuyruğu (pdfkit, yeniden deneme `documents.render_retry_delays_seconds`, onayda önden üretim); dosya amacı `order_document` (yükleme akışında yok); K1 = A yalnız `documents.generate` |
+| F4.8 | — | `POST /orders/{id}/reorder` (`cart` modülü, `cart.edit` + sipariş `orders.view` kapsamında; migration yok): siparişin şubesinin sepetine sepet kurallarıyla; K1 = A `qty_ordered`, K2 = A sepette büyük olan kalır (Idempotency-Key yok), K3 = A her durum; gerekçeler `not_available`/`out_of_stock`/`no_price`/`cart_limit`; `@b2b/shared` `reorder.ts` |
 
 Son migration `0054`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.8).
 

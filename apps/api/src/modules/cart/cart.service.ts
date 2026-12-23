@@ -15,6 +15,9 @@
 //   `pending_approval` olur (`202`), onaylayıcılara bildirim; şube admini düzeltip onaylar (aynı
 //   bölünme) veya notla geri gönderir. Kullanıcı kararı K1 = A: o şubede `cart.approve` yetkisi
 //   olan kişinin gönderdiği sepet onaya düşmez. K2: onay bekleyen sepete yalnız onaylayıcı yazar.
+// - F4.8 tekrar sipariş (US-045 AC1): siparişin satırları siparişin şubesinin sepetine aynı
+//   görünürlük / stok / fiyat kuralıyla; K1 = A istenen miktar, K2 = A sepette büyük olan kalır,
+//   K3 = A her durumdaki sipariş.
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type CartGroupView,
@@ -27,6 +30,9 @@ import {
   type CartSubmit,
   type CartView,
   cartQtyText,
+  type ReorderAddedLine,
+  type ReorderResultView,
+  type ReorderSkippedLine,
   pickLocalizedText,
   type ResolvedPriceView,
   roundCartQty,
@@ -46,7 +52,7 @@ import type { TenantContext } from '../../core/tenant-context';
 import { requireVoen, requiresBranchApproval } from '../businesses';
 import { BROWSE_PRICE_PORT, type BrowsePricePort } from '../catalog';
 import { I18nService } from '../i18n';
-import { type OrderDraft, OrdersService } from '../orders';
+import { type OrderDraft, OrdersService, OrderViewsService } from '../orders';
 import { SettingsService } from '../settings';
 import { add, fromDecimalString, type Money, ZERO } from '../../core/money';
 import {
@@ -200,6 +206,7 @@ export class CartService {
     @Inject(IdGenerator) private readonly ids: IdGenerator,
     @Inject(OrdersService) private readonly orders: OrdersService,
     @Inject(OutboxWriter) private readonly outbox: OutboxWriter,
+    @Inject(OrderViewsService) private readonly orderViews: OrderViewsService,
   ) {}
 
   async get(
@@ -269,6 +276,182 @@ export class CartService {
     });
     const lang = await this.i18n.language(acceptLanguage);
     return this.view(body.branchId, loaded.loaded, lang, mark, loaded.approval);
+  }
+
+  /**
+   * `POST /api/v1/orders/{id}/reorder` (F4.8, US-045 AC1). Tek `withTenantTx`; sepet `FOR UPDATE`.
+   * Sipariş `orders.view` kapsamında görünmeli, `cart.edit` siparişin şubesini kapsamalı (aksi
+   * `404`, R50). Pasif şube `409 BRANCH_INACTIVE`; onay bekleyen sepet herkese `409 CART_NOT_OPEN`
+   * (plan T3). Satır başına `writeItemTx` ile aynı kural (R42): görünmez / bağlantı yok
+   * `not_available`, stok engeli `out_of_stock`, fiyat yok `no_price` (S1 = B), yeni satır sınırı
+   * aşarsa `cart_limit`. K1 = A miktar `qty_ordered`, bugünkü en az miktar / kata yuvarlanır; K2 = A
+   * sepette büyük miktar varsa korunur (`kept`; ikinci çağrı aynı sonuç). Fiyat sepete yazılmaz
+   * (yalnız son görülen birim fiyat).
+   */
+  async reorder(
+    tenant: TenantContext,
+    orderId: string,
+    acceptLanguage: string | undefined,
+  ): Promise<ReorderResultView> {
+    const now = this.clock.now();
+    const maxItems = await this.settings.get('cart.max_items');
+    const lang = await this.i18n.language(acceptLanguage);
+    return await withTenantTx(tenant, async (tx) => {
+      const source = await this.orderViews.reorderSourceTx(tx, tenant, orderId);
+      if (source === undefined) throw new DomainError('NOT_FOUND');
+      const branchId = source.branchId;
+      await this.assertBranchTx(tx, tenant, branchId, 'write');
+      const cart = await this.repository.lockOrCreateCartTx(tx, {
+        id: this.ids.next(),
+        buyerId: tenant.businessId,
+        branchId,
+        now,
+      });
+      if (cart.status !== 'open') throw new DomainError('CART_NOT_OPEN');
+
+      // Aynı ambalaj siparişte birden çok satırdaysa miktarlar toplanır (ilk satırın sırası).
+      const lines = new Map<string, { qty: Decimal; name: Record<string, string> }>();
+      for (const line of source.lines) {
+        const seen = lines.get(line.packagingId);
+        if (seen === undefined) {
+          lines.set(line.packagingId, {
+            qty: new Decimal(line.qtyOrdered),
+            name: line.nameSnapshot,
+          });
+        } else {
+          seen.qty = seen.qty.plus(line.qtyOrdered);
+        }
+      }
+      const ids = [...lines.keys()];
+      const packagings = await this.repository.packagingsTx(tx, ids);
+      const sellers = await this.repository.sellersTx(tx, [
+        ...new Set([...packagings.values()].map((pk) => pk.sellerId)),
+      ]);
+      const existing = new Map(
+        (await this.repository.itemsTx(tx, cart.id)).map((item) => [item.packagingId, item.qty]),
+      );
+
+      const skipped: ReorderSkippedLine[] = [];
+      const candidates: {
+        packagingId: string;
+        seller: CartSellerRow;
+        name: string;
+        qty: string;
+        rounded: boolean;
+        kept: boolean;
+      }[] = [];
+      for (const [packagingId, line] of lines) {
+        const pk = packagings.get(packagingId);
+        const seller = pk === undefined ? undefined : sellers.get(pk.sellerId);
+        const name =
+          pickLocalizedText(pk?.isVisible === true ? pk.name : line.name, lang) ??
+          pickLocalizedText(line.name, lang) ??
+          '';
+        if (
+          pk === undefined ||
+          !pk.isVisible ||
+          pk.minOrderQty === null ||
+          pk.orderMultiple === null ||
+          pk.baseQty === null ||
+          seller?.connectionActive !== true
+        ) {
+          skipped.push({ packagingId, name, reason: 'not_available' });
+          continue;
+        }
+        if (stockBlocked(seller, pk)) {
+          skipped.push({ packagingId, name, reason: 'out_of_stock' });
+          continue;
+        }
+        const { qty, rounded } = roundCartQty(cartQtyText(line.qty.toFixed()), {
+          minOrderQty: pk.minOrderQty,
+          orderMultiple: pk.orderMultiple,
+        });
+        const current = existing.get(packagingId);
+        const kept = current !== undefined && new Decimal(current).greaterThanOrEqualTo(qty);
+        candidates.push({
+          packagingId,
+          seller,
+          name,
+          qty: kept ? cartQtyText(current) : qty,
+          rounded,
+          kept,
+        });
+      }
+
+      const prices = await this.pricesForTx(tx, candidates, branchId, now);
+      const added: ReorderAddedLine[] = [];
+      let count = existing.size;
+      for (const line of candidates) {
+        const price = prices.get(line.packagingId) ?? NO_PRICE;
+        if (price.finalUnitPrice === null) {
+          skipped.push({ packagingId: line.packagingId, name: line.name, reason: 'no_price' });
+          continue;
+        }
+        if (!existing.has(line.packagingId)) {
+          if (count >= maxItems) {
+            skipped.push({ packagingId: line.packagingId, name: line.name, reason: 'cart_limit' });
+            continue;
+          }
+          count += 1;
+        }
+        if (!line.kept) {
+          await this.repository.upsertItemTx(tx, {
+            id: this.ids.next(),
+            cartId: cart.id,
+            buyerId: tenant.businessId,
+            sellerId: line.seller.sellerId,
+            packagingId: line.packagingId,
+            qty: line.qty,
+            lastSeenUnitPrice: price.finalUnitPrice.amount,
+            userId: tenant.userId,
+            now,
+          });
+        }
+        added.push({
+          packagingId: line.packagingId,
+          name: line.name,
+          qty: line.qty,
+          rounded: line.rounded && !line.kept,
+          kept: line.kept,
+        });
+      }
+      if (added.some((line) => !line.kept)) await this.repository.touchCartTx(tx, cart.id, now);
+      const position = new Map(ids.map((id, index) => [id, index]));
+      skipped.sort(
+        (a, b) => (position.get(a.packagingId) ?? 0) - (position.get(b.packagingId) ?? 0),
+      );
+      return { branchId, added, skipped };
+    });
+  }
+
+  /** Satıcı başına para birimiyle toplu fiyat (satır miktarıyla, kademe V3). */
+  private async pricesForTx(
+    tx: Tx,
+    lines: readonly { packagingId: string; seller: CartSellerRow; qty: string }[],
+    branchId: string,
+    now: Date,
+  ): Promise<Map<string, ResolvedPriceView>> {
+    const currency = new Map<string, string>();
+    for (const { seller } of lines) {
+      if (seller.currencyCode !== null) currency.set(seller.sellerId, seller.currencyCode);
+    }
+    const requests = lines.map((line) => ({
+      packagingId: line.packagingId,
+      sellerId: line.seller.sellerId,
+      qty: line.qty,
+    }));
+    const prices = new Map<string, ResolvedPriceView>();
+    for (let start = 0; start < requests.length; start += PRICE_BATCH) {
+      const batch = await this.prices.buyerPricesTx(
+        tx,
+        requests.slice(start, start + PRICE_BATCH),
+        currency,
+        now,
+        branchId,
+      );
+      for (const [id, price] of batch) prices.set(id, price);
+    }
+    return prices;
   }
 
   /**

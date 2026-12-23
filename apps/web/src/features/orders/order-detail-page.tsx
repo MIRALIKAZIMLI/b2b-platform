@@ -28,6 +28,7 @@ import {
   orderLineState,
   orderSide,
   pickLocalizedText,
+  reorderVisible,
 } from '@b2b/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -59,6 +60,7 @@ import {
 } from './order-parts';
 import type { OrderSide } from './orders-page';
 import { OrderDocumentButton } from './document-button';
+import { ReorderButton } from './reorder-button';
 import { OrderStatusBadge } from './status-badge';
 
 export function OrderDetailPage({ side, id }: { side: OrderSide; id: string }) {
@@ -153,6 +155,7 @@ function LoadedOrder({
   const actions = orderActions(side, order.status, permissions);
   const canCancel = orderCancelAllowed(side, order.status, permissions);
   const canDocument = orderDocumentVisible(order.status, permissions);
+  const canReorder = reorderVisible(side, permissions);
   const cancel = useCancelOrder(businessId, order.id);
   const [cancelling, setCancelling] = useState(false);
   const approve = useApproveOrder(businessId, order.id);
@@ -223,12 +226,18 @@ function LoadedOrder({
             <span className="tabular-nums">{formatAt(order.submittedAt)}</span>
           </p>
         </div>
-        {(actions.approve || actions.reject || actions.prepare || canCancel || canDocument) &&
+        {(actions.approve ||
+          actions.reject ||
+          actions.prepare ||
+          canCancel ||
+          canDocument ||
+          canReorder) &&
           !editing && (
             <div
               className="flex flex-col gap-2 sm:flex-row sm:items-start"
               data-testid="order-actions"
             >
+              {canReorder && <ReorderButton businessId={businessId} orderId={order.id} />}
               {canDocument && <OrderDocumentButton businessId={businessId} orderId={order.id} />}
               {canCancel && (
                 <Button
