@@ -9900,7 +9900,7 @@ export interface components {
             id: string;
             number: string;
             /** @enum {string} */
-            status: "approved" | "rejected" | "preparing";
+            status: "approved" | "rejected" | "preparing" | "cancelled";
             currency: components["schemas"]["CurrencyCode"];
             subtotal: components["schemas"]["Decimal"];
             discountTotal: components["schemas"]["Decimal"];

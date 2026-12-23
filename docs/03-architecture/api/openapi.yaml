@@ -5765,7 +5765,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         number: { type: string }
-        status: { type: string, enum: [approved, rejected, preparing] }
+        status: { type: string, enum: [approved, rejected, preparing, cancelled] }
         currency: { $ref: '#/components/schemas/CurrencyCode' }
         subtotal: { $ref: '#/components/schemas/Decimal' }
         discountTotal: { $ref: '#/components/schemas/Decimal' }
