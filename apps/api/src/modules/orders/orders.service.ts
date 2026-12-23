@@ -13,6 +13,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   OPEN_ORDER_STATUSES,
   type OrderApprove,
+  type OrderCancel,
   type OrderDecisionView,
   type OrderReject,
   type StockInsufficientLine,
@@ -29,9 +30,11 @@ import { SellerSetupRepository } from '../businesses';
 import { StockService } from '../inventory';
 import { OrderStateMachine } from './order.state-machine';
 import type { CreatedOrder, OrderCreationContext, OrderDraft } from './order-draft';
+import { orderSide } from './order-scope';
 import { orderTotals } from './order-totals';
 import {
   type ApprovalItemRow,
+  type CancelOrderRow,
   type DecisionOrderRow,
   type ItemChangeWrite,
   OrdersRepository,
@@ -300,6 +303,68 @@ export class OrdersService {
     });
   }
 
+  /**
+   * `POST /orders/{id}/cancel` (F4.5; state-machines §3; R44, R48). Taraf üyeliğin yeteneğinden:
+   * perakendeci `orders.cancel_own` ile `submitted` siparişi (`branch` kapsamı yalnız kendi şubesi;
+   * T2), toptancı `orders.cancel` ile `approved` / `preparing` siparişi iptal eder; başka durum
+   * `409 INVALID_STATE_TRANSITION`. Toptancı iptalinde miktarlı rezervasyon siparişin kendi
+   * hareketlerinden geri bırakılır (S3/S6: depo tahmin edilmez; mod sonradan değişmiş olsa da).
+   * Gerekçe durum geçmişinin notu (T1, iki tarafa görünür). Bildirim K1 = A (karşı taraf).
+   * Salt-okunur abonelik iptali engellemez (red ve hazırlık gibi).
+   */
+  async cancel(
+    tenant: TenantContext,
+    orderId: string,
+    body: OrderCancel,
+  ): Promise<OrderDecisionView> {
+    const now = this.clock.now();
+    const side = orderSide(tenant);
+    return await withTenantTx(tenant, async (tx) => {
+      const order = await this.repository.lockPartyOrderTx(tx, side, tenant.businessId, orderId);
+      if (order === undefined || !cancelScopeCovers(tenant, side, order)) {
+        throw new DomainError('NOT_FOUND');
+      }
+      OrderStateMachine.assertTransition(order.status, 'cancelled', side);
+      if (side === 'seller') {
+        // Güncellemeden önce: hareket bekçisi `release`'i yalnız approved/preparing siparişte kabul eder.
+        await this.stock.releaseTx(tx, {
+          sellerId: order.sellerId,
+          orderId,
+          userId: tenant.userId,
+          now,
+        });
+      }
+      await this.repository.cancelTx(tx, orderId, now);
+      await this.repository.insertHistoryTx(tx, {
+        id: this.ids.next(),
+        orderId,
+        sellerId: order.sellerId,
+        buyerId: order.buyerId,
+        from: order.status,
+        to: 'cancelled',
+        actorUserId: tenant.userId,
+        note: body.reason,
+        now,
+      });
+      for (const userId of await this.repository.cancelRecipientsTx(tx, orderId)) {
+        await this.outbox.write(tx, {
+          type: 'order.cancelled',
+          aggregateType: 'order',
+          aggregateId: orderId,
+          businessIds: [order.sellerId, order.buyerId],
+          payload: {
+            orderId,
+            sellerId: order.sellerId,
+            buyerId: order.buyerId,
+            userId,
+            by: side,
+          },
+        });
+      }
+      return decisionView(order, 'cancelled');
+    });
+  }
+
   private async lockedOrderTx(
     tx: Tx,
     sellerId: string,
@@ -406,9 +471,24 @@ export function decideLines(items: readonly ApprovalItemRow[], body: OrderApprov
   return decided;
 }
 
+/**
+ * F4.5 kapsam (T2): toptancıda `orders.cancel` yalnız `all`; perakendecide `orders.cancel_own`
+ * `all` her şube, `branch` yalnız üyenin şubesi (şubesi boşsa hiçbiri). Kapsam dışı `404`.
+ */
+function cancelScopeCovers(
+  tenant: TenantContext,
+  side: 'seller' | 'buyer',
+  order: CancelOrderRow,
+): boolean {
+  if (side === 'seller') return tenant.permissions.get('orders.cancel') === 'all';
+  const scope = tenant.permissions.get('orders.cancel_own');
+  if (scope === 'all') return true;
+  return scope === 'branch' && tenant.branchId !== null && tenant.branchId === order.branchId;
+}
+
 function decisionView(
   order: DecisionOrderRow,
-  status: 'rejected' | 'preparing',
+  status: 'rejected' | 'preparing' | 'cancelled',
 ): OrderDecisionView {
   return {
     id: order.id,

@@ -425,12 +425,39 @@ export function ApproveDialog({
 
 // ---------------------------------------------------------------- red penceresi
 
-export function RejectDialog({
+export function RejectDialog(props: {
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+}) {
+  return <ReasonDialog kind="reject" {...props} />;
+}
+
+/** F4.5: iptal gerekçesi penceresi (metin tarafa göre: perakendeci / toptancı). */
+export function CancelDialog({
+  side,
+  ...props
+}: {
+  side: 'seller' | 'buyer';
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+}) {
+  return <ReasonDialog kind="cancel" bodyKey={`cancel.body_${side}`} {...props} />;
+}
+
+function ReasonDialog({
+  kind,
+  bodyKey,
   busy,
   error,
   onClose,
   onConfirm,
 }: {
+  kind: 'reject' | 'cancel';
+  bodyKey?: 'cancel.body_seller' | 'cancel.body_buyer';
   busy: boolean;
   error: string | null;
   onClose: () => void;
@@ -439,25 +466,21 @@ export function RejectDialog({
   const t = useTranslations('orders');
   const [reason, setReason] = useState('');
   const empty = reason.trim() === '';
+  const id = `order-${kind}`;
   return (
-    <Dialog
-      labelledBy="order-reject-title"
-      describedBy="order-reject-body"
-      onClose={onClose}
-      tone="danger"
-    >
+    <Dialog labelledBy={`${id}-title`} describedBy={`${id}-body`} onClose={onClose} tone="danger">
       <div className="space-y-5">
         <div className="space-y-1">
-          <h2 id="order-reject-title" className="text-lg font-semibold text-slate-900">
-            {t('reject.title')}
+          <h2 id={`${id}-title`} className="text-lg font-semibold text-slate-900">
+            {t(`${kind}.title`)}
           </h2>
-          <p id="order-reject-body" className="text-sm text-slate-500">
-            {t('reject.body')}
+          <p id={`${id}-body`} className="text-sm text-slate-500">
+            {t(bodyKey ?? 'reject.body')}
           </p>
         </div>
-        <Field id="order-reject-reason" label={t('reject.reason')} error={error ?? undefined}>
+        <Field id={`${id}-reason`} label={t(`${kind}.reason`)} error={error ?? undefined}>
           <TextArea
-            id="order-reject-reason"
+            id={`${id}-reason`}
             data-autofocus
             rows={4}
             maxLength={500}
@@ -469,7 +492,7 @@ export function RejectDialog({
         </Field>
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            {t('reject.cancel')}
+            {t(kind === 'reject' ? 'reject.cancel' : 'cancel.close')}
           </Button>
           <Button
             variant="danger"
@@ -478,7 +501,7 @@ export function RejectDialog({
               onConfirm(reason);
             }}
           >
-            {busy ? t('busy') : t('reject.confirm')}
+            {busy ? t('busy') : t(`${kind}.confirm`)}
           </Button>
         </div>
       </div>

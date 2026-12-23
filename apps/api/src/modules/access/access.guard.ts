@@ -9,7 +9,7 @@ import { DomainError } from '../../core/errors/domain-error';
 import type { RequestUser } from '../../core/request-user';
 import { attachTenant } from '../../core/tenant-context';
 import { TokenService } from '../identity';
-import { TenantContextService } from './tenant-context.service';
+import { assertAnyAllowed, TenantContextService } from './tenant-context.service';
 
 /** Aktif platform rolü (identity TotpRepository uyar). */
 export interface PlatformRolePort {
@@ -55,11 +55,13 @@ export class AccessGuard implements CanActivate {
         return true;
       }
       case 'permission': {
+        const alternatives = rule.alsoAllowed ?? [];
         const { tenant } = await this.tenants.resolve(
           userId,
           request.headers['x-business-id'],
-          rule.code,
+          alternatives.length === 0 ? rule.code : undefined,
         );
+        if (alternatives.length > 0) assertAnyAllowed(tenant, [rule.code, ...alternatives]);
         attachTenant(request, tenant);
         return true;
       }

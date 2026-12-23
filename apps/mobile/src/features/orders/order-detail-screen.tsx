@@ -5,6 +5,8 @@
 //   açılan onay sayfasıyla, geri alınamaz, Mimar kararı #115), "Dəyişərək təsdiqlə" (satırlar
 //   düzenlenebilir olur), sessiz tehlike "Rədd et" (gerekçe sayfası); `approved` → "Hazırlanır".
 //   Düğmeler izin + duruma göre (`orderActions`), yetki sunucuda.
+// - F4.5: en altta sessiz tehlike "Ləğv et" (perakendeci `submitted`, toptancı `approved` /
+//   `preparing`; `orderCancelAllowed`), gerekçe sayfası; gerekçe durum geçmişinde görünür.
 // - Tek sütun kartlar: (red / değişti şeridi) → satırlar → toplamlar → teslim → durum geçmişi.
 // - Değiştirerek onayda her satırın altında miktar (artırılamaz), gerekçe (yalnız değişen satırda),
 //   lot ve son kullanma; hata satırda (`STOCK_INSUFFICIENT` satılabilir miktarla). Altta yapışık
@@ -19,6 +21,7 @@ import {
   formatDateTime,
   initialApproveEdits,
   orderActions,
+  orderCancelAllowed,
   orderLineState,
   pickLocalizedText,
 } from '@b2b/shared';
@@ -47,6 +50,7 @@ import {
   OrderHistoryCard,
   OrderItemsCard,
   OrderTotalsCard,
+  CancelSheet,
   RejectedBanner,
   RejectSheet,
 } from './order-parts';
@@ -152,8 +156,11 @@ function LoadedOrder({
 }) {
   const { t } = useTranslation();
   const shell = useShell();
-  const actions = orderActions(side, order.status, shell.me?.activeBusiness?.permissions ?? []);
-  const { approve, reject, prepare } = useOrderDecisions(businessId, order.id);
+  const permissions = shell.me?.activeBusiness?.permissions ?? [];
+  const actions = orderActions(side, order.status, permissions);
+  const canCancel = orderCancelAllowed(side, order.status, permissions);
+  const { approve, reject, prepare, cancel } = useOrderDecisions(businessId, order.id);
+  const [cancelling, setCancelling] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -163,7 +170,7 @@ function LoadedOrder({
     initialApproveEdits(order.items),
   );
   const check = checkApproveForm(order.items, edits);
-  const busy = approve.isPending || reject.isPending || prepare.isPending;
+  const busy = approve.isPending || reject.isPending || prepare.isPending || cancel.isPending;
   const general = orderActionError(approve.error ?? prepare.error);
   const generalText = general === null ? null : t(general.key, general.params ?? {});
   const changedCount = order.items.filter((item) => {
@@ -217,7 +224,7 @@ function LoadedOrder({
             </Text>
           </View>
 
-          {(actions.approve || actions.reject || actions.prepare) && !editing && (
+          {(actions.approve || actions.reject || actions.prepare || canCancel) && !editing && (
             <View style={styles.actions} testID="order-actions">
               {actions.approve && (
                 <Primary
@@ -262,6 +269,18 @@ function LoadedOrder({
                     prepare.mutate();
                   }}
                   testID="order-prepare"
+                />
+              )}
+              {canCancel && (
+                <Secondary
+                  label={t('orders.actions.cancel')}
+                  tone="danger"
+                  disabled={busy}
+                  onPress={() => {
+                    cancel.reset();
+                    setCancelling(true);
+                  }}
+                  testID="order-cancel"
                 />
               )}
             </View>
@@ -338,6 +357,23 @@ function LoadedOrder({
           }}
           onConfirm={() => {
             submitApprove(undefined);
+          }}
+        />
+      )}
+      {cancelling && (
+        <CancelSheet
+          side={side}
+          busy={cancel.isPending}
+          error={cancel.error === null ? null : t(`errors.${orderErrorCode(cancel.error)}`)}
+          onClose={() => {
+            setCancelling(false);
+          }}
+          onConfirm={(reason) => {
+            cancel.mutate(reason, {
+              onSuccess: () => {
+                setCancelling(false);
+              },
+            });
           }}
         />
       )}

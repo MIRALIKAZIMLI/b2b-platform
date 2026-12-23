@@ -474,4 +474,16 @@ export class CartRepository {
     }
     return result;
   }
+
+  /**
+   * F4.5 (US-025 AC2): DEFINER `connection_cancel_clear_cart`: iptal edilen bağlantının toptancısının
+   * kalemleri perakendecinin bütün şube sepetlerinden silinir; boşalan onay bekleyen sepet `open`
+   * olur (T3). Çift arasında aktif bağlantı varsa 0. Silinen kalem sayısı.
+   */
+  async clearForCancelledConnectionTx(tx: Tx, connectionId: string, now: Date): Promise<number> {
+    const rows = await tx.execute<{ removed: number }>(
+      sql`select connection_cancel_clear_cart(${connectionId}::uuid, ${now.toISOString()}::timestamptz) as removed`,
+    );
+    return rows.rows[0]?.removed ?? 0;
+  }
 }

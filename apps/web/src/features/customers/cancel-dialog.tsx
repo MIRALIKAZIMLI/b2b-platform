@@ -80,7 +80,12 @@ export function CancelDialog({
           className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 text-sm text-slate-600"
         >
           {(
-            ['point_1', side === 'buyer' ? 'point_2_buyer' : 'point_2_seller', 'point_3'] as const
+            [
+              'point_1',
+              side === 'buyer' ? 'point_2_buyer' : 'point_2_seller',
+              'point_orders',
+              'point_3',
+            ] as const
           ).map((point) => (
             <li key={point} className="flex gap-2.5">
               <span

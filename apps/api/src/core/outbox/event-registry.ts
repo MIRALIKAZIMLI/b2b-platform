@@ -101,6 +101,19 @@ export const OUTBOX_EVENTS = {
     queue: 'notifications',
     fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
   },
+  // F4.5 (state-machines §3, kullanıcı kararı K1 = A): sipariş iptal edildi; iptal eden tarafın
+  // karşısındaki her alıcı için bir olay (`by` iptal eden taraf). Bağlantı iptalinin kapattığı
+  // siparişler olay yazmaz (bağlantı bildirimi gider). Gerekçe yüke girmez (ADR-0010 §3).
+  'order.cancelled': {
+    queue: 'notifications',
+    fields: {
+      orderId: 'id',
+      sellerId: 'id',
+      buyerId: 'id',
+      userId: 'id',
+      by: ['buyer', 'seller'],
+    },
+  },
   // F4.2a (US-041 AC1, US-054 "Sepet onaya gönderildi"): onay bekleyen sepet; şubenin her
   // onaylayıcısı (`cart.approve` `all` veya bu şubeye `branch`; gönderen hariç) için bir olay.
   'cart.approval_requested': {

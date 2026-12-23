@@ -1,5 +1,6 @@
 export { OrdersModule } from './orders.module';
 export { OrdersService, type CreateFromCartResult } from './orders.service';
+export { OrdersConnectionCancelledHandler } from './connection-cancelled.handler';
 export { type OrderActor, OrderStateMachine } from './order.state-machine';
 export type {
   CreatedOrder,

@@ -523,6 +523,7 @@ Onayımı bekle.
 - **Dosyalar:** `/api/v1/orders/{id}/cancel`, `ConnectionCancelledHandler` uygulaması (sepet ve `submitted` siparişler).
 - **Kabul:** US-025 AC2–AC4; iptalde stok `release`.
 - **Test:** Entegrasyon + E2E-09.
+- **Durum:** 🔄 PR açık (kart [docs/tasks/F4.5.md](../tasks/F4.5.md)).
 
 ### F4.6 — Sipariş listeleri ve detay
 
@@ -531,7 +532,7 @@ Onayımı bekle.
 - **Kabul:** Filtreler; perakendeci yalnızca kendi şubesini (kapsam `branch`) görür; durum geçmişi görünür.
 - **Test:** Entegrasyon + izolasyon.
 - **Bölündü:** **F4.6a** (liste/detay API + `purchasedBefore` + Depo Sorumlusu `orders.view` (warehouse), kart [docs/tasks/F4.6a.md](../tasks/F4.6a.md)) · F4.6b (web) · F4.6c (mobil).
-- **Durum:** F4.6a ✅ #114 · F4.6b ✅ #115 · F4.6c 🔄 PR açık (kart [docs/tasks/F4.6c.md](../tasks/F4.6c.md)).
+- **Durum:** ✅ #114 · #115 · #116.
 
 ### F4.7 — Sipariş belgesi PDF
 

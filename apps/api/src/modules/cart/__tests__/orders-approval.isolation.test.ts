@@ -139,17 +139,23 @@ describe('F4.4a-ISO toptancı kararı kiracı izolasyonu', () => {
     expect(row?.status).toBe('submitted');
   });
 
-  it('F4.4a-ISO alıcı siparişi ve satırı güncelleyemez (0 satır); satıcı alıcı alanlarını ve fiyatı değiştiremez', async () => {
+  it('F4.4a-ISO alıcı siparişi onaylayamaz (guard 42501), satırı güncelleyemez (0 satır); satıcı alıcı alanlarını ve fiyatı değiştiremez', async () => {
     const { orderId, itemId } = await newOrder();
     const buyerCtx = { businessId: who.buyer.businessId, userId: who.buyer.admin.userId };
     const sellerCtx = { businessId: s.seller.businessId, userId: s.seller.admin.userId };
-    for (const statement of [
-      `update orders set status = 'approved', approved_at = now() where id = $1`,
-      `update order_items set qty_approved = 1 where order_id = $1`,
-    ]) {
-      const res = await asApp(buyerCtx, (c) => c.query(statement, [orderId]));
-      expect(res.rowCount, statement).toBe(0);
-    }
+    // F4.5: alıcının kendi siparişinde UPDATE politikası var (iptal); iptal dışı güncellemeyi
+    // `orders_guard` reddeder. Satırda alıcı politikası yok (0 satır).
+    await expect(
+      asApp(buyerCtx, (c) =>
+        c.query(`update orders set status = 'approved', approved_at = now() where id = $1`, [
+          orderId,
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    const itemRes = await asApp(buyerCtx, (c) =>
+      c.query(`update order_items set qty_approved = 1 where order_id = $1`, [orderId]),
+    );
+    expect(itemRes.rowCount).toBe(0);
     for (const statement of [
       `update orders set branch_id = branch_id where id = $1`,
       `update orders set delivery_snapshot = '{}'::jsonb where id = $1`,

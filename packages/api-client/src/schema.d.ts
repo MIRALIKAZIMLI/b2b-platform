@@ -5013,7 +5013,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** İptal (buyer yalnızca submitted; seller approved/preparing) */
+        /**
+         * İptal (buyer yalnızca submitted; seller approved/preparing)
+         * @description F4.5 (state-machines §3). Taraf üyeliğin yeteneğinden: perakendeci `orders.cancel_own`
+         *     (`branch` kapsamı yalnız kendi şubesinin siparişi; diğeri `404`) ile yalnız `submitted`;
+         *     toptancı `orders.cancel` ile `approved` / `preparing` siparişi iptal eder; başka durum
+         *     `409 INVALID_STATE_TRANSITION`. Gerekçe iki tarafta zorunlu (kırpılmış 1–500; değilse `422
+         *     VALIDATION_FAILED`) ve durum geçmişinin notu olarak iki tarafa görünür. Toptancı iptalinde
+         *     miktarlı rezervasyon siparişin kendi hareketlerinden geri bırakılır. Salt-okunur abonelik
+         *     iptali engellemez. Bildirim karşı tarafa: `order_cancelled_by_buyer` (toptancının onay
+         *     yetkilileri) / `order_cancelled_by_seller` (gönderen + şube onaylayıcıları). Idempotency-Key
+         *     gerekmez (ikinci çağrı `409`).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5038,9 +5049,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["OrderDecisionResult"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
                 409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;

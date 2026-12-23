@@ -3223,6 +3223,12 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Администраторы {name} получат уведомление. Причина и комментарий им не показываются.',
     tr: '{name} adminlerine bildirim gider. Gerekçe ve not onlara gösterilmez.',
   },
+  // F4.5 (US-025 AC2–AC4). Taslak çeviri (AI); kullanıcı onayı bekliyor.
+  'connections.cancel.point_orders': {
+    az: 'Bu topdançının məhsulları pərakəndəçinin səbətindən silinir, hələ təsdiqlənməmiş sifarişlər ləğv olunur. Təsdiqlənmiş sifarişlər adi qaydada davam edir.',
+    ru: 'Товары этого поставщика удаляются из корзины покупателя, ещё не подтверждённые заказы отменяются. Подтверждённые заказы продолжаются как обычно.',
+    tr: 'Bu toptancının ürünleri perakendecinin sepetinden silinir, henüz onaylanmamış siparişler iptal olur. Onaylanmış siparişler normal devam eder.',
+  },
   'connections.cancel.reason_label': {
     az: 'Səbəb',
     ru: 'Причина',
@@ -9574,6 +9580,42 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Rədd et',
     ru: 'Отклонить',
     tr: 'Reddet',
+  },
+  // F4.5 sipariş iptali. Taslak çeviri (AI); kullanıcı onayı bekliyor.
+  'orders.actions.cancel': {
+    az: 'Ləğv et',
+    ru: 'Отменить',
+    tr: 'İptal et',
+  },
+  'orders.cancel.title': {
+    az: 'Sifarişi ləğv et',
+    ru: 'Отменить заказ',
+    tr: 'Siparişi iptal et',
+  },
+  'orders.cancel.body_buyer': {
+    az: 'Topdançı sifarişi hələ təsdiqləməyib. Səbəbi topdançı görəcək.',
+    ru: 'Поставщик ещё не подтвердил заказ. Причину увидит поставщик.',
+    tr: 'Toptancı siparişi henüz onaylamadı. Nedeni toptancı görecek.',
+  },
+  'orders.cancel.body_seller': {
+    az: 'Bu sifariş üçün ayrılmış stok geri qaytarılır. Səbəbi pərakəndəçi görəcək.',
+    ru: 'Зарезервированный под заказ остаток вернётся. Причину увидит покупатель.',
+    tr: 'Bu sipariş için ayrılan stok geri bırakılır. Nedeni perakendeci görecek.',
+  },
+  'orders.cancel.reason': {
+    az: 'Ləğv səbəbi',
+    ru: 'Причина отмены',
+    tr: 'İptal nedeni',
+  },
+  'orders.cancel.close': {
+    az: 'İmtina',
+    ru: 'Назад',
+    tr: 'Vazgeç',
+  },
+  'orders.cancel.confirm': {
+    az: 'Sifarişi ləğv et',
+    ru: 'Отменить заказ',
+    tr: 'Siparişi iptal et',
   },
   'orders.approve_confirm.title': {
     az: 'Sifarişi təsdiqləyirsiniz?',

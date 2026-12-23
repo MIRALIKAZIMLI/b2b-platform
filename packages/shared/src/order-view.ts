@@ -153,6 +153,21 @@ export function orderActions(
   };
 }
 
+/**
+ * F4.5: detaydaki "İptal et" düğmesi (yalnız görünüm; kapsam ve kesin kural sunucuda).
+ * Perakendeci `submitted` siparişi `orders.cancel_own` ile; toptancı `approved` / `preparing`
+ * siparişi `orders.cancel` ile iptal eder (state-machines §3).
+ */
+export function orderCancelAllowed(
+  side: 'seller' | 'buyer',
+  status: OrderStatus,
+  permissions: readonly { readonly code: string }[],
+): boolean {
+  const codes = new Set(permissions.map((permission) => permission.code));
+  if (side === 'buyer') return status === 'submitted' && codes.has('orders.cancel_own');
+  return (status === 'approved' || status === 'preparing') && codes.has('orders.cancel');
+}
+
 // ---------------------------------------------------------------- değiştirerek onay formu
 
 export interface ApproveEdit {
