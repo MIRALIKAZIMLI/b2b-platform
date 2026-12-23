@@ -97,8 +97,8 @@ Backlog, uygulama planındaki adımların tek listesidir. **ID**, görev kartın
 | ID | Görev | İlgili story / belge | Tahmin | Bağımlılık |
 | --- | --- | --- | --- | --- |
 | F4.1 | Şube sepeti (web + mobil) | US-040 | M | F3.12 |
-| F4.2 | Şube onayı | US-041 | M | F4.1 |
-| F4.3 | Sepetin bölünmesi ve sipariş oluşumu | US-042, ADR-0015 | L | F4.2 |
+| F4.2 | Şube onayı | US-041 | M | F4.1, F4.3a |
+| F4.3 | Sepetin bölünmesi ve sipariş oluşumu | US-042, ADR-0015 | L | F4.1 |
 | F4.4 | Toptancı sipariş onayı, kısmi onay, red; stok rezervasyonu | US-043, US-039 | L | F4.3, F3.11 |
 | F4.5 | Sipariş iptali; bağlantı iptalinin sipariş ve sepet etkileri | US-025 AC2–4 | S | F4.4, F2.15 |
 | F4.6 | Sipariş listeleri ve detay ekranları (toptancı + perakendeci, web + mobil) | US-043, US-048 | M | F4.4 |

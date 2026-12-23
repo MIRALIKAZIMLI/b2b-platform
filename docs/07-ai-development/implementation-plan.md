@@ -323,6 +323,11 @@ Onayımı bekle.
 - **Kabul:** US-026 AC1–AC2; iki kopya aynı anda çalışınca tek etki.
 - **Test:** Entegrasyon (`Clock` taklidi).
 
+### F2.16b — Yükleme artıkları temizliği
+
+- **Belgeler:** F2.16 / F3.4 Müfettiş notları (iş sürerken silinen görselin kopyaları ve tamamlanmamış yüklemeler depoda kalır).
+- **Durum:** Kartı yok; F5.2a'dan önce önerilir.
+
 ### F2.17 — Bağlantısız hesap politikası
 
 - **Belgeler:** US-027, [state-machines.md](../03-architecture/state-machines.md) §9.
@@ -489,6 +494,8 @@ Onayımı bekle.
 - **Dosyalar:** `m/cart/*` (`carts`, `cart_items`), `GET /api/v1/cart`, `PUT /api/v1/cart/items`, sepet ekranı (mobil + web; toptancıya göre gruplu).
 - **Kabul:** US-040 AC1–AC4.
 - **Test:** Entegrasyon.
+- **Bölündü:** **F4.1a** (API; kart [docs/tasks/F4.1a.md](../tasks/F4.1a.md)) · **F4.1b** (web) · **F4.1c** (mobil).
+- **Durum:** ✅ #106 · #107 · #108.
 
 ### F4.2 — Şube onayı
 
@@ -548,7 +555,15 @@ Onayımı bekle.
 - **Dosyalar:** `POST /api/v1/orders/{id}/reorder`.
 - **Kabul:** US-045 AC1.
 - **Test:** Entegrasyon.
-- **Durum:** 🔄 PR açık #120 (kart [docs/tasks/F4.8.md](../tasks/F4.8.md); migration yok; uç `cart` modülünde).
+- **Durum:** ✅ #120 (kart [docs/tasks/F4.8.md](../tasks/F4.8.md); migration yok; uç `cart` modülünde).
+
+### F4.9 — F4 temizlik
+
+- **Belgeler:** F4 kapanış raporu §3-A, §4; [environments-cicd.md](../06-operations/environments-cicd.md) §3.
+- **Dosyalar:** `.github/workflows/ci.yml` (`integration` işi parçalara bölünür, birleşik kapsam), `apps/api/vitest.coverage.shard.config.mts`, `apps/api/test/users.ts` (`randomTestPhone`), belge durum satırları, `docs/ai-context.md` ≤ 12 KB.
+- **Kabul:** F4.9-AC1–AC7 (kart [docs/tasks/F4.9.md](../tasks/F4.9.md)); kapsam eşikleri aynen.
+- **Test:** Birim (`randomTestPhone`) + CI çalıştırması.
+- **Durum:** 🔄 PR açık.
 
 ---
 

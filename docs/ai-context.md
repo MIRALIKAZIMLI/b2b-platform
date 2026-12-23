@@ -2,9 +2,9 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-23 (F4.8 tekrar sipariş).
+Son güncelleme: 2026-12-23 (F4.9 F4 temizlik).
 
-**Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F3 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
+**Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
 ## 1. Mimari özeti
 
@@ -34,9 +34,9 @@ Son güncelleme: 2026-12-23 (F4.8 tekrar sipariş).
 
 **PII ve gizli bilgi:** OTP, JWT, anahtar, `person_data`, istek gövdesi loglanmaz; telefon `maskPhone`; audit 🔒 alanları `MASKED_AUDIT_FIELDS`; token yalnız SMS bağlantısında. Testlerde sır `randomBytes` ile üretilir. **i18n:** arayüz metni çeviri anahtarı (az, ru, tr), çeviriler taslak ve onay bekliyor; hata metni `errors.<KOD>`.
 
-**Kimlik, oturum, dosya yükleme, davet token'ı:** kurallar [arşivde](ai-context-archive-decisions.md) §"Kimlik ve oturum özeti" (OTP HMAC, JWT + opak yenileme anahtarı ailesi, web cookie / mobil secure-store).
+**Kimlik, oturum, dosya, davet:** [arşivde](ai-context-archive-decisions.md) §"Kimlik ve oturum özeti".
 
-**Test:** testler `app_user` ile bağlanır (süper kullanıcı RLS'i atlar); test havuzu `DB_POOL_MAX=1` olabilir, işlem içinde ikinci bağlantı açan çağrı kilitlenir; test fikstürleri durum bekçilerine uyar (bağlam tarafıyla yazar). AC → test adı AC kimliğiyle başlar.
+**Test:** testler `app_user` ile bağlanır (süper kullanıcı RLS'i atlar); test havuzu `DB_POOL_MAX=1` olabilir, işlem içinde ikinci bağlantı açan çağrı kilitlenir; test fikstürleri durum bekçilerine uyar (bağlam tarafıyla yazar). Test telefonu yalnız `randomTestPhone()` (`test/users.ts`). AC → test adı AC kimliğiyle başlar.
 
 **Hız ve token (H1–H13,** [speed-and-tokens.md](07-ai-development/speed-and-tokens.md)**):** yerel kapı = lint + typecheck + değişen modül testi (PR'da "Yerel kapı"); tam takım CI'da; bir Usta = bir adım/a-b çifti; Müfettiş CI yeşilken ve PR olayıyla; ai-context ≤ 15 KB, kart ≤ 8 KB.
 
@@ -46,34 +46,25 @@ Son güncelleme: 2026-12-23 (F4.8 tekrar sipariş).
 | --- | --- | --- |
 | F0–F1 | #1–#34 | monorepo, CI; DB + RLS altyapısı; hata/log/idempotens/outbox; ayarlar + abonelik/hak; kimlik (OTP, JWT, TOTP); erişim (roller, izinler, AccessGuard); audit; bildirim + push; dosya deposu; `api-client`; web ve mobil kabuk + giriş |
 | F2 | #35–#73 | toptancı açma ve başvuru; perakendeci kaydı + VÖEN; şube, depo, hizmet bölgesi; ekip, davet, özel roller, rol şablonları; görünürlük ayarı + logo; perakendeci dizini (Meilisearch); bağlantı isteği, kabul, engel, koşullar, iptal, süre dolumu; admin perakendeci yönetimi; bağlantısız hesap (180 gün); admin ayarlar |
-| F3.1–F3.4 | #74–#80 | birim kataloğu; kategori, marka, faaliyet alanı; ürün/varyant/ambalaj/görünürlük; ürün görselleri (worker küçültme) |
-| F3.5–F3.9 | #81–#88 | fiyat listeleri + `PriceResolver`; Excel içe aktarma (şablon, doğrulama, uygulama, sihirbaz); müşteri fiyatı; kademeli fiyat |
-| F3.10–F3.15 | #89–#104 | stok modları 0–1 ve miktarlı stok + hareketler + depo ekranları + Excel stok; perakendeci ürün listesi + `q` araması + web/mobil ekran; barkod; favoriler; şube fiyatı/indirimi; F3 temizlik |
+| F3 | #74–#104 | birim kataloğu; kategori/marka; ürün, varyant, ambalaj, görsel; fiyat listeleri + `PriceResolver`; müşteri/kademe/şube fiyatı; Excel içe aktarma; stok modları + hareketler + Excel stok; perakendeci ürün listesi + arama; barkod; favoriler |
+| F4 | #106–#120 | şube sepeti + şube onayı; sipariş çekirdeği ve sepet bölünmesi; toptancı onay/red/hazırlık + stok rezervasyonu; sipariş listesi/detayı (web + mobil); iptaller + bağlantı iptali kancaları; sipariş PDF belgesi (`documents`); tekrar sipariş |
+| F4.9 | — | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
 
-| F4.1–F4.2 | #106–#108, #111–#112 | şube sepeti API + web + mobil (0048); şube onayı `cart_approvals` (0050), gönder/onayla/geri gönder ekranları, E2E-06 |
-| F4.3a, F4.4a | #109, #113 | sipariş çekirdeği (`orders`, `order_items`, geçmiş, `seller_sequences`; 0049), `OrderStateMachine`, `POST /cart/submit` bölünmesi; toptancı onay/red/hazırlık + stok `reserve/release/ship` (0051) |
-| F4.6a | #114 | `GET /orders`, `/orders/{id}` (`orderScope`; `mine` = gönderen); DEFINER `order_party_names`, `buyer_visible_products` + `p_purchased_branch` (0052); K1 = A Depo Sorumlusu `orders.view` (warehouse) |
-| F4.6b | #115 | web `/{seller,buyer}/orders` (+ `[id]`): liste, detay, onay/kısmi onay/red/hazırlık; kararlar `@b2b/shared` `order-view.ts`; E2E-07 kısmi onay |
-| F4.6c | #116 | mobil `/orders` (+ `[id]`, iki alanda tek adres, taraf işletme yeteneğinden): aynı kararlar + `order-state.ts`; tarih süzgeci mobilde yok |
-| F4.5 | #117 | `POST /orders/{id}/cancel` (gerekçe zorunlu; alıcı `submitted` `orders.cancel_own`, satıcı `approved`/`preparing` `orders.cancel` + stok `release`); bağlantı iptali kancaları (sepet temizliği, `submitted` → `cancelled` system); stok hareketi sipariş durumu bekçisi (0053); K1 = A karşı tarafa bildirim |
-| F4.7 | #119 | `POST /orders/{id}/document` (202/200) + `GET /documents/{id}`; `documents` (P, guard, içerik SHA-256 ile yeniden kullanım; DEFINER `document_file_ref`, `document_order_parties`) (0054); `documents` kuyruğu (pdfkit, yeniden deneme `documents.render_retry_delays_seconds`, onayda önden üretim); dosya amacı `order_document` (yükleme akışında yok); K1 = A yalnız `documents.generate` |
-| F4.8 | — | `POST /orders/{id}/reorder` (`cart` modülü, `cart.edit` + sipariş `orders.view` kapsamında; migration yok): siparişin şubesinin sepetine sepet kurallarıyla; K1 = A `qty_ordered`, K2 = A sepette büyük olan kalır (Idempotency-Key yok), K3 = A her durum; gerekçeler `not_available`/`out_of_stock`/`no_price`/`cart_limit`; `@b2b/shared` `reorder.ts` |
+Son migration `0054`. **F1–F4 tamam** (sıra: F5; spesifikasyon kullanıcı kararı bekliyor). F4 adım ayrıntısı arşivde.
 
-Son migration `0054`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.8).
+**F4 kalıcı sözleşmeler (F5 bunlara dayanır; ayrıntı [arşivde](ai-context-archive-decisions.md#f4-sepet-ve-sipariş-sözleşmeleri)):**
 
-**F4 sipariş sözleşmeleri (F4.3a):** gönderim tek `withTenantTx`: kapsam (`cart.submit`) → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → gruplar (`CONNECTION_NOT_ACTIVE`, sağlam satır yok `PRICE_NOT_AVAILABLE`, `BELOW_MIN_ORDER_AMOUNT`; K1 = A sorunlu satır `skippedItems`, sepette kalır) → `approvalNeeded` (gönderilecek grupların KDV dahil toplamı; karışık para biriminde `above_amount` onaya, M3 = A) → onay gerekiyorsa ve gönderen o şubenin onaylayıcısı değilse `pending_approval` (F4.2a) → `OrdersService.createFromCartTx` → gönderilen kalemler silinir. Taslak/tutar `cart/order-drafts.ts` (`order_items.unit_price` = son, `base_unit_price` = indirim öncesi; `discount_total` = Σ taban − satır). `delivery_snapshot` 🔒 (K2 = A gönderen kullanıcının adı/telefonu; arşivde silinir). Durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `business_has_history` / `dormant_eligible` `orders`'ı sayar. Kredi uyarısı `OPEN_ORDER_STATUSES` ekler.
+- **Gönderim** (`POST /cart/submit`, F4.3a): tek `withTenantTx`; kapsam → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → toptancı grupları (sorunlu satır `skippedItems`, sepette kalır) → şube onayı gerekiyorsa `pending_approval` (F4.2a; onaylayıcının kendi gönderimi doğrudan) → `OrdersService.createFromCartTx`.
+- **Sipariş:** durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `order_items.unit_price` = son fiyat; `delivery_snapshot` 🔒 (gönderenin adı/telefonu). Stok `StockService.reserveTx/releaseTx/shipTx` (varsayılan depo). `business_has_history` / `dormant_eligible` `orders`'ı sayar; kredi uyarısı `OPEN_ORDER_STATUSES` ekler.
+- **Sepet:** fiyat sepete yazılmaz, her okumada `BROWSE_PRICE_PORT` ile; tutar `orders/order-totals.ts` + `cart/cart-totals.ts`; yuvarlama `roundCartQty`; şube kapsamı tek yardımcı `covers(tenant, izin, şube)`.
 
-**Şube onayı (F4.2a):** kapsam tek yardımcı `covers(tenant, izin, şube)` (`all` her şube; `branch` yalnız kendi şubesi, şubesi boşsa hiçbiri). Onay bekleyen sepete yalnız onaylayıcı yazar (K2); approve gönderimle aynı `sendTx`; alıcılar `approverIdsTx` (`memberships` + `role_permissions`).
-
-**F4 sepet sözleşmeleri (F4.1a):** sepete fiyat yazılmaz; fiyat her okumada `BROWSE_PRICE_PORT` ile satır miktarıyla (kademe). `last_seen_unit_price` yalnız `priceChanged` işareti (PUT'ta yenilenir). Tutar yardımcıları `orders/order-totals.ts` + `cart/cart-totals.ts` (satır 2 hane; KDV dahil/hariç; `belowMinimum` KDV dahil toplam, `exceedsCreditLimit(total, limit, committed)` F4.3a açık siparişleri `committed` ile ekler). Yuvarlama `roundCartQty` (`@b2b/shared`). Şube kapsamı: `cart.edit` `all` değilse yalnız kendi şubesi (404). Ayar `cart.max_items`.
-
-## 5. F3'ten kalıcı sözleşmeler (F4 bunlara dayanır)
+## 5. F3'ten kalıcı sözleşmeler (F4–F5 bunlara dayanır)
 
 - **Fiyat:** tek hesap yeri `PriceResolver` (`pricing/price-resolver.ts`, P1–P11): liste → müşteri/şube fiyatı → kademe → şube indirimi (en büyük yüzde, toplanmaz); her adım 4 hane yarım yukarı. Girdiler yalnız DEFINER `buyer_price_inputs` ile (müşteri fiyatı yalnız çağıranın). İstemciden fiyat/toplam alınmaz. `GET /prices/explain` aktif bağlantıda.
 - **Ambalaj/birim:** `toBaseQty`, `checkOrderQuantity` (`packaging-rules.ts`, `@b2b/shared`) F4'te sepet/sipariş doğrulamasında kullanılır.
 - **Stok:** yalnız `stock_movements` ile değişir (tetikleyici `stock_movements_apply`); `stock`/hareket UPDATE-DELETE yok; modlar `none | availability | quantity` (ADR-0018); `variantBlockedByStock` / `stockDisplay` kuralı `@b2b/shared` (F4.1 sepet engeli); hareket `Idempotency-Key` ister; kilit sırası depo `FOR SHARE` → varyant `FOR NO KEY UPDATE`.
 - **Perakendeci görünürlüğü:** tek tanım `browse_visible_variants` (app_user'a kapalı): aktif bağlantı + aktif onaylı satıcı + aktif ürün/varyant + aktif kategori zinciri + bölge veya etkin liste. Satıcı tablolarına yalnız DEFINER (`buyer_browse_sellers`, `buyer_visible_products`). Her varyant en küçük satış biriminde listelenir.
-- **Arama:** Meilisearch yalnız **aday** bulur; adaylar DB'de süzülür; indeks hatası `503 SEARCH_UNAVAILABLE`; ilk dağıtımda `pnpm search:reindex` çalışana kadar arama boş (runbook RB-05).
+- **Arama:** Meilisearch yalnız **aday** bulur; adaylar DB'de süzülür; indeks hatası `503 SEARCH_UNAVAILABLE`; ilk dağıtımda `pnpm search:reindex` (RB-05).
 - **Excel içe aktarma:** `import_jobs` durum makinesi; yalnız işi açan onaylar; 500'lük parti + satır başına savepoint; SKU harf duyarsız; 30 gün sonra silinir.
 - **Arşiv:** arşivlenen perakendecinin müşteri fiyatı, şube indirimi, favorisi silinir (R40 tetikleyicileri); bağlantı bitince özel fiyat ve favori kalır ama görünmez.
 - **Bağlantı/F2 kancaları:** `requireVoen()` (businesses) sepet gönderiminde çağrılır (US-006 AC4/AC5); `requiresBranchApproval` (eşiğe eşit = onaysız) sepet onayında; `CONNECTION_CANCELLED_HANDLERS` = sepet + sipariş (F4.5, `ConnectionCancelledHandlersModule`); iki yetenekli uç `@RequirePermission(kod, ...alsoAllowed)` (yeteneğe uyan kodlardan biri yeter); `PRICE_LIST_ASSIGNMENT_PORT`; bağlantı koşulları `PATCH /connections/{id}/terms`.
@@ -82,8 +73,7 @@ Son migration `0054`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.8).
 ## 6. Açık riskler ve borçlar
 
 - **Çeviriler (az/ru/tr) onay bekliyor** (F2.17, F3.5–F4.4a metinleri); gerçek cihaz push F6 (EAS); mobil ekranlar Expo Go'da elle denenmedi (mobil E2E elle kontrol listesi).
-- F4.3a'da `business_has_history` + `orders`, `archive.point_1` metnine "sipariş" eklendi (seed `DO NOTHING`: var olan veritabanında metin elle güncellenir); F5'te cari tabloları da geçmişe eklenecek.
-- Bilinen not: zip bombası denetimi bildirilen boyuta güveniyor (sağlamlaştırma adımı); xlsx kütüphanesi yükseltmede `xlsx-reader.test.ts` koşulmalı; Next.js sürüm yükseltmesi ayrı adım; `require_admin_2fa` plan/işletmede kapatılabiliyor (uyarı).
-- Müfettiş notları ilgili kartlarda.
+- `archive.point_1` metni seed'de `DO NOTHING` (var olan veritabanında elle güncellenir); F5'te cari tabloları `business_has_history`'e eklenecek.
+- Zip bombası denetimi bildirilen boyuta güveniyor; xlsx yükseltmede `xlsx-reader.test.ts` koşulmalı; Next.js sürüm yükseltmesi ayrı adım; `require_admin_2fa` plan/işletmede kapatılabiliyor (uyarı).
 
-Kayıt: `CHANGELOG.md`. Sıra ve bağımlılıklar: faz spesifikasyonları (`tasks/F1-…`, `F2-…`, `F3-faz-spesifikasyonu.md`).
+Kayıt: `CHANGELOG.md`. Sıra ve bağımlılıklar: faz spesifikasyonları (`docs/tasks/F1-…` – `F4-faz-spesifikasyonu.md`).
