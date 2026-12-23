@@ -3,13 +3,13 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { type TenantTxContext, withTenantTx } from '../../core/db';
-import type { FileBucket, FilePurpose } from '../../core/ports/file-storage';
+import type { FileBucket, StoredFilePurpose } from '../../core/ports/file-storage';
 import { files, type FileStatus } from './files.schema';
 
 export interface FileRow {
   readonly id: string;
   readonly ownerBusinessId: string | null;
-  readonly purpose: FilePurpose;
+  readonly purpose: StoredFilePurpose;
   readonly bucket: FileBucket;
   readonly objectKey: string;
   readonly contentType: string;
@@ -19,7 +19,7 @@ export interface FileRow {
 
 export interface NewFile {
   readonly id: string;
-  readonly purpose: FilePurpose;
+  readonly purpose: StoredFilePurpose;
   readonly bucket: FileBucket;
   readonly objectKey: string;
   readonly contentType: string;

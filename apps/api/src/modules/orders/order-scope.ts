@@ -1,7 +1,7 @@
 // Sipariş okuma kapsamı (F4.6a, R50; c4 §5 `orders.view`). Liste ve detay aynı kuralla okunur:
 // listede görünmeyen sipariş detayda `404`. Kapsam servis katmanında; RLS yalnız taraf sınırını
 // (satıcı veya alıcı) çizer, işletme içindeki kapsam buradadır. Bilinmeyen kapsam hiçbir şey görmez.
-import type { OrderHistoryActor, OrderStatus } from '@b2b/shared';
+import type { OrderHistoryActor, OrderStatus, PermissionCode } from '@b2b/shared';
 import type { TenantContext } from '../../core/tenant-context';
 import { OrderStateMachine } from './order.state-machine';
 
@@ -22,9 +22,16 @@ export function orderSide(tenant: TenantContext): OrderSide {
   return tenant.capabilities.includes('seller') ? 'seller' : 'buyer';
 }
 
-export function orderScope(tenant: TenantContext): OrderScope {
+/**
+ * Siparişe erişim kapsamı. Varsayılan `orders.view`; F4.7 belge ucu aynı kuralı `documents.generate`
+ * kapsamıyla kullanır (c4 §5: `all` / `branch` / `assigned`; `warehouse` bu izinde yok → `none`).
+ */
+export function orderScope(
+  tenant: TenantContext,
+  code: Extract<PermissionCode, 'orders.view' | 'documents.generate'> = 'orders.view',
+): OrderScope {
   const side = orderSide(tenant);
-  const scope = tenant.permissions.get('orders.view');
+  const scope = tenant.permissions.get(code);
   if (side === 'seller') {
     if (scope === 'all') return { side, kind: 'all' };
     if (scope === 'assigned') return { side, kind: 'assigned', membershipId: tenant.membershipId };

@@ -136,10 +136,11 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok y
   // AC4: "Hazırlanır".
   await sellerPage.getByRole('button', { name: 'Hazırlanır' }).click();
   await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Hazırlanır/);
-  // F4.5: hazırlanan siparişte yalnız "Ləğv et" kalır (onay / hazırlık düğmesi yok).
+  // F4.5: hazırlanan siparişte onay / hazırlık düğmesi yok; "Ləğv et" ve F4.7 "Sənəd (PDF)" kalır.
   const actions = sellerPage.getByTestId('order-actions');
-  await expect(actions.getByRole('button')).toHaveCount(1);
+  await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(actions.getByRole('button', { name: 'Ləğv et', exact: true })).toBeVisible();
+  await expect(actions.getByTestId('order-document')).toBeVisible();
   await expect(sellerPage.getByTestId('order-history')).toContainText('Topdançı');
   await shot(sellerPage, '3-toptanci-hazirlaniyor-az');
 
@@ -178,7 +179,9 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok y
   await expect(buyerPage.getByTestId('order-changed')).toBeVisible();
   await expect(buyerPage.getByTestId('order-item-reason')).toContainText('Stokda azdır');
   await expect(buyerPage.getByTestId('order-item-qty')).toContainText('3');
-  await expect(buyerPage.getByTestId('order-actions')).toHaveCount(0);
+  // Hazırlanan siparişte perakendecinin iptal düğmesi yok; yalnız F4.7 "Sənəd (PDF)".
+  await expect(buyerPage.getByTestId('order-actions').getByRole('button')).toHaveCount(1);
+  await expect(buyerPage.getByTestId('order-document')).toBeVisible();
   await shot(buyerPage, '6-perakendeci-degisen-siparis-az');
   await buyerPage.goto('/az/buyer/orders');
   await buyerPage.getByTestId('orders-row').filter({ hasText: second }).click();

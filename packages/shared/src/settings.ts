@@ -99,6 +99,9 @@ export const SETTING_DEFINITIONS = {
   'catalog.product_images_max': layered(intSetting(8, 1, 20)),
   // F3.4b (Müfettiş 27 #79): geçici depo hatasında görsel küçültme yeniden deneme beklemeleri.
   'catalog.image_retry_delays_minutes': increasingIntListSetting([1, 5, 15], 1, 1440),
+  // F4.7 (integrations.md BullMQ satırı: 5 deneme, 5 sn × 2ⁿ): sipariş belgesi üretiminde geçici
+  // hata (depo, okuma) sonrası yeniden deneme beklemeleri (sn); liste bitince belge `failed`.
+  'documents.render_retry_delays_seconds': increasingIntListSetting([5, 10, 20, 40], 1, 3600),
   // F3.12a (V9): perakendeci listesinde "yeni eklenenler" süzgecinin gün sayısı (yayın tarihinden).
   'catalog.new_product_days': intSetting(30, 1, 365),
   // F3.12a2 (ADR-0011): ürün arama indeksi. Bir aramada indeksten en çok sayfalanan aday; gece tam

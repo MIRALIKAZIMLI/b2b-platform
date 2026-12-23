@@ -8,6 +8,7 @@ export * from './cart';
 export * from './cart-submit';
 export * from './orders';
 export * from './order-view';
+export * from './documents';
 export * from './browse-view';
 export * from './buyer-registration';
 export * from './directory';

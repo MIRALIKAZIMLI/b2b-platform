@@ -4242,6 +4242,11 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     tr: 'Değiştirildi: {date}',
   },
   // F3.2a: marka talebi sınırı (taslak çeviri).
+  'adminSettings.group.documents': {
+    az: 'Sənədlər',
+    ru: 'Документы',
+    tr: 'Belgeler',
+  },
   'adminSettings.group.catalog': {
     az: 'Kataloq',
     ru: 'Каталог',
@@ -4681,6 +4686,11 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Şəkil emalı üçün təkrar cəhd gözləmələri (dəq)',
     ru: 'Задержки повторной обработки изображения (мин)',
     tr: 'Görsel işleme yeniden deneme beklemeleri (dk)',
+  },
+  'adminSettings.key.documents.render_retry_delays_seconds': {
+    az: 'Sənəd hazırlanması üçün təkrar cəhd gözləmələri (san)',
+    ru: 'Задержки повторного формирования документа (сек)',
+    tr: 'Belge üretimi yeniden deneme beklemeleri (sn)',
   },
   'adminSettings.key.files.image_max_megapixels': {
     az: 'Şəkil üçün maksimum piksel (milyon)',
@@ -9586,6 +9596,37 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Ləğv et',
     ru: 'Отменить',
     tr: 'İptal et',
+  },
+  // F4.7 sipariş belgesi (US-044).
+  'orders.document.button': {
+    az: 'Sənəd (PDF)',
+    ru: 'Документ (PDF)',
+    tr: 'Belge (PDF)',
+  },
+  'orders.document.preparing': {
+    az: 'Sənəd hazırlanır…',
+    ru: 'Документ готовится…',
+    tr: 'Belge hazırlanıyor…',
+  },
+  'orders.document.error.not_available': {
+    az: 'Sənəd yalnız təsdiqlənmiş sifariş üçün hazırlanır.',
+    ru: 'Документ формируется только для подтверждённого заказа.',
+    tr: 'Belge yalnız onaylanmış sipariş için hazırlanır.',
+  },
+  'orders.document.error.no_access': {
+    az: 'Sənədi yükləmək üçün icazəniz yoxdur.',
+    ru: 'У вас нет права скачивать документ.',
+    tr: 'Belgeyi indirme izniniz yok.',
+  },
+  'orders.document.error.not_found': {
+    az: 'Sifariş tapılmadı.',
+    ru: 'Заказ не найден.',
+    tr: 'Sipariş bulunamadı.',
+  },
+  'orders.document.error.failed': {
+    az: 'Sənəd hazırlanmadı. Bir az sonra yenidən cəhd edin.',
+    ru: 'Не удалось сформировать документ. Повторите попытку чуть позже.',
+    tr: 'Belge hazırlanamadı. Biraz sonra yeniden deneyin.',
   },
   'orders.cancel.title': {
     az: 'Sifarişi ləğv et',

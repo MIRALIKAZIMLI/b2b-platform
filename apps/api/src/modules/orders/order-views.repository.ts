@@ -209,8 +209,8 @@ export class OrderViewsRepository {
   }
 }
 
-/** Kapsam koşulları; `none` kapsamında null (sorgu yapılmaz). */
-function scopeConditions(businessId: string, scope: OrderScope): SQL[] | null {
+/** Kapsam koşulları; `none` kapsamında null (sorgu yapılmaz). F4.7 belge sorgusu da kullanır. */
+export function scopeConditions(businessId: string, scope: OrderScope): SQL[] | null {
   if (scope.kind === 'none') return null;
   if (scope.side === 'buyer') {
     const conditions: SQL[] = [eq(orders.buyerId, businessId)];

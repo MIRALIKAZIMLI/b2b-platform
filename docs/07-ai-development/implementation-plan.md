@@ -523,7 +523,7 @@ Onayımı bekle.
 - **Dosyalar:** `/api/v1/orders/{id}/cancel`, `ConnectionCancelledHandler` uygulaması (sepet ve `submitted` siparişler).
 - **Kabul:** US-025 AC2–AC4; iptalde stok `release`.
 - **Test:** Entegrasyon + E2E-09.
-- **Durum:** 🔄 PR açık (kart [docs/tasks/F4.5.md](../tasks/F4.5.md)).
+- **Durum:** ✅ #117 (kart [docs/tasks/F4.5.md](../tasks/F4.5.md)).
 
 ### F4.6 — Sipariş listeleri ve detay
 
@@ -540,6 +540,7 @@ Onayımı bekle.
 - **Dosyalar:** `m/documents/*` (`documents`), `jobs/render-order-document.job.ts` (pdfkit + Noto Sans), `POST /api/v1/orders/{id}/document`, `GET /api/v1/documents/{id}`.
 - **Kabul:** US-044 AC1–AC3; az/ru/tr karakterleri doğru (ə, ş, ç, Kiril); NFR-16.
 - **Test:** Entegrasyon (PDF metin çıkarımıyla doğrulama).
+- **Durum:** 🔄 PR açık (kart [docs/tasks/F4.7.md](../tasks/F4.7.md)).
 
 ### F4.8 — Tekrar sipariş
 

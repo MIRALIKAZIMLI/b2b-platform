@@ -246,6 +246,7 @@ Varsayılan değerler (alt ve üst sınır dahil; ADR-0009 §4, kayıt `packages
 | `catalog.brand_request_daily_limit` | 10 (toptancı başına kayan 24 saatte marka talebi, US-029 AC2, F3.2a K2) | tamsayı | 1 | 100 |
 | `catalog.product_images_max` | 8 (ürün başına görsel; işlenen ve başarısız dahil, US-030 VARSAYIM, F3.4a K4) | tamsayı | 1 | 20 |
 | `catalog.image_retry_delays_minutes` | 1, 5, 15 (görsel küçültmede geçici depo hatasında yeniden deneme beklemeleri; liste bitince `failed`, F3.4b) | tamsayı listesi (artan, 1–5 eleman) | 1 | 1440 |
+| `documents.render_retry_delays_seconds` | 5, 10, 20, 40 (sipariş belgesi PDF üretiminde geçici hata sonrası yeniden deneme beklemeleri, saniye; liste bitince belge `failed`, F4.7) | tamsayı listesi (artan, 1–5 eleman) | 1 | 3600 |
 | `catalog.new_product_days` | 30 (perakendeci ürün listesinde "yeni eklenenler" süzgeci, yayın tarihinden gün; F3.12a V9) | tamsayı | 1 | 365 |
 | `catalog.search_max_hits` | 1000 (perakendeci ürün aramasında bir sorgu için indeksten en çok sayfalanan aday; F3.12a2) | tamsayı | 100 | 1000 |
 | `catalog.search_reindex_hour_utc` | 2 (ürün arama indeksinin gece tam yeniden indekslendiği saat, UTC; worker açılışında okunur, ADR-0011, F3.12a2) | tamsayı | 0 | 23 |

@@ -13,12 +13,14 @@ import { mobileHref, mobileMenu } from '../../shell/shell-state';
 import {
   approveOrder,
   fetchCustomerOptions,
+  fetchDocument,
   fetchOrder,
   fetchOrders,
   OrderError,
   type OrderSummary,
   prepareOrder,
   rejectOrder,
+  requestOrderDocument,
 } from '../api';
 import {
   canLoadFilterOptions,
@@ -333,5 +335,24 @@ describe('F4.6c mobil sipariş ekranları', () => {
       (caught: unknown) => caught,
     );
     expect(opensEditorOnError(error)).toBe(true);
+  });
+});
+
+describe('F4.7 sipariş belgesi (mobil API)', () => {
+  it('F4.7-AC1 istek gövdesiz POST, yoklama GET; X-Business-Id ve hata kodu', async () => {
+    const ref = { id: ORDER, status: 'pending', downloadUrl: null };
+    const { client, seen } = clientWith(() => json(202, ref));
+    expect(await requestOrderDocument(client, BUYER, ORDER)).toEqual(ref);
+    expect(await fetchDocument(client, BUYER, ORDER)).toEqual(ref);
+    expect(seen.map((request) => `${request.method} ${new URL(request.url).pathname}`)).toEqual([
+      `POST /api/v1/orders/${ORDER}/document`,
+      `GET /api/v1/documents/${ORDER}`,
+    ]);
+    expect(seen[0]?.headers.get('X-Business-Id')).toBe(BUYER);
+    const denied = clientWith(() => json(409, { code: 'ORDER_DOCUMENT_NOT_AVAILABLE' }));
+    await expect(requestOrderDocument(denied.client, BUYER, ORDER)).rejects.toMatchObject({
+      code: 'ORDER_DOCUMENT_NOT_AVAILABLE',
+      status: 409,
+    });
   });
 });

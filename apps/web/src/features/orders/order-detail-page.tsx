@@ -12,6 +12,7 @@
 //   miktarla, `QTY_NOT_MULTIPLE` katla); hepsi 0 ise "rədd edin" uyarısı ve onay kapalı.
 // - F4.5: "Ləğv et" sessiz tehlike düğmesi (perakendeci `submitted`, toptancı `approved` /
 //   `preparing`; `orderCancelAllowed`), gerekçe penceresi; gerekçe durum geçmişinde görünür.
+// - F4.7: "Sənəd" ikincil düğmesi (onaylı ve sonraki durumlar, `documents.generate`); PDF yeni sekmede.
 // - Reddedilen siparişte gerekçe kartı; kısmen onaylanan siparişte "dəyişdirilib" kartı (iki taraf).
 // - Yükleniyor iskelet; bulunamadı / kapsam dışı `404` ayrı metin; diğer hata yeniden dene.
 import {
@@ -23,6 +24,7 @@ import {
   initialApproveEdits,
   orderActions,
   orderCancelAllowed,
+  orderDocumentVisible,
   orderLineState,
   orderSide,
   pickLocalizedText,
@@ -56,6 +58,7 @@ import {
   RejectedBanner,
 } from './order-parts';
 import type { OrderSide } from './orders-page';
+import { OrderDocumentButton } from './document-button';
 import { OrderStatusBadge } from './status-badge';
 
 export function OrderDetailPage({ side, id }: { side: OrderSide; id: string }) {
@@ -149,6 +152,7 @@ function LoadedOrder({
   const permissions = shell.me?.activeBusiness?.permissions ?? [];
   const actions = orderActions(side, order.status, permissions);
   const canCancel = orderCancelAllowed(side, order.status, permissions);
+  const canDocument = orderDocumentVisible(order.status, permissions);
   const cancel = useCancelOrder(businessId, order.id);
   const [cancelling, setCancelling] = useState(false);
   const approve = useApproveOrder(businessId, order.id);
@@ -219,67 +223,72 @@ function LoadedOrder({
             <span className="tabular-nums">{formatAt(order.submittedAt)}</span>
           </p>
         </div>
-        {(actions.approve || actions.reject || actions.prepare || canCancel) && !editing && (
-          <div className="flex flex-col gap-2 sm:flex-row" data-testid="order-actions">
-            {canCancel && (
-              <Button
-                variant="quiet-danger"
-                disabled={busy}
-                onClick={() => {
-                  cancel.reset();
-                  setCancelling(true);
-                }}
-              >
-                {t('actions.cancel')}
-              </Button>
-            )}
-            {actions.reject && (
-              <Button
-                variant="quiet-danger"
-                disabled={busy}
-                onClick={() => {
-                  reject.reset();
-                  setRejecting(true);
-                }}
-              >
-                {t('actions.reject')}
-              </Button>
-            )}
-            {actions.approve && (
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => {
-                  setEditing(true);
-                }}
-              >
-                {t('actions.approve_with_changes')}
-              </Button>
-            )}
-            {actions.approve && (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  approve.reset();
-                  setConfirming(true);
-                }}
-              >
-                {t('actions.approve')}
-              </Button>
-            )}
-            {actions.prepare && (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  approve.reset();
-                  prepare.mutate();
-                }}
-              >
-                {prepare.isPending ? t('busy') : t('actions.prepare')}
-              </Button>
-            )}
-          </div>
-        )}
+        {(actions.approve || actions.reject || actions.prepare || canCancel || canDocument) &&
+          !editing && (
+            <div
+              className="flex flex-col gap-2 sm:flex-row sm:items-start"
+              data-testid="order-actions"
+            >
+              {canDocument && <OrderDocumentButton businessId={businessId} orderId={order.id} />}
+              {canCancel && (
+                <Button
+                  variant="quiet-danger"
+                  disabled={busy}
+                  onClick={() => {
+                    cancel.reset();
+                    setCancelling(true);
+                  }}
+                >
+                  {t('actions.cancel')}
+                </Button>
+              )}
+              {actions.reject && (
+                <Button
+                  variant="quiet-danger"
+                  disabled={busy}
+                  onClick={() => {
+                    reject.reset();
+                    setRejecting(true);
+                  }}
+                >
+                  {t('actions.reject')}
+                </Button>
+              )}
+              {actions.approve && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setEditing(true);
+                  }}
+                >
+                  {t('actions.approve_with_changes')}
+                </Button>
+              )}
+              {actions.approve && (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    approve.reset();
+                    setConfirming(true);
+                  }}
+                >
+                  {t('actions.approve')}
+                </Button>
+              )}
+              {actions.prepare && (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    approve.reset();
+                    prepare.mutate();
+                  }}
+                >
+                  {prepare.isPending ? t('busy') : t('actions.prepare')}
+                </Button>
+              )}
+            </div>
+          )}
       </header>
 
       {generalError !== null && !editing && (

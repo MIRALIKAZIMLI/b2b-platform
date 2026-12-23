@@ -16,6 +16,8 @@ export const OUTBOX_QUEUE_NAMES = [
   'connections',
   'catalog',
   'imports',
+  // `documents` (F4.7): sipariş belgesi PDF üretimi.
+  'documents',
 ] as const;
 export type OutboxQueueName = (typeof OUTBOX_QUEUE_NAMES)[number];
 
@@ -114,6 +116,13 @@ export const OUTBOX_EVENTS = {
       by: ['buyer', 'seller'],
     },
   },
+  // F4.7 (US-044): belge isteği (`pending` belge açıldı veya `failed` yeniden kuyruğa alındı).
+  // Tüketici `documents` (worker PDF üretimi). `businessIds` = [isteyen işletme]; iş kiracı
+  // bağlamını oradan, `userId` (isteyen) ile kurar (dosya satırının sahibi bu ikili).
+  'document.requested': { queue: 'documents', fields: { documentId: 'id', userId: 'id' } },
+  // F4.7 (V16, SF-05 "onayda belge üretim işi"): sipariş onaylandı; worker sipariş dilinde belgeyi
+  // önceden üretir. `businessIds` = [satıcı], `userId` onaylayan.
+  'order.document_prerender': { queue: 'documents', fields: { orderId: 'id', userId: 'id' } },
   // F4.2a (US-041 AC1, US-054 "Sepet onaya gönderildi"): onay bekleyen sepet; şubenin her
   // onaylayıcısı (`cart.approve` `all` veya bu şubeye `branch`; gönderen hariç) için bir olay.
   'cart.approval_requested': {

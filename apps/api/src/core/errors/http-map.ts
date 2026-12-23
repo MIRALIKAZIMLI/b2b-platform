@@ -69,6 +69,7 @@ export const ERROR_HTTP_STATUS = {
   BRANCH_INACTIVE: 409,
   CART_EMPTY: 422,
   BRANCH_ADDRESS_REQUIRED: 422,
+  ORDER_DOCUMENT_NOT_AVAILABLE: 409,
   INTERNAL_ERROR: 500,
 } as const satisfies Record<ErrorCode, HttpErrorStatus>;
 

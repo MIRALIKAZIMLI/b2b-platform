@@ -182,3 +182,29 @@ export function useCustomerOptions(businessId: string | undefined, enabled: bool
     },
   });
 }
+
+export type DocumentRef = components['schemas']['DocumentRef'];
+
+/** US-044 AC1: sipariş belgesini iste (`202` üretiliyor, `200` hazır). */
+export async function requestOrderDocument(
+  businessId: string | undefined,
+  id: string,
+): Promise<DocumentRef> {
+  const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/document', {
+    params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id } },
+  });
+  if (data === undefined) throw new ApiError(error, response.status);
+  return data;
+}
+
+/** US-044 AC1: belge durumu ve süreli indirme bağlantısı. */
+export async function fetchDocument(
+  businessId: string | undefined,
+  id: string,
+): Promise<DocumentRef> {
+  const { data, error, response } = await webApi.client.GET('/api/v1/documents/{id}', {
+    params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id } },
+  });
+  if (data === undefined) throw new ApiError(error, response.status);
+  return data;
+}

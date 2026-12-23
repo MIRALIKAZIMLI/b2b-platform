@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-23 (F4.5 sipariş iptalleri).
+Son güncelleme: 2026-12-23 (F4.7 sipariş belgesi PDF).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F3 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -16,7 +16,7 @@ Son güncelleme: 2026-12-23 (F4.5 sipariş iptalleri).
 
 ## 2. Klasör yapısı
 
-`apps/api/{drizzle (0000–0053), db/bootstrap, src/{core, infrastructure, modules}}` · `apps/web/src/{app/[locale]/(auth|admin|seller|buyer), features, lib}` · `apps/mobile/{app, src/{features,lib}}` · `packages/{shared, api-client, ui, config}`. Modüller: access, app-config, billing, businesses, catalog, connections, directory, files, i18n, identity, imports, inventory, notifications, onboarding, orders, platform-admin, pricing, settings, dev (yalnız local/test/staging). Hedef yapı: [coding-guidelines](07-ai-development/coding-guidelines.md) §1.
+`apps/api/{drizzle (0000–0054), db/bootstrap, src/{core, infrastructure, modules}}` · `apps/web/src/{app/[locale]/(auth|admin|seller|buyer), features, lib}` · `apps/mobile/{app, src/{features,lib}}` · `packages/{shared, api-client, ui, config}`. Modüller: access, app-config, billing, businesses, catalog, connections, directory, documents, files, i18n, identity, imports, inventory, notifications, onboarding, orders, platform-admin, pricing, settings, dev (yalnız local/test/staging). Hedef yapı: [coding-guidelines](07-ai-development/coding-guidelines.md) §1.
 
 ## 3. Ortak kurallar
 
@@ -56,9 +56,10 @@ Son güncelleme: 2026-12-23 (F4.5 sipariş iptalleri).
 | F4.6a | #114 | `GET /orders`, `/orders/{id}` (`orderScope`; `mine` = gönderen); DEFINER `order_party_names`, `buyer_visible_products` + `p_purchased_branch` (0052); K1 = A Depo Sorumlusu `orders.view` (warehouse) |
 | F4.6b | #115 | web `/{seller,buyer}/orders` (+ `[id]`): liste, detay, onay/kısmi onay/red/hazırlık; kararlar `@b2b/shared` `order-view.ts`; E2E-07 kısmi onay |
 | F4.6c | #116 | mobil `/orders` (+ `[id]`, iki alanda tek adres, taraf işletme yeteneğinden): aynı kararlar + `order-state.ts`; tarih süzgeci mobilde yok |
-| F4.5 | — | `POST /orders/{id}/cancel` (gerekçe zorunlu; alıcı `submitted` `orders.cancel_own`, satıcı `approved`/`preparing` `orders.cancel` + stok `release`); bağlantı iptali kancaları (sepet temizliği, `submitted` → `cancelled` system); stok hareketi sipariş durumu bekçisi (0053); K1 = A karşı tarafa bildirim |
+| F4.5 | #117 | `POST /orders/{id}/cancel` (gerekçe zorunlu; alıcı `submitted` `orders.cancel_own`, satıcı `approved`/`preparing` `orders.cancel` + stok `release`); bağlantı iptali kancaları (sepet temizliği, `submitted` → `cancelled` system); stok hareketi sipariş durumu bekçisi (0053); K1 = A karşı tarafa bildirim |
+| F4.7 | — | `POST /orders/{id}/document` (202/200) + `GET /documents/{id}`; `documents` (P, guard, içerik SHA-256 ile yeniden kullanım; DEFINER `document_file_ref`, `document_order_parties`) (0054); `documents` kuyruğu (pdfkit, yeniden deneme `documents.render_retry_delays_seconds`, onayda önden üretim); dosya amacı `order_document` (yükleme akışında yok); K1 = A yalnız `documents.generate` |
 
-Son migration `0053`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.7 → F4.8).
+Son migration `0054`. **F1–F3 tamam; F4 sürüyor** (sıra: F4.8).
 
 **F4 sipariş sözleşmeleri (F4.3a):** gönderim tek `withTenantTx`: kapsam (`cart.submit`) → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → gruplar (`CONNECTION_NOT_ACTIVE`, sağlam satır yok `PRICE_NOT_AVAILABLE`, `BELOW_MIN_ORDER_AMOUNT`; K1 = A sorunlu satır `skippedItems`, sepette kalır) → `approvalNeeded` (gönderilecek grupların KDV dahil toplamı; karışık para biriminde `above_amount` onaya, M3 = A) → onay gerekiyorsa ve gönderen o şubenin onaylayıcısı değilse `pending_approval` (F4.2a) → `OrdersService.createFromCartTx` → gönderilen kalemler silinir. Taslak/tutar `cart/order-drafts.ts` (`order_items.unit_price` = son, `base_unit_price` = indirim öncesi; `discount_total` = Σ taban − satır). `delivery_snapshot` 🔒 (K2 = A gönderen kullanıcının adı/telefonu; arşivde silinir). Durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `business_has_history` / `dormant_eligible` `orders`'ı sayar. Kredi uyarısı `OPEN_ORDER_STATUSES` ekler.
 

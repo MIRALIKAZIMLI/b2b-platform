@@ -69,6 +69,8 @@ export const ERROR_CODES = [
   'CART_EMPTY',
   // F4.3a (data-model `branches.address_line`): adresi olmayan şubeden sipariş gönderilemez.
   'BRANCH_ADDRESS_REQUIRED',
+  // F4.7 (US-044 AC1): belge yalnız `approved` ve sonraki teslim durumlarında üretilir.
+  'ORDER_DOCUMENT_NOT_AVAILABLE',
   'INTERNAL_ERROR',
 ] as const;
 

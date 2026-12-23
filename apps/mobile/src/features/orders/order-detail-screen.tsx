@@ -7,6 +7,8 @@
 //   Düğmeler izin + duruma göre (`orderActions`), yetki sunucuda.
 // - F4.5: en altta sessiz tehlike "Ləğv et" (perakendeci `submitted`, toptancı `approved` /
 //   `preparing`; `orderCancelAllowed`), gerekçe sayfası; gerekçe durum geçmişinde görünür.
+// - F4.7: "Sənəd (PDF)" ikincil düğmesi (onaylı ve sonraki durumlar, `documents.generate`); PDF
+//   sistem görüntüleyicisinde açılır.
 // - Tek sütun kartlar: (red / değişti şeridi) → satırlar → toplamlar → teslim → durum geçmişi.
 // - Değiştirerek onayda her satırın altında miktar (artırılamaz), gerekçe (yalnız değişen satırda),
 //   lot ve son kullanma; hata satırda (`STOCK_INSUFFICIENT` satılabilir miktarla). Altta yapışık
@@ -22,6 +24,7 @@ import {
   initialApproveEdits,
   orderActions,
   orderCancelAllowed,
+  orderDocumentVisible,
   orderLineState,
   pickLocalizedText,
 } from '@b2b/shared';
@@ -43,6 +46,7 @@ import { colors, softShadow, space } from '../../lib/theme';
 import { useUnits } from '../inventory/queries';
 import { useShell } from '../shell/use-shell';
 import type { Order } from './api';
+import { OrderDocumentButton } from './document-button';
 import {
   ApproveSheet,
   ChangedBanner,
@@ -159,6 +163,7 @@ function LoadedOrder({
   const permissions = shell.me?.activeBusiness?.permissions ?? [];
   const actions = orderActions(side, order.status, permissions);
   const canCancel = orderCancelAllowed(side, order.status, permissions);
+  const canDocument = orderDocumentVisible(order.status, permissions);
   const { approve, reject, prepare, cancel } = useOrderDecisions(businessId, order.id);
   const [cancelling, setCancelling] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -224,67 +229,69 @@ function LoadedOrder({
             </Text>
           </View>
 
-          {(actions.approve || actions.reject || actions.prepare || canCancel) && !editing && (
-            <View style={styles.actions} testID="order-actions">
-              {actions.approve && (
-                <Primary
-                  label={t('orders.actions.approve')}
-                  disabled={busy}
-                  onPress={() => {
-                    approve.reset();
-                    setConfirming(true);
-                  }}
-                  testID="order-approve"
-                />
-              )}
-              {actions.approve && (
-                <Secondary
-                  label={t('orders.actions.approve_with_changes')}
-                  disabled={busy}
-                  onPress={() => {
-                    setEditing(true);
-                  }}
-                  testID="order-approve-with-changes"
-                />
-              )}
-              {actions.reject && (
-                <Secondary
-                  label={t('orders.actions.reject')}
-                  tone="danger"
-                  disabled={busy}
-                  onPress={() => {
-                    reject.reset();
-                    setRejecting(true);
-                  }}
-                  testID="order-reject"
-                />
-              )}
-              {actions.prepare && (
-                <Primary
-                  label={t('orders.actions.prepare')}
-                  busy={prepare.isPending}
-                  disabled={busy}
-                  onPress={() => {
-                    approve.reset();
-                    prepare.mutate();
-                  }}
-                  testID="order-prepare"
-                />
-              )}
-              {canCancel && (
-                <Secondary
-                  label={t('orders.actions.cancel')}
-                  tone="danger"
-                  disabled={busy}
-                  onPress={() => {
-                    cancel.reset();
-                    setCancelling(true);
-                  }}
-                  testID="order-cancel"
-                />
-              )}
-            </View>
-          )}
+          {(actions.approve || actions.reject || actions.prepare || canCancel || canDocument) &&
+            !editing && (
+              <View style={styles.actions} testID="order-actions">
+                {actions.approve && (
+                  <Primary
+                    label={t('orders.actions.approve')}
+                    disabled={busy}
+                    onPress={() => {
+                      approve.reset();
+                      setConfirming(true);
+                    }}
+                    testID="order-approve"
+                  />
+                )}
+                {actions.approve && (
+                  <Secondary
+                    label={t('orders.actions.approve_with_changes')}
+                    disabled={busy}
+                    onPress={() => {
+                      setEditing(true);
+                    }}
+                    testID="order-approve-with-changes"
+                  />
+                )}
+                {actions.reject && (
+                  <Secondary
+                    label={t('orders.actions.reject')}
+                    tone="danger"
+                    disabled={busy}
+                    onPress={() => {
+                      reject.reset();
+                      setRejecting(true);
+                    }}
+                    testID="order-reject"
+                  />
+                )}
+                {actions.prepare && (
+                  <Primary
+                    label={t('orders.actions.prepare')}
+                    busy={prepare.isPending}
+                    disabled={busy}
+                    onPress={() => {
+                      approve.reset();
+                      prepare.mutate();
+                    }}
+                    testID="order-prepare"
+                  />
+                )}
+                {canDocument && <OrderDocumentButton businessId={businessId} orderId={order.id} />}
+                {canCancel && (
+                  <Secondary
+                    label={t('orders.actions.cancel')}
+                    tone="danger"
+                    disabled={busy}
+                    onPress={() => {
+                      cancel.reset();
+                      setCancelling(true);
+                    }}
+                    testID="order-cancel"
+                  />
+                )}
+              </View>
+            )}
 
           {generalText !== null && !editing && <ErrorLine text={generalText} />}
           {order.rejectReason !== null && <RejectedBanner reason={order.rejectReason} />}

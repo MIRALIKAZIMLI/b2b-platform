@@ -21,3 +21,5 @@ export {
   type OrderTotals,
   sumLines,
 } from './order-totals';
+export { orderScope, type OrderScope, orderSide } from './order-scope';
+export { scopeConditions as orderScopeConditions } from './order-views.repository';

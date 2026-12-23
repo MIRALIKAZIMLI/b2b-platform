@@ -5261,7 +5261,16 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sipariş belgesi PDF üret / getir (US-044) */
+        /**
+         * Sipariş belgesi PDF üret / getir (US-044)
+         * @description F4.7. İzin `documents.generate` (iki taraf; kapsam satıcıda `all` / `assigned`, alıcıda
+         *     `all` / `branch`; kapsam dışı veya başka işletmenin siparişi `404`). Belge `Accept-Language`
+         *     dilinde (az, ru, tr; desteklenmeyen dil → varsayılan) üretilir. Sipariş `approved` veya sonraki
+         *     teslim durumunda olmalı; `submitted`, `rejected`, `cancelled` → `409 ORDER_DOCUMENT_NOT_AVAILABLE`.
+         *     Aynı sipariş, dil ve içerik için belge yeniden üretilmez: hazırsa `200` + 5 dk geçerli bağlantı;
+         *     üretiliyorsa (veya `failed` belge yeniden kuyruğa alındıysa) `202` + `status: pending`. İstemci
+         *     `GET /api/v1/documents/{id}` ile yoklar. Gövde yok; idempotent (`Idempotency-Key` gerekmez).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5284,13 +5293,18 @@ export interface paths {
                         "application/json": components["schemas"]["DocumentRef"];
                     };
                 };
-                /** @description Üretiliyor; tekrar sorgulayın */
+                /** @description Üretiliyor; `GET /api/v1/documents/{id}` ile tekrar sorgulayın */
                 202: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["DocumentRef"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -5927,7 +5941,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Belge durumu ve süreli indirme bağlantısı */
+        /**
+         * Belge durumu ve süreli indirme bağlantısı
+         * @description F4.7. İzin `documents.generate`; belgenin siparişi çağıranın kapsamında olmalı (değilse `404`).
+         *     `ready` ise `downloadUrl` 5 dk geçerli (`files.download_url_ttl_minutes`); `pending` ve `failed`
+         *     belgede `null`. Sipariş sonradan iptal edilse de üretilmiş belge okunur.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -5950,6 +5969,8 @@ export interface paths {
                         "application/json": components["schemas"]["DocumentRef"];
                     };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -8679,7 +8700,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "ORDER_DOCUMENT_NOT_AVAILABLE" | "INTERNAL_ERROR";
         /** @example +994501234567 */
         PhoneE164: string;
         Voen: string;
@@ -10065,14 +10086,14 @@ export interface components {
         };
         DocumentRef: {
             /** Format: uuid */
-            id?: string;
+            id: string;
             /** @enum {string} */
-            status?: "pending" | "ready" | "failed";
+            status: "pending" | "ready" | "failed";
             /**
              * Format: uri
              * @description 5 dk geçerli
              */
-            downloadUrl?: string | null;
+            downloadUrl: string | null;
         };
         ImportJob: {
             /** Format: uuid */
