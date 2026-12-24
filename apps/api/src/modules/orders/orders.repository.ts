@@ -423,6 +423,14 @@ export class OrdersRepository {
     return row === undefined ? undefined : { ...row, status: row.status as OrderStatus };
   }
 
+  /** F5.1a: kargocu yola çıktı; guard yalnız `status`, `shipped_at`, `updated_at` değişimine izin verir. */
+  async markShippedTx(tx: Tx, orderId: string, now: Date): Promise<void> {
+    await tx
+      .update(orders)
+      .set({ status: 'shipped', shippedAt: now, updatedAt: now })
+      .where(eq(orders.id, orderId));
+  }
+
   /** F4.5: iptal; guard yalnız `status`, `cancelled_at`, `updated_at` değişimine izin verir. */
   async cancelTx(tx: Tx, orderId: string, now: Date): Promise<void> {
     await tx

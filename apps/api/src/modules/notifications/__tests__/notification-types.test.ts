@@ -239,3 +239,54 @@ describe('sipariş iptali bildirimleri (F4.5, K1 = A)', () => {
     expect(NOTIFICATION_EVENT_TYPES).toContain('order.cancelled');
   });
 });
+
+describe('teslimat bildirimleri (F5.1a, V13)', () => {
+  const order = {
+    orderId: randomUUID(),
+    sellerId: randomUUID(),
+    buyerId: randomUUID(),
+    userId: randomUUID(),
+  };
+
+  it('US-046-AC1 atama kargocuya, konu teslimat; adres/telefon yükte yok; az/ru/tr şablon', () => {
+    const payload = {
+      deliveryId: randomUUID(),
+      orderId: order.orderId,
+      sellerId: order.sellerId,
+      userId: order.userId,
+    };
+    expect(intentsForEvent('delivery.assigned', payload)).toEqual([
+      {
+        userId: payload.userId,
+        businessId: payload.sellerId,
+        type: 'delivery_assigned',
+        subjectId: payload.deliveryId,
+        params: {},
+      },
+    ]);
+    expect(NOTIFICATION_EVENT_TYPES).toContain('delivery.assigned');
+    expect(Object.keys(NOTIFICATION_TEMPLATES.delivery_assigned ?? {}).sort()).toEqual([
+      'az',
+      'ru',
+      'tr',
+    ]);
+  });
+
+  it('US-046-AC2 yola çıktı perakendeciye (gönderen + şube onaylayıcıları), konu sipariş; az/ru/tr şablon', () => {
+    expect(intentsForEvent('order.shipped', order)).toEqual([
+      {
+        userId: order.userId,
+        businessId: order.buyerId,
+        type: 'order_shipped',
+        subjectId: order.orderId,
+        params: {},
+      },
+    ]);
+    expect(NOTIFICATION_EVENT_TYPES).toContain('order.shipped');
+    expect(Object.keys(NOTIFICATION_TEMPLATES.order_shipped ?? {}).sort()).toEqual([
+      'az',
+      'ru',
+      'tr',
+    ]);
+  });
+});

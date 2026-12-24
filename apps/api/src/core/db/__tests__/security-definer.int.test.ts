@@ -47,6 +47,10 @@ const EXPECTED_FUNCTIONS = [
   'connection_seller_summaries',
   // F3.7b (Müfettiş 30 not 1): arşivli perakendeciye müşteri fiyatı yazımını reddeden bekçi.
   'customer_prices_buyer_guard',
+  // F5.1a (V2, E2): atanabilir kargocu, atama listesi, teslimatın kargocu adı (yalnız taraflara).
+  'delivery_courier_names',
+  'delivery_courier_user',
+  'delivery_couriers',
   'dev_sms_outbox_insert',
   'dev_sms_outbox_list',
   'directory_buyer_cards',

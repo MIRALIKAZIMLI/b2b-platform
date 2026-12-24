@@ -92,6 +92,9 @@ export const AUDIT_ACTIONS = [
   'tier_price.set',
   // F3.10 (US-038 AC2): varyantın var/yok işareti; yalnız değer değişince (before/after isAvailable).
   'variant.availability_set',
+  // F5.1a (US-046 AC1, V3): kargocu atandı / değişti; before/after yalnız kargocu üyelik kimliği.
+  'delivery.assigned',
+  'delivery.reassigned',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -153,6 +156,8 @@ export const AUDIT_TARGET_TYPES = [
   'tier_price',
   // F3.10: hedef kimliği product_variants.id.
   'product_variant',
+  // F5.1a: hedef kimliği deliveries.id (işletme = toptancı; adres/telefon yazılmaz).
+  'delivery',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

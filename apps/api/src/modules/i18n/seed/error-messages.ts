@@ -324,6 +324,16 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, ErrorMessageText>> = {
     ru: 'Документ формируется только для подтверждённого заказа.',
     tr: 'Belge yalnız onaylanmış sipariş için hazırlanır.',
   },
+  COURIER_NOT_ELIGIBLE: {
+    az: 'Seçilən işçi bu sifarişi çatdıra bilməz: komandanızın aktiv kuryeri deyil.',
+    ru: 'Выбранный сотрудник не может доставить заказ: он не активный курьер вашей команды.',
+    tr: 'Seçilen çalışan bu siparişi teslim edemez: ekibinizin aktif kargocusu değil.',
+  },
+  DELIVERY_PROVIDER_NOT_AVAILABLE: {
+    az: 'Bu çatdırılma üsulu hələ mövcud deyil.',
+    ru: 'Этот способ доставки пока недоступен.',
+    tr: 'Bu teslimat yöntemi henüz kullanılamıyor.',
+  },
   INTERNAL_ERROR: {
     az: 'Gözlənilməz xəta baş verdi. Bir az sonra yenidən cəhd edin.',
     ru: 'Произошла непредвиденная ошибка. Повторите попытку позже.',

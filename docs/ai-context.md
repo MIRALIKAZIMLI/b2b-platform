@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-23 (F4.9 F4 temizlik).
+Son güncelleme: 2026-12-24 (F5.1a teslimat çekirdeği).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -48,9 +48,13 @@ Son güncelleme: 2026-12-23 (F4.9 F4 temizlik).
 | F2 | #35–#73 | toptancı açma ve başvuru; perakendeci kaydı + VÖEN; şube, depo, hizmet bölgesi; ekip, davet, özel roller, rol şablonları; görünürlük ayarı + logo; perakendeci dizini (Meilisearch); bağlantı isteği, kabul, engel, koşullar, iptal, süre dolumu; admin perakendeci yönetimi; bağlantısız hesap (180 gün); admin ayarlar |
 | F3 | #74–#104 | birim kataloğu; kategori/marka; ürün, varyant, ambalaj, görsel; fiyat listeleri + `PriceResolver`; müşteri/kademe/şube fiyatı; Excel içe aktarma; stok modları + hareketler + Excel stok; perakendeci ürün listesi + arama; barkod; favoriler |
 | F4 | #106–#120 | şube sepeti + şube onayı; sipariş çekirdeği ve sepet bölünmesi; toptancı onay/red/hazırlık + stok rezervasyonu; sipariş listesi/detayı (web + mobil); iptaller + bağlantı iptali kancaları; sipariş PDF belgesi (`documents`); tekrar sipariş |
-| F4.9 | — | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
+| F4.9 | #121 | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
 
-Son migration `0054`. **F1–F4 tamam** (sıra: F5; spesifikasyon kullanıcı kararı bekliyor). F4 adım ayrıntısı arşivde.
+| F5.1a | 🔄 | `deliveries` (0055) + `DeliveryStateMachine`; kargocu atama/yeniden atama (`ready_to_ship`), yola çıktım (stok `ship` → teslimat `in_transit` → sipariş `shipped`); `/deliveries`, `/mine`, `/couriers` |
+
+Son migration `0055`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
+
+**F5.1a sözleşmeleri:** kilit sırası sipariş → teslimat; teslimat durumu sipariş durumuyla aynı işlemde (`OrdersService.markReadyToShipTx/shipStockTx/markShippedTx`; `delivery → orders`, `delivery → inventory` yok). Uygun kargocu = satıcının aktif üyesi + rolünde `delivery.update_own` (DEFINER `delivery_courier_user`). `orders` `deliveries`'i yalnız `orders/delivery-read.ts`'te salt-okunur SQL ile okur (c4 §3 madde 8). Salt-okunur abonelik teslimatı engellemez.
 
 **F4 kalıcı sözleşmeler (F5 bunlara dayanır; ayrıntı [arşivde](ai-context-archive-decisions.md#f4-sepet-ve-sipariş-sözleşmeleri)):**
 

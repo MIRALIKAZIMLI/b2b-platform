@@ -9,7 +9,10 @@ export type OrderSide = 'seller' | 'buyer';
 
 export type OrderScope =
   | { readonly side: 'seller'; readonly kind: 'all' }
-  /** Satış temsilcisi: bağlantısında temsilci olarak atandığı müşteriler (F2.14a). */
+  /**
+   * Satış temsilcisi: bağlantısında temsilci olarak atandığı müşteriler (F2.14a); kargocu (F5.1a V1):
+   * kendisine atanmış teslimatların siparişleri. İkisi VEYA ile (rol adına değil kapsama bakılır).
+   */
   | { readonly side: 'seller'; readonly kind: 'assigned'; readonly membershipId: string }
   /** K1: karşılama deposu üyenin deposu olan siparişler (depo boş sipariş görünmez). */
   | { readonly side: 'seller'; readonly kind: 'warehouse'; readonly warehouseId: string }

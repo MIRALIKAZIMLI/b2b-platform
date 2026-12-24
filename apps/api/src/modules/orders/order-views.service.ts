@@ -3,12 +3,39 @@
 // (K1), alıcı `all` / `branch`. `mine` (F4.2b K1 = A) gönderen kullanıcıya daraltır. Kapsam dışı
 // veya başka işletmenin siparişi `404`. `deliverySnapshot` 🔒 yalnız yanıtta; log/audit'e girmez.
 import { Inject, Injectable } from '@nestjs/common';
-import type { OrderDetailView, OrderListQuery, OrderListView, OrderSummaryView } from '@b2b/shared';
+import type {
+  DeliverySummaryView,
+  OrderStatus,
+  OrderDetailView,
+  OrderListQuery,
+  OrderListView,
+  OrderSummaryView,
+} from '@b2b/shared';
 import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import type { TenantContext } from '../../core/tenant-context';
+import { deliverySummariesTx } from './delivery-read';
 import { historyActor, orderScope } from './order-scope';
 import { type OrderRow, OrderViewsRepository } from './order-views.repository';
+
+/** F5.1a: teslimat listesindeki sipariş bilgisi (🔒 iletişim alanları; log/audit'e girmez). */
+export interface DeliveryOrderInfo {
+  readonly id: string;
+  readonly number: string;
+  readonly status: OrderStatus;
+  readonly buyerId: string;
+  readonly buyerName: string | null;
+  readonly currency: string;
+  readonly total: string;
+  readonly fulfillmentWarehouseId: string | null;
+  readonly branchName: string;
+  readonly addressLine: string;
+  readonly regionId: string | null;
+  readonly geoLat: string | null;
+  readonly geoLng: string | null;
+  readonly contactName: string | null;
+  readonly contactPhone: string | null;
+}
 
 /** F4.8 tekrar sipariş kaynağı: siparişin şubesi ve satırları (satır sırası korunur). */
 export interface ReorderSource {
@@ -50,11 +77,57 @@ export class OrderViewsService {
         tx,
         page.flatMap((row) => [row.sellerId, row.buyerId]),
       );
+      const deliveries = await deliverySummariesTx(
+        tx,
+        page.map((row) => row.id),
+      );
       return {
-        items: page.map((row) => summary(row, names)),
+        items: page.map((row) => summary(row, names, deliveries.get(row.id) ?? null)),
         nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
       };
     });
+  }
+
+  /**
+   * F5.1a (US-046 AC3; `delivery` modülü çağırır): toptancının siparişlerinden teslimat satırı
+   * bilgisi, çağıranın işleminde. Kapsamı çağıran belirler (kargocu yalnız kendi teslimatları).
+   * Arşivlenen perakendecide iletişim null (R52).
+   */
+  async deliveryOrdersTx(
+    tx: Tx,
+    sellerId: string,
+    orderIds: readonly string[],
+  ): Promise<Map<string, DeliveryOrderInfo>> {
+    const rows = await this.repository.deliveryOrdersTx(tx, sellerId, orderIds);
+    const names = await this.repository.partyNamesTx(
+      tx,
+      rows.map((row) => row.buyerId),
+    );
+    return new Map(
+      rows.map((row) => {
+        const snapshot = row.deliverySnapshot;
+        return [
+          row.id,
+          {
+            id: row.id,
+            number: row.number,
+            status: row.status,
+            buyerId: row.buyerId,
+            buyerName: names.get(row.buyerId) ?? null,
+            currency: row.currencyCode,
+            total: row.total,
+            fulfillmentWarehouseId: row.fulfillmentWarehouseId,
+            branchName: snapshot.branchName,
+            addressLine: snapshot.addressLine,
+            regionId: snapshot.regionId ?? null,
+            geoLat: snapshot.geoLat ?? null,
+            geoLng: snapshot.geoLng ?? null,
+            contactName: optionalText(snapshot, 'contactName'),
+            contactPhone: optionalText(snapshot, 'contactPhone'),
+          },
+        ];
+      }),
+    );
   }
 
   /**
@@ -87,13 +160,14 @@ export class OrderViewsService {
     return await withTenantTx(tenant, async (tx) => {
       const row = await this.repository.findTx(tx, tenant.businessId, scope, orderId);
       if (row === undefined) throw new DomainError('NOT_FOUND');
-      const [items, reasons, history, names] = [
+      const [items, reasons, history, names, deliveries] = [
         await this.repository.itemsTx(tx, orderId),
         await this.repository.changeReasonsTx(tx, orderId),
         await this.repository.historyTx(tx, orderId),
         await this.repository.partyNamesTx(tx, [row.sellerId, row.buyerId]),
+        await deliverySummariesTx(tx, [orderId]),
       ];
-      const base = header(row, names);
+      const base = header(row, names, deliveries.get(orderId) ?? null);
       const snapshot = row.deliverySnapshot;
       return {
         ...base,
@@ -152,14 +226,19 @@ function optionalText(snapshot: object, key: string): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-function summary(row: OrderRow, names: ReadonlyMap<string, string>): OrderSummaryView {
-  return { ...header(row, names), total: row.total, itemCount: row.itemCount };
+function summary(
+  row: OrderRow,
+  names: ReadonlyMap<string, string>,
+  delivery: DeliverySummaryView | null,
+): OrderSummaryView {
+  return { ...header(row, names, delivery), total: row.total, itemCount: row.itemCount };
 }
 
 /** Liste ve detayın ortak başlığı. */
 function header(
   row: OrderRow,
   names: ReadonlyMap<string, string>,
+  delivery: DeliverySummaryView | null,
 ): Omit<OrderSummaryView, 'total' | 'itemCount'> {
   return {
     id: row.id,
@@ -174,5 +253,6 @@ function header(
     currency: row.currencyCode,
     submittedAt: row.submittedAt.toISOString(),
     approvedAt: row.approvedAt?.toISOString() ?? null,
+    delivery,
   };
 }

@@ -1,0 +1,105 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import {
+  courierDeliveryListQuerySchema,
+  type CourierDeliveryListView,
+  type CourierListView,
+  deliveryAssignSchema,
+  deliveryListQuerySchema,
+  type DeliveryListView,
+  type DeliveryView,
+} from '@b2b/shared';
+import { z } from 'zod';
+import { type AuditHttpRequest, requestAuditContext } from '../../core/audit';
+import { RequirePermission } from '../../core/auth/access-decorators';
+import { CurrentTenant, type TenantContext } from '../../core/tenant-context';
+import { DeliveryService } from './delivery.service';
+
+const idSchema = z.uuid();
+
+/** Yanıt durum kodunu ayarlayan en küçük arayüz (Fastify reply). */
+interface StatusReply {
+  status(code: number): unknown;
+}
+
+/**
+ * Kargocu atama (openapi `POST /api/v1/orders/{id}/delivery`; F5.1a, US-046 AC1). Yalnız siparişin
+ * satıcısı; başka işletmenin veya kapsam dışı sipariş `404`. İlk atama `201`, yeniden atama `200`.
+ */
+@Controller('api/v1/orders')
+export class OrderDeliveryController {
+  constructor(@Inject(DeliveryService) private readonly deliveries: DeliveryService) {}
+
+  @Post(':id/delivery')
+  @RequirePermission('delivery.assign')
+  async assign(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Req() req: AuditHttpRequest,
+    @Res({ passthrough: true }) reply: StatusReply,
+  ): Promise<DeliveryView> {
+    const result = await this.deliveries.assign(
+      tenant,
+      idSchema.parse(id),
+      deliveryAssignSchema.parse(body),
+      requestAuditContext(req),
+    );
+    reply.status(result.created ? 201 : 200);
+    return result.delivery;
+  }
+}
+
+/** Teslimatlar (openapi `delivery` etiketi; F5.1a). Kargocu uçları yalnız kendi teslimatı (R57). */
+@Controller('api/v1/deliveries')
+export class DeliveriesController {
+  constructor(@Inject(DeliveryService) private readonly deliveries: DeliveryService) {}
+
+  /** F5.1b toptancı listesi; `delivery.view` (all / warehouse). */
+  @Get()
+  @RequirePermission('delivery.view')
+  async list(
+    @CurrentTenant() tenant: TenantContext,
+    @Query() query: unknown,
+  ): Promise<DeliveryListView> {
+    return await this.deliveries.list(tenant, deliveryListQuerySchema.parse(query));
+  }
+
+  /** E2: atanabilir kargocular (ad; telefon yok). */
+  @Get('couriers')
+  @RequirePermission('delivery.assign')
+  async couriers(@CurrentTenant() tenant: TenantContext): Promise<CourierListView> {
+    return await this.deliveries.couriers(tenant);
+  }
+
+  /** US-046 AC3: kargocunun teslim edilmemiş teslimatları (S1 = A tutar). */
+  @Get('mine')
+  @RequirePermission('delivery.update_own')
+  async mine(
+    @CurrentTenant() tenant: TenantContext,
+    @Query() query: unknown,
+  ): Promise<CourierDeliveryListView> {
+    return await this.deliveries.mine(tenant, courierDeliveryListQuerySchema.parse(query));
+  }
+
+  /** US-046 AC2: "Yola çıktım" (stok düşer, sipariş `shipped`). */
+  @Post(':id/depart')
+  @HttpCode(200)
+  @RequirePermission('delivery.update_own')
+  async depart(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+  ): Promise<DeliveryView> {
+    return await this.deliveries.depart(tenant, idSchema.parse(id));
+  }
+}
