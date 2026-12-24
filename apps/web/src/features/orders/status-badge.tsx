@@ -3,7 +3,7 @@
 import { type OrderStatus, type OrderStatusTone, orderStatusTone } from '@b2b/shared';
 import { useTranslations } from 'next-intl';
 
-const TONES: Record<OrderStatusTone, string> = {
+export const TONES: Record<OrderStatusTone, string> = {
   amber: 'bg-amber-50 text-amber-700 ring-amber-600/20',
   indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
   violet: 'bg-violet-50 text-violet-700 ring-violet-600/20',

@@ -668,3 +668,36 @@ export async function setQuantityStock(
     await client.query('commit');
   });
 }
+
+/**
+ * F5.1b: kargocunun "Yola çıktım"ı API ile (mobil ekran F5.1c'de). Kargocu oturumu SMS koduyla
+ * açılır; açık teslimat `GET /deliveries/mine` ile bulunur, `POST /deliveries/{id}/depart` çağrılır.
+ */
+export async function courierDepart(
+  browser: Browser,
+  phone: string,
+  sellerBusinessId: string,
+): Promise<void> {
+  const page = await (await browser.newContext()).newPage();
+  try {
+    await loginThroughUi(page, 'az', phone);
+    await page.waitForURL('**/az/seller');
+    const refreshed = await page.request.post('/api/v1/auth/refresh', {
+      headers: { 'X-Client': 'web', 'X-Requested-With': 'fetch' },
+      data: {},
+    });
+    const { accessToken } = (await refreshed.json()) as { accessToken: string };
+    const headers = { Authorization: `Bearer ${accessToken}`, 'X-Business-Id': sellerBusinessId };
+    const mine = await page.request.get('/api/v1/deliveries/mine', { headers });
+    const list = (await mine.json()) as { items: { id: string }[] };
+    const delivery = list.items[0];
+    if (delivery === undefined) throw new Error('kargocunun açık teslimatı yok');
+    const departed = await page.request.post(`/api/v1/deliveries/${delivery.id}/depart`, {
+      headers,
+      data: {},
+    });
+    if (!departed.ok()) throw new Error(`depart ${String(departed.status())}`);
+  } finally {
+    await page.context().close();
+  }
+}

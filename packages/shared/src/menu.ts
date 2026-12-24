@@ -143,7 +143,8 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
       ready: true,
       path: 'orders',
     },
-    soon('delivery', ['delivery.view']),
+    // F5.1b: toptancı teslimat listesi ve kargocu atama (US-046); kargocu mobil F5.1c.
+    { key: 'delivery', anyOf: ['delivery.view'], ready: true, path: 'deliveries' },
     soon('ledger', ['ledger.view']),
     soon('reports', ['reports.view']),
     { key: 'team', anyOf: ['team.manage'], ready: true, path: 'team' },

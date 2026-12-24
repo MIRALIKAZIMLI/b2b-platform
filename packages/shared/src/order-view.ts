@@ -322,3 +322,64 @@ export function approveErrorLines(code: string, details: unknown): ApproveErrorL
   }
   return [];
 }
+
+// ---------------------------------------------------------------- F5.1b: teslimat (kargocu atama)
+
+type DeliveryRef = { readonly status: string } | null;
+
+/**
+ * F5.1b: "Kargocu ata" / "Kargocuyu değiştir" düğmesi (yalnız görünüm; kapsam ve kesin kural
+ * sunucuda). `preparing` siparişte atama, `ready_to_ship` + teslimat `assigned` iken değiştirme;
+ * `in_transit` ve sonrasında düğme yok. Yalnız toptancı tarafı, `delivery.assign` izniyle.
+ */
+export function canAssignCourier(
+  side: 'seller' | 'buyer',
+  order: { readonly status: OrderStatus; readonly delivery: DeliveryRef },
+  permissions: readonly { readonly code: string }[],
+): 'assign' | 'change' | null {
+  if (side !== 'seller') return null;
+  if (!permissions.some((permission) => permission.code === 'delivery.assign')) return null;
+  if (order.status === 'preparing' && order.delivery === null) return 'assign';
+  if (
+    order.status === 'ready_to_ship' &&
+    order.delivery !== null &&
+    order.delivery.status === 'assigned'
+  ) {
+    return 'change';
+  }
+  return null;
+}
+
+/** Teslimat listesi menüsü ve sayfası (`delivery.view`). */
+export function canViewDeliveries(permissions: readonly { readonly code: string }[]): boolean {
+  return permissions.some((permission) => permission.code === 'delivery.view');
+}
+
+/** Atama hatasının ekranda nereye ineceği (AC4). */
+export type CourierAssignErrorTarget = 'field' | 'refresh' | 'general';
+
+export function courierAssignErrorTarget(code: string): CourierAssignErrorTarget {
+  if (code === 'COURIER_NOT_ELIGIBLE') return 'field';
+  if (code === 'INVALID_STATE_TRANSITION') return 'refresh';
+  return 'general';
+}
+
+export type DeliveryStatusTone = OrderStatusTone;
+
+/** Teslimat rozeti: sipariş rozetleriyle aynı görünüm dili. */
+export function deliveryStatusTone(status: string): DeliveryStatusTone {
+  switch (status) {
+    case 'assigned':
+      return 'indigo';
+    case 'in_transit':
+    case 'delivered_pending':
+      return 'violet';
+    case 'confirmed':
+    case 'resolved':
+      return 'emerald';
+    case 'disputed':
+      return 'rose';
+    default:
+      return 'slate';
+  }
+}
