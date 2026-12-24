@@ -671,17 +671,10 @@ export async function setQuantityStock(
 
 /**
  * F5.1b: kargocunun "Yola çıktım"ı API ile (mobil ekran F5.1c'de). Kargocu oturumu SMS koduyla
- * açılır; açık teslimat `GET /deliveries/mine` ile bulunur, `POST /deliveries/{id}/depart` çağrılır.
+ * verilen sayfada (giriş yapılmış) açık; açık teslimat `GET /deliveries/mine` ile bulunur, `POST /deliveries/{id}/depart` çağrılır.
  */
-export async function courierDepart(
-  browser: Browser,
-  phone: string,
-  sellerBusinessId: string,
-): Promise<void> {
-  const page = await (await browser.newContext()).newPage();
-  try {
-    await loginThroughUi(page, 'az', phone);
-    await page.waitForURL('**/az/seller');
+export async function courierDepart(page: Page, sellerBusinessId: string): Promise<void> {
+  {
     const refreshed = await page.request.post('/api/v1/auth/refresh', {
       headers: { 'X-Client': 'web', 'X-Requested-With': 'fetch' },
       data: {},
@@ -697,7 +690,5 @@ export async function courierDepart(
       data: {},
     });
     if (!departed.ok()) throw new Error(`depart ${String(departed.status())}`);
-  } finally {
-    await page.context().close();
   }
 }

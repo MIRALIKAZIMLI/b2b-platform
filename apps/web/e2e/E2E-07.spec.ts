@@ -240,7 +240,11 @@ test('E2E-07 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b-AC5 F5.1b-AC6 F4.6b-AC1 F4.6b-A
 
   // Kargocunun "Yola çıktım"ı API ile (mobil ekran F5.1c) → `shipped` iki tarafta; kargocu
   // atanmışken değiştirme düğmesi kalkar (AC2).
-  await courierDepart(browser, courier.phone, sellerId);
+  // Aynı numaraya ikinci SMS bekleme süresine takılmamak için kargocu tek kez giriş yapar.
+  const courierPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(courierPage, 'az', courier.phone);
+  await courierPage.waitForURL('**/az/seller');
+  await courierDepart(courierPage, sellerId);
   await sellerPage.goto('/az/seller/orders?tab=in_progress');
   await sellerPage.getByTestId('orders-row').filter({ hasText: first }).click();
   await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Yoldadır/);
@@ -252,9 +256,7 @@ test('E2E-07 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b-AC5 F5.1b-AC6 F4.6b-AC1 F4.6b-A
   await shot(buyerPage, '13-perakendeci-yolda-az');
 
   // F5.1b-AC3: kargocu (delivery.view yok) menüde "Çatdırılma" görmez, adres açılırsa no_access.
-  const courierPage = await (await browser.newContext()).newPage();
-  await loginThroughUi(courierPage, 'az', courier.phone);
-  await courierPage.waitForURL('**/az/seller');
+  await courierPage.goto('/az/seller');
   await expect(courierPage.getByRole('link', { name: 'Çatdırılma' })).toHaveCount(0);
   await courierPage.goto('/az/seller/deliveries');
   await expect(courierPage.getByTestId('deliveries-no-access')).toBeVisible();
