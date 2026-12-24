@@ -5,9 +5,21 @@
 import { randomInt } from 'node:crypto';
 import { Client } from 'pg';
 
-/** Test için rastgele, geçerli bir Azerbaycan mobil numarası (+99450xxxxxxx). */
+const PHONE_SUFFIX_SPACE = 10_000_000;
+
+// F4.9: eskiden her çağrı 10 milyonluk aralıktan bağımsız rastgele sayı çekiyordu; bir koşuda
+// binlerce kullanıcı açıldığı için (doğum günü olasılığı) `users_phone_e164_uq` ara sıra çakışıyordu.
+// Şimdi her test dosyası (Vitest her dosyayı ayrı modül örneğiyle yükler) zamana bağlı bir
+// başlangıçtan artan sayaçla üretir: süreç içinde 10 milyon çağrıya kadar tekrar yok. Entegrasyon
+// dosyaları sırayla koştuğundan (fileParallelism: false) sonraki dosyanın başlangıcı (ms × 10)
+// öncekinin kullandığı aralığın ötesindedir; aralık ~16 dakikada bir döner, bir CI parçası daha kısa.
+let nextPhoneSuffix = (Date.now() * 10 + randomInt(0, 10)) % PHONE_SUFFIX_SPACE;
+
+/** Test için geçerli, bu süreçte tekrar etmeyen bir Azerbaycan mobil numarası (+99450xxxxxxx). */
 export function randomTestPhone(): string {
-  return `+99450${randomInt(0, 10_000_000).toString().padStart(7, '0')}`;
+  const suffix = nextPhoneSuffix;
+  nextPhoneSuffix = (nextPhoneSuffix + 1) % PHONE_SUFFIX_SPACE;
+  return `+99450${suffix.toString().padStart(7, '0')}`;
 }
 
 /** Bilinen telefonla tek kullanıcı ekler (oturum testleri, F1.5b). */

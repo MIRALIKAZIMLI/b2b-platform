@@ -15,6 +15,8 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "test:coverage": "vitest run --config vitest.coverage.config.mts --coverage",
+    "test:coverage:shard": "vitest run --config vitest.coverage.shard.config.mts --coverage --reporter=dot --reporter=blob",
+    "test:coverage:merge": "vitest run --config vitest.coverage.config.mts --merge-reports --coverage",
     "test:isolation": "vitest run --config vitest.integration.config.mts isolation",
     "db:bootstrap": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/cli.js db:bootstrap",
     "db:migrate": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/cli.js db:migrate",

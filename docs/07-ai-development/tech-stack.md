@@ -148,7 +148,7 @@ Kesin sürümler `package.json` dosyalarında sabittir; bu tablo onların özeti
 | Meilisearch imajı | `getmeili/meilisearch:v1.55.0` | |
 | MinIO imajı | — | Eklenmedi; yerine disk deposu (ADR-0023) |
 | gitleaks (CI) | `ghcr.io/gitleaks/gitleaks:v8.30.1` | |
-| GitHub Actions | `actions/checkout` v7.0.1, `actions/setup-node` v7.1.0, `pnpm/action-setup` v6.1.0 | Commit SHA ile sabit |
+| GitHub Actions | `actions/checkout` v7.0.1, `actions/setup-node` v7.1.0, `pnpm/action-setup` v6.1.0, `actions/upload-artifact` v7.0.2 + `actions/download-artifact` v8.0.2 (F4.9: integration parçalarının blob raporu) | Commit SHA ile sabit |
 
 ## 7.2 Kurulu sürümler (F0.3b, 2026-10-24)
 
