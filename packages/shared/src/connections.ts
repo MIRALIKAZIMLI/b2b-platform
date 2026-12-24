@@ -508,6 +508,8 @@ export function incomingCardView(item: IncomingCardInput, lang: string): Incomin
 export interface PushTarget {
   readonly area: 'seller' | 'buyer';
   readonly path: string;
+  /** F5.1c: sipariş bildirimlerinde sipariş kimliği (detay ekranı); diğerlerinde yok. */
+  readonly orderId?: string;
 }
 
 const PUSH_TARGETS: Readonly<Record<string, readonly PushTarget[]>> = {
@@ -529,7 +531,24 @@ const PUSH_TARGETS: Readonly<Record<string, readonly PushTarget[]>> = {
   dormant_profile_reminder: [{ area: 'buyer', path: 'profile' }],
   dormant_warning: [{ area: 'buyer', path: 'profile' }],
   new_buyer_in_region: [{ area: 'seller', path: 'directory' }],
+  // F5.1c (US-046 AC1): kargocuya atama → "Bugün" listesi (kargocu `seller` alanında çalışır).
+  delivery_assigned: [{ area: 'seller', path: 'my-deliveries' }],
 };
+
+/**
+ * F5.1c: sipariş bildirimleri (konu = sipariş kimliği) iki alanda da sipariş detayına gider;
+ * alan seçili işletmeden belirlenir (F4.6c: `/orders/[id]` ortak adres).
+ */
+const ORDER_PUSH_TYPES: ReadonlySet<string> = new Set([
+  'order_submitted',
+  'order_approved',
+  'order_approved_with_changes',
+  'order_rejected',
+  'order_cancelled_by_buyer',
+  'order_cancelled_by_seller',
+  'order_shipped',
+]);
+const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Push `data` (`{ type, id }`) → ekran; bilinmeyen tür veya bozuk veri `undefined`. Alan verilirse
@@ -538,6 +557,11 @@ const PUSH_TARGETS: Readonly<Record<string, readonly PushTarget[]>> = {
 export function pushRoute(data: unknown, area?: PushTarget['area']): PushTarget | undefined {
   if (typeof data !== 'object' || data === null || !('type' in data)) return undefined;
   const type = data.type;
+  if (typeof type === 'string' && ORDER_PUSH_TYPES.has(type)) {
+    const id = 'id' in data ? data.id : undefined;
+    if (area === undefined || typeof id !== 'string' || !UUID_TEXT.test(id)) return undefined;
+    return { area, path: 'orders', orderId: id };
+  }
   if (typeof type !== 'string' || !Object.hasOwn(PUSH_TARGETS, type)) return undefined;
   const targets = PUSH_TARGETS[type] ?? [];
   return area === undefined ? targets[0] : targets.find((target) => target.area === area);

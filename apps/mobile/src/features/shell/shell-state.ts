@@ -44,7 +44,7 @@ export function mobileMenu(me: Pick<Me, 'activeBusiness'>, area: MobileArea): Me
  * Hazır menü öğesinin mobil adresi (expo-router; grup adı adreste yoktur). Yalnız mobilde ekranı
  * olan öğeler; diğerleri bağlantısız kalır. F2.4: perakendeci profili. F2.11b: dizin. F2.12b: istekler.
  * F3.11d: depo stoğu (Müfettiş #91: menüdeki "Stok" mobilde rotasızdı). F3.12c: ürünler. F4.1c: sepet.
- * F4.6c: siparişler (iki alanda aynı adres; taraf seçili işletmeden).
+ * F4.6c: siparişler (iki alanda aynı adres; taraf seçili işletmeden). F5.1c: kargocu "Bugün".
  */
 type MobileRoute =
   | '/business-profile'
@@ -56,7 +56,8 @@ type MobileRoute =
   | '/stock'
   | '/products'
   | '/cart'
-  | '/orders';
+  | '/orders'
+  | '/deliveries';
 
 const MOBILE_ROUTES: Readonly<Record<string, MobileRoute>> = {
   'buyer:profile': '/business-profile',
@@ -79,6 +80,8 @@ const MOBILE_ROUTES: Readonly<Record<string, MobileRoute>> = {
   // F4.6c: sipariş listesi ve detay (US-043, US-048); toptancı onayı detayda.
   'seller:orders': '/orders',
   'buyer:orders': '/orders',
+  // F5.1c: kargocunun teslimat listesi (US-046 AC3).
+  'seller:my_deliveries': '/deliveries',
 };
 
 /** Menü `path`'i → mobil adres (push dokunuşu için; `MOBILE_ROUTES` ile aynı ekranlar). */
@@ -86,17 +89,26 @@ const PATH_ROUTES: Readonly<Record<string, MobileRoute>> = {
   'seller:requests': '/requests',
   'buyer:incoming-requests': '/incoming-requests',
   'buyer:suppliers': '/suppliers',
+  // F5.1c: `delivery_assigned` dokunuşu.
+  'seller:my-deliveries': '/deliveries',
 };
+
+/** Push dokunuşunun adresi: sabit ekran ya da sipariş detayı (F5.1c). */
+export type PushHref =
+  MobileRoute | { readonly pathname: '/orders/[id]'; readonly params: { readonly id: string } };
 
 /**
  * Push dokunuşunun açacağı ekran (F2.13b-AC7). Bildirim seçili işletmenin alanına aitse adres
  * döner; değilse (ör. toptancı bildirimi perakendeci işletmesi seçiliyken) `undefined` — uygulama
  * yalnız açılır, yanlış alanda boş ekran gösterilmez.
  */
-export function pushHref(data: unknown, area: MobileArea | undefined): MobileRoute | undefined {
+export function pushHref(data: unknown, area: MobileArea | undefined): PushHref | undefined {
   if (area === undefined) return undefined;
   const target = pushRoute(data, area);
   if (target === undefined) return undefined;
+  if (target.orderId !== undefined) {
+    return { pathname: '/orders/[id]', params: { id: target.orderId } };
+  }
   return PATH_ROUTES[`${target.area}:${target.path}`];
 }
 

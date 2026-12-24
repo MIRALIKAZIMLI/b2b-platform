@@ -333,6 +333,15 @@ export function OrderDeliveryCard({ order }: { readonly order: Order }) {
       <Text style={styles.strong}>{snapshot.branchName}</Text>
       <Text style={styles.body}>{snapshot.addressLine}</Text>
       {contact !== '' && <Text style={styles.body}>{contact}</Text>}
+      {order.delivery !== null && (
+        <View style={styles.deliveryRow} testID="order-delivery-row">
+          <Text style={styles.hint}>
+            {t('orders.delivery.courier')}:{' '}
+            {order.delivery.courierName ?? t('orders.delivery.no_courier')}
+          </Text>
+          <Text style={styles.strong}>{t(`deliveries.status.${order.delivery.status}`)}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -595,6 +604,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   strong: { fontSize: 14, fontWeight: '600', color: colors.text },
+  deliveryRow: { marginTop: space.sm, gap: 2 },
   body: { fontSize: 14, lineHeight: 20, color: colors.text },
   timeline: { gap: space.lg, paddingLeft: space.xs },
   event: { flexDirection: 'row', gap: space.md },

@@ -1,6 +1,8 @@
 // Teslimat (F5.1a; data-model §4.13, state-machines §4; openapi `delivery` etiketi). API isteği
 // burada doğrulanır; toptancı web (F5.1b) ve kargocu mobil (F5.1c) ekranları aynı türleri kullanır.
 import { z } from 'zod';
+import { browseCurrency } from './browse-view';
+import { formatMoney } from './format';
 import type { OrderStatus } from './orders';
 
 export const DELIVERY_STATUSES = [
@@ -113,4 +115,121 @@ export interface CourierView {
 
 export interface CourierListView {
   readonly items: readonly CourierView[];
+}
+
+// ---- Kargocu mobil "Bugün" ekranı (F5.1c; US-046 AC2–AC3) ----
+
+/** Kargocu ekranı yalnız bu izinle açılır (menü ve doğrudan adres; asıl yetki API'dedir). */
+export const COURIER_PERMISSION = 'delivery.update_own';
+
+/** F5.1c-AC2: menü öğesi ve ekran erişimi. */
+export function canUseCourierScreen(permissions: readonly { readonly code: string }[]): boolean {
+  return permissions.some((permission) => permission.code === COURIER_PERMISSION);
+}
+
+export interface CourierDeliverySections {
+  /** `assigned`: henüz yola çıkılmamış. */
+  readonly toDepart: readonly CourierDeliveryView[];
+  /** `in_transit`: yolda. */
+  readonly inTransit: readonly CourierDeliveryView[];
+}
+
+function byAssignedAt(a: CourierDeliveryView, b: CourierDeliveryView): number {
+  if (a.assignedAt !== b.assignedAt) return a.assignedAt < b.assignedAt ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * F5.1c-AC1: API'nin döndürdüğü kendi teslimatları iki bölüme ayırır; bölüm içinde atama zamanına
+ * göre (en eski önce). Bilinmeyen durum (ör. ileride eklenen) gösterilmez.
+ */
+export function courierDeliverySections(
+  items: readonly CourierDeliveryView[],
+): CourierDeliverySections {
+  const toDepart = items.filter((item) => item.status === 'assigned').sort(byAssignedAt);
+  const inTransit = items.filter((item) => item.status === 'in_transit').sort(byAssignedAt);
+  return { toDepart, inTransit };
+}
+
+/** F5.1c-AC3: "Yola çıktım" yalnız `assigned` teslimatta ve izinle; istek sürerken kapalı. */
+export function canDepart(
+  delivery: Pick<CourierDeliveryView, 'status'>,
+  permissions: readonly { readonly code: string }[],
+  busy = false,
+): boolean {
+  return !busy && delivery.status === 'assigned' && canUseCourierScreen(permissions);
+}
+
+export type DepartErrorOutcome = 'changed' | 'gone' | 'no_access' | 'failed';
+
+/**
+ * F5.1c-AC3: "Yola çıktım" hatası → ekran davranışı. `409` durum değişti (liste yenilenir), `404`
+ * başkasına atandı / silindi (kart düşer), `403` izin yok.
+ */
+export function departErrorOutcome(status: number): DepartErrorOutcome {
+  if (status === 409) return 'changed';
+  if (status === 404) return 'gone';
+  if (status === 403) return 'no_access';
+  return 'failed';
+}
+
+export type MapPlatform = 'ios' | 'android';
+
+export interface CourierLinks {
+  /** `tel:` bağlantısı; telefon yoksa veya geçersizse null. */
+  readonly phoneUrl: string | null;
+  /** Harita bağlantısı; ne konum ne adres varsa null. */
+  readonly mapUrl: string | null;
+}
+
+const COORD = /^-?\d{1,3}(\.\d+)?$/;
+
+function validCoordinate(lat: string | null, lng: string | null): [string, string] | null {
+  if (lat === null || lng === null || !COORD.test(lat) || !COORD.test(lng)) return null;
+  if (Math.abs(Number(lat)) > 90 || Math.abs(Number(lng)) > 180) return null;
+  return [lat, lng];
+}
+
+/**
+ * F5.1c-AC5: tek dokunuşla arama ve harita. Telefon yalnız rakam ve baştaki `+` ile; yalnız veri
+ * varsa bağlantı üretilir. Konum doluysa enlem-boylamla, yoksa adres metniyle aranır. 🔒 Çıktı
+ * log'a, hata metnine veya analitiğe yazılmaz.
+ */
+export function courierLinks(
+  delivery: Pick<CourierDeliveryView, 'contactPhone' | 'geoLat' | 'geoLng' | 'addressLine'>,
+  platform: MapPlatform,
+): CourierLinks {
+  const rawPhone = delivery.contactPhone?.trim() ?? '';
+  const digits = rawPhone.replace(/\D/g, '');
+  const phoneUrl =
+    digits.length >= 5 && digits.length <= 15
+      ? `tel:${rawPhone.startsWith('+') ? '+' : ''}${digits}`
+      : null;
+
+  const coordinate = validCoordinate(delivery.geoLat, delivery.geoLng);
+  const address = delivery.addressLine.trim();
+  let mapUrl: string | null = null;
+  if (coordinate !== null) {
+    const [lat, lng] = coordinate;
+    mapUrl =
+      platform === 'ios'
+        ? `https://maps.apple.com/?ll=${lat},${lng}&q=${lat},${lng}`
+        : `geo:${lat},${lng}?q=${lat},${lng}`;
+  } else if (address !== '') {
+    const query = encodeURIComponent(address);
+    mapUrl = platform === 'ios' ? `https://maps.apple.com/?q=${query}` : `geo:0,0?q=${query}`;
+  }
+  return { phoneUrl, mapUrl };
+}
+
+/** F5.1c-AC1: tahsil edilecek tutar; `decimal` metni `number`'a çevrilmeden biçimlenir (S1 = A). */
+export function courierAmountText(
+  delivery: Pick<CourierDeliveryView, 'amountToCollect' | 'currency'>,
+  lang: string,
+): string {
+  return formatMoney(
+    { amount: delivery.amountToCollect, currency: delivery.currency },
+    lang,
+    browseCurrency(delivery.currency),
+  );
 }
