@@ -28,6 +28,8 @@ export const NOTIFICATION_TYPES = [
   'order_rejected',
   'order_cancelled_by_buyer',
   'order_cancelled_by_seller',
+  'delivery_assigned',
+  'order_shipped',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -155,6 +157,12 @@ const orderSubmittedPayload = z.object({
   orderId: z.uuid(),
   sellerId: z.uuid(),
   buyerId: z.uuid(),
+  userId: z.uuid(),
+});
+const deliveryAssignedPayload = z.object({
+  deliveryId: z.uuid(),
+  orderId: z.uuid(),
+  sellerId: z.uuid(),
   userId: z.uuid(),
 });
 
@@ -386,6 +394,39 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
           userId: event.userId,
           businessId: byBuyer ? event.sellerId : event.buyerId,
           type: byBuyer ? 'order_cancelled_by_buyer' : 'order_cancelled_by_seller',
+          subjectId: event.orderId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F5.1a (US-046 AC1, V13): kargocuya; konu teslimat kimliği. Adres, telefon ve tutar bildirime
+    // girmez (R57); uygulama "Bugün" listesini API'den açar.
+    'delivery.assigned',
+    (payload: unknown): NotificationIntent[] => {
+      const event = deliveryAssignedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.sellerId,
+          type: 'delivery_assigned',
+          subjectId: event.deliveryId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F5.1a (US-046 AC2, US-054 "Sipariş yola çıktı"): gönderen + şube onaylayıcılarına; konu sipariş.
+    'order.shipped',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderSubmittedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'order_shipped',
           subjectId: event.orderId,
           params: {},
         },

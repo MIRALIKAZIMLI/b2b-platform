@@ -563,7 +563,7 @@ Onayımı bekle.
 - **Dosyalar:** `.github/workflows/ci.yml` (`integration` işi parçalara bölünür, birleşik kapsam), `apps/api/vitest.coverage.shard.config.mts`, `apps/api/test/users.ts` (`randomTestPhone`), belge durum satırları, `docs/ai-context.md` ≤ 12 KB.
 - **Kabul:** F4.9-AC1–AC7 (kart [docs/tasks/F4.9.md](../tasks/F4.9.md)); kapsam eşikleri aynen.
 - **Test:** Birim (`randomTestPhone`) + CI çalıştırması.
-- **Durum:** 🔄 PR açık.
+- **Durum:** ✅ #121.
 
 ---
 
@@ -575,6 +575,8 @@ Onayımı bekle.
 - **Dosyalar:** `m/delivery/*` (`deliveries`, `delivery_attempts`), `providers/{own-courier.ts, manual-carrier.ts}`, `POST /api/v1/orders/{id}/delivery`, `GET /api/v1/deliveries/mine`, `/depart`, kargocu mobil "Bugün" ekranı.
 - **Kabul:** US-046 AC1–AC4.
 - **Test:** Entegrasyon + izolasyon.
+- **Bölündü:** F5.1a API (kart [docs/tasks/F5.1a.md](../tasks/F5.1a.md); migration 0055; faz spesifikasyonu [docs/tasks/F5-faz-spesifikasyonu.md](../tasks/F5-faz-spesifikasyonu.md)) → F5.1b toptancı web → F5.1c kargocu mobil.
+- **Durum:** F5.1a 🔄 PR açık.
 
 ### F5.2 — "Teslim ettim"
 

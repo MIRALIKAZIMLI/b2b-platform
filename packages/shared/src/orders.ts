@@ -2,6 +2,7 @@
 // Gönderim isteği API'de doğrulanır; ekranlar (F4.2b) aynı türleri kullanır.
 import { z } from 'zod';
 import { CART_QTY_PATTERN, type CartLineStatus } from './cart';
+import type { DeliverySummaryView } from './deliveries';
 import type { ErrorCode } from './errors';
 import type { MoneyView } from './pricing';
 
@@ -224,6 +225,8 @@ export interface OrderSummaryView {
   readonly itemCount: number;
   readonly submittedAt: string;
   readonly approvedAt: string | null;
+  /** F5.1a: teslimat özeti (kargocu atanmadıysa null). */
+  readonly delivery: DeliverySummaryView | null;
 }
 
 export interface OrderListView {

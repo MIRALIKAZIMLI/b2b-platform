@@ -3,8 +3,9 @@
 // Satır başına sorgu yok: liste tek sorgu, detay sipariş + satır + değişiklik + geçmiş.
 import { Injectable } from '@nestjs/common';
 import type { OrderPriceSource, OrderStatus } from '@b2b/shared';
-import { and, asc, desc, eq, gte, inArray, lt, lte, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, lte, or, type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
+import { courierAssignedCondition } from './delivery-read';
 import type { DeliverySnapshot } from './order-draft';
 import type { OrderScope } from './order-scope';
 import { orderItemChanges, orderItems, orders, orderStatusHistory } from './orders.schema';
@@ -44,6 +45,17 @@ export interface OrderRow {
   readonly autoConfirmed: boolean;
   readonly rejectReason: string | null;
   readonly itemCount: number;
+}
+
+export interface DeliveryOrderRow {
+  readonly id: string;
+  readonly number: string;
+  readonly status: OrderStatus;
+  readonly buyerId: string;
+  readonly currencyCode: string;
+  readonly total: string;
+  readonly fulfillmentWarehouseId: string | null;
+  readonly deliverySnapshot: DeliverySnapshot;
 }
 
 export interface OrderItemRow {
@@ -194,6 +206,28 @@ export class OrderViewsRepository {
     return rows;
   }
 
+  /** F5.1a: toptancının siparişlerinden teslimat listelerine gereken alanlar (kapsam çağıranda). */
+  async deliveryOrdersTx(
+    tx: Tx,
+    sellerId: string,
+    orderIds: readonly string[],
+  ): Promise<DeliveryOrderRow[]> {
+    if (orderIds.length === 0) return [];
+    return await tx
+      .select({
+        id: orders.id,
+        number: orders.number,
+        status: sql<OrderStatus>`${orders.status}`,
+        buyerId: orders.buyerId,
+        currencyCode: orders.currencyCode,
+        total: orders.total,
+        fulfillmentWarehouseId: orders.fulfillmentWarehouseId,
+        deliverySnapshot: sql<DeliverySnapshot>`${orders.deliverySnapshot}`,
+      })
+      .from(orders)
+      .where(and(eq(orders.sellerId, sellerId), inArray(orders.id, [...orderIds])));
+  }
+
   /** Karşı taraf ünvanları (`order_party_names`, 100'lük parçalarla). */
   async partyNamesTx(tx: Tx, businessIds: readonly string[]): Promise<Map<string, string>> {
     const result = new Map<string, string>();
@@ -219,12 +253,15 @@ export function scopeConditions(businessId: string, scope: OrderScope): SQL[] | 
   }
   const conditions: SQL[] = [eq(orders.sellerId, businessId)];
   if (scope.kind === 'assigned') {
-    conditions.push(
+    // Temsilci: bağlantısında atandığı müşteriler; kargocu (F5.1a V1): kendisine atanmış teslimatlar.
+    const assigned = or(
       inArray(
         orders.connectionId,
         sql`(select c.id from connections c where c.seller_id = ${businessId} and c.sales_rep_membership_id = ${scope.membershipId})`,
       ),
+      courierAssignedCondition(scope.membershipId),
     );
+    if (assigned !== undefined) conditions.push(assigned);
   }
   if (scope.kind === 'warehouse') {
     conditions.push(eq(orders.fulfillmentWarehouseId, scope.warehouseId));

@@ -196,6 +196,7 @@ describe('evaluateRlsTable — platformun yazamadığı tablolar (F2.18, US-016 
       [
         'branch_discounts',
         'customer_prices',
+        'deliveries',
         'documents',
         'import_jobs',
         'ledger_entries',

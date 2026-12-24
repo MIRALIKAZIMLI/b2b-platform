@@ -606,6 +606,9 @@ describe('F4.4a toptancı sipariş kararı (entegrasyon)', () => {
   it('F4.4a-STK3 sevk: on_hand ve reserved aynı miktarda düşer, siparişin hareketlerinden', async () => {
     const placed = await placeOrder({ lines: [{ qty: '2', price: '10' }], stock: ['100'] });
     expect((await approve(placed)).status).toBe(200);
+    // F5.1a R58 (kullanıcı onaylı F5 spes): `ship` artık `approved`'da değil, `preparing` /
+    // `ready_to_ship`'te yazılır; sevk kuralı (miktar, kaynak) aynı.
+    expect((await prepare(placed)).status).toBe(200);
     await settle(placed, 'ship');
     expect(await stockRow(placed.seller, placed.warehouseId, placed.variants[0] ?? '')).toEqual({
       on_hand: '52.000',

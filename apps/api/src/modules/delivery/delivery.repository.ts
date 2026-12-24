@@ -1,0 +1,213 @@
+// Teslimat yazımları ve okumaları (F5.1a). Kendi P tablosu RLS'iyle (satıcı yazar, taraflar okur);
+// kargocu uygunluğu ve adları yalnız 0055 DEFINER'larıyla. Toptancı listesinin depo kapsamı siparişin
+// karşılama deposundan (izinli yön `delivery → orders`).
+import { Injectable } from '@nestjs/common';
+import type { DeliveryProviderCode, DeliveryStatus } from '@b2b/shared';
+import { and, desc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm';
+import type { Tx } from '../../core/db';
+import { orders } from '../orders';
+import { deliveries } from './delivery.schema';
+
+/** `delivery_courier_names` kimlik sınırı (22023); sayfa boyu (≤ 100) bunu aşmaz. */
+export const COURIER_NAMES_MAX = 100;
+
+export interface DeliveryRow {
+  readonly id: string;
+  readonly orderId: string;
+  readonly sellerId: string;
+  readonly buyerId: string;
+  readonly provider: DeliveryProviderCode;
+  readonly status: DeliveryStatus;
+  readonly courierMembershipId: string | null;
+  readonly assignedAt: Date;
+  readonly departedAt: Date | null;
+}
+
+export interface CourierRow {
+  readonly membershipId: string;
+  readonly userId: string;
+  readonly fullName: string;
+}
+
+const deliveryColumns = {
+  id: deliveries.id,
+  orderId: deliveries.orderId,
+  sellerId: deliveries.sellerId,
+  buyerId: deliveries.buyerId,
+  provider: sql<DeliveryProviderCode>`${deliveries.provider}`,
+  status: sql<DeliveryStatus>`${deliveries.status}`,
+  courierMembershipId: deliveries.courierMembershipId,
+  assignedAt: deliveries.assignedAt,
+  departedAt: deliveries.departedAt,
+};
+
+@Injectable()
+export class DeliveryRepository {
+  /** Siparişin teslimatı `FOR UPDATE` (çağıran siparişi önce kilitledi: sipariş → teslimat). */
+  async lockByOrderTx(tx: Tx, sellerId: string, orderId: string): Promise<DeliveryRow | undefined> {
+    const rows = await tx
+      .select(deliveryColumns)
+      .from(deliveries)
+      .where(and(eq(deliveries.orderId, orderId), eq(deliveries.sellerId, sellerId)))
+      .for('update');
+    return rows[0];
+  }
+
+  /** Kilitsiz okuma (yola çıkışta siparişi bulmak için; kilit sırası sipariş → teslimat). */
+  async findTx(tx: Tx, sellerId: string, deliveryId: string): Promise<DeliveryRow | undefined> {
+    const rows = await tx
+      .select(deliveryColumns)
+      .from(deliveries)
+      .where(and(eq(deliveries.id, deliveryId), eq(deliveries.sellerId, sellerId)))
+      .limit(1);
+    return rows[0];
+  }
+
+  async insertTx(
+    tx: Tx,
+    input: {
+      id: string;
+      orderId: string;
+      sellerId: string;
+      buyerId: string;
+      provider: DeliveryProviderCode;
+      status: DeliveryStatus;
+      courierMembershipId: string;
+      now: Date;
+    },
+  ): Promise<void> {
+    await tx.insert(deliveries).values({
+      id: input.id,
+      orderId: input.orderId,
+      sellerId: input.sellerId,
+      buyerId: input.buyerId,
+      provider: input.provider,
+      status: input.status,
+      courierMembershipId: input.courierMembershipId,
+      assignedAt: input.now,
+      createdAt: input.now,
+      updatedAt: input.now,
+    });
+  }
+
+  /** V3: yalnız kargocu ve atama anı (guard yalnız bu kolonlara izin verir). */
+  async reassignTx(
+    tx: Tx,
+    deliveryId: string,
+    courierMembershipId: string,
+    now: Date,
+  ): Promise<void> {
+    await tx
+      .update(deliveries)
+      .set({ courierMembershipId, assignedAt: now, updatedAt: now })
+      .where(eq(deliveries.id, deliveryId));
+  }
+
+  /** "Yola çıktım": `assigned → in_transit` + çıkış anı. */
+  async departTx(tx: Tx, deliveryId: string, now: Date): Promise<void> {
+    await tx
+      .update(deliveries)
+      .set({ status: 'in_transit', departedAt: now, updatedAt: now })
+      .where(eq(deliveries.id, deliveryId));
+  }
+
+  /** US-046 AC3: kargocuya atanmış, verilen durumlardaki teslimatlar (en yeni atama önce, imleç id). */
+  async listMineTx(
+    tx: Tx,
+    input: {
+      sellerId: string;
+      membershipId: string;
+      statuses: readonly DeliveryStatus[];
+      cursor?: string | undefined;
+      limit: number;
+    },
+  ): Promise<DeliveryRow[]> {
+    const conditions: SQL[] = [
+      eq(deliveries.sellerId, input.sellerId),
+      eq(deliveries.courierMembershipId, input.membershipId),
+      inArray(deliveries.status, [...input.statuses]),
+    ];
+    if (input.cursor !== undefined) conditions.push(lt(deliveries.id, input.cursor));
+    return await tx
+      .select(deliveryColumns)
+      .from(deliveries)
+      .where(and(...conditions))
+      .orderBy(desc(deliveries.id))
+      .limit(input.limit);
+  }
+
+  /** Toptancı teslimat listesi; `warehouseId` doluysa yalnız o deponun siparişleri. */
+  async listSellerTx(
+    tx: Tx,
+    input: {
+      sellerId: string;
+      warehouseId?: string | undefined;
+      status?: DeliveryStatus | undefined;
+      courierMembershipId?: string | undefined;
+      cursor?: string | undefined;
+      limit: number;
+    },
+  ): Promise<DeliveryRow[]> {
+    const conditions: SQL[] = [eq(deliveries.sellerId, input.sellerId)];
+    if (input.warehouseId !== undefined) {
+      conditions.push(
+        inArray(
+          deliveries.orderId,
+          tx
+            .select({ id: orders.id })
+            .from(orders)
+            .where(
+              and(
+                eq(orders.sellerId, input.sellerId),
+                eq(orders.fulfillmentWarehouseId, input.warehouseId),
+              ),
+            ),
+        ),
+      );
+    }
+    if (input.status !== undefined) conditions.push(eq(deliveries.status, input.status));
+    if (input.courierMembershipId !== undefined) {
+      conditions.push(eq(deliveries.courierMembershipId, input.courierMembershipId));
+    }
+    if (input.cursor !== undefined) conditions.push(lt(deliveries.id, input.cursor));
+    return await tx
+      .select(deliveryColumns)
+      .from(deliveries)
+      .where(and(...conditions))
+      .orderBy(desc(deliveries.id))
+      .limit(input.limit);
+  }
+
+  /** V2: üyelik toptancının uygun kargocusuysa kullanıcı kimliği (DEFINER `delivery_courier_user`). */
+  async courierUserTx(tx: Tx, sellerId: string, membershipId: string): Promise<string | null> {
+    const rows = await tx.execute<{ user_id: string | null }>(
+      sql`select delivery_courier_user(${sellerId}::uuid, ${membershipId}::uuid) as user_id`,
+    );
+    return rows.rows[0]?.user_id ?? null;
+  }
+
+  /** E2: çağıran toptancının atanabilir kargocuları (ad; telefon yok). */
+  async couriersTx(tx: Tx): Promise<CourierRow[]> {
+    const rows = await tx.execute<{ membership_id: string; user_id: string; full_name: string }>(
+      sql`select membership_id, user_id, full_name from delivery_couriers()`,
+    );
+    return rows.rows.map((row) => ({
+      membershipId: row.membership_id,
+      userId: row.user_id,
+      fullName: row.full_name,
+    }));
+  }
+
+  /** Teslimat kimliği → kargocu adı (100'lük parçalarla). */
+  async courierNamesTx(tx: Tx, deliveryIds: readonly string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    for (let start = 0; start < deliveryIds.length; start += COURIER_NAMES_MAX) {
+      const chunk = deliveryIds.slice(start, start + COURIER_NAMES_MAX);
+      const rows = await tx.execute<{ delivery_id: string; full_name: string }>(
+        sql`select delivery_id, full_name from delivery_courier_names(${`{${chunk.join(',')}}`}::uuid[])`,
+      );
+      for (const row of rows.rows) result.set(row.delivery_id, row.full_name);
+    }
+    return result;
+  }
+}

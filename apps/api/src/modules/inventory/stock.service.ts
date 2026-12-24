@@ -341,7 +341,10 @@ export class StockService {
       input.sellerId,
       input.warehouseId,
     );
-    if (warehouse?.status !== 'active') throw new Error('varsayılan depo aktif değil');
+    // #113 N3: düz Error yerine iş hatası (500 yerine 409; onaydaki `no_default_warehouse` ile aynı dil).
+    if (warehouse?.status !== 'active') {
+      throw new DomainError('INVALID_STATE_TRANSITION', { reason: 'default_warehouse_inactive' });
+    }
     const wanted = new Map<string, Decimal>();
     for (const line of input.lines) {
       const qty = new Decimal(line.baseQty);

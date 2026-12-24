@@ -1,10 +1,12 @@
 // F4.5 sipariş iptali testlerinin ortak kurulumu: VÖEN'li perakendeci, bir toptancıdan sipariş
 // (isteğe bağlı miktarlı stokla), onay, hazırlık ve iptal çağrıları. Ürün kolisi = 24 adet.
+// F5.1a: kargocu, atama ve "Yola çıktım" çağrıları.
 import { randomInt, randomUUID } from 'node:crypto';
 import type { SubmitResultView } from '@b2b/shared';
 import { expect } from 'vitest';
 import {
   activeConnection,
+  addMember,
   businessRows,
   CartWorld,
   platformRows,
@@ -145,6 +147,45 @@ export class OrderWorld {
         where order_id = $1 order by created_at, id`,
       [orderId],
     );
+  }
+
+  /** F5.1a: onaylanmış ve hazırlanan sipariş. */
+  async preparing(options: { stock?: string; who?: Who; qty?: string } = {}) {
+    const placed = await this.place(options);
+    await this.approve(placed);
+    await this.prepare(placed);
+    return placed;
+  }
+
+  /** F5.1a: toptancıya Kargocu rolüyle yeni üye. */
+  async courier(seller: Seller) {
+    return await addMember(seller.businessId, 'seller_courier');
+  }
+
+  async assignAs(
+    placed: PlacedOrder,
+    courierMembershipId: string,
+    userId = placed.seller.admin.userId,
+  ) {
+    return await (
+      await this.w.as(placed.seller.businessId, userId)
+    ).post(`/api/v1/orders/${placed.orderId}/delivery`, {
+      provider: 'own_courier',
+      courierMembershipId,
+    });
+  }
+
+  /** Atar ve teslimat kimliğini döner (201 beklenir). */
+  async assign(placed: PlacedOrder, courierMembershipId: string): Promise<string> {
+    const res = await this.assignAs(placed, courierMembershipId);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return (res.body as { id: string }).id;
+  }
+
+  async departAs(placed: PlacedOrder, deliveryId: string, userId: string) {
+    return await (
+      await this.w.as(placed.seller.businessId, userId)
+    ).post(`/api/v1/deliveries/${deliveryId}/depart`, {});
   }
 
   async connect(seller: Seller, who: Who): Promise<string> {

@@ -85,6 +85,7 @@ function order(items: OrderItem[], overrides: Partial<Order> = {}): Order {
     deliveredAt: null,
     autoConfirmed: false,
     rejectReason: null,
+    delivery: null,
     deliverySnapshot: {
       branchName: 'Mərkəz',
       addressLine: 'Bakı',

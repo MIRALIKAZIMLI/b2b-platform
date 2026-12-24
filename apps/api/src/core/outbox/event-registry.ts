@@ -116,6 +116,18 @@ export const OUTBOX_EVENTS = {
       by: ['buyer', 'seller'],
     },
   },
+  // F5.1a (US-046 AC1, V13): kargocu atandı / değişti; alıcı kargocunun kullanıcısı. Adres ve
+  // telefon yüke girmez (R57); uygulama "Bugün" listesini API'den açar.
+  'delivery.assigned': {
+    queue: 'notifications',
+    fields: { deliveryId: 'id', orderId: 'id', sellerId: 'id', userId: 'id' },
+  },
+  // F5.1a (US-046 AC2, US-054 "Sipariş yola çıktı", V13): siparişi gönderen + şube onaylayıcılarının
+  // her biri için bir olay (kapsam dahil, `order_decision_recipients`).
+  'order.shipped': {
+    queue: 'notifications',
+    fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
+  },
   // F4.7 (US-044): belge isteği (`pending` belge açıldı veya `failed` yeniden kuyruğa alındı).
   // Tüketici `documents` (worker PDF üretimi). `businessIds` = [isteyen işletme]; iş kiracı
   // bağlamını oradan, `userId` (isteyen) ile kurar (dosya satırının sahibi bu ikili).

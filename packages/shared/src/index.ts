@@ -7,6 +7,7 @@ export * from './browse';
 export * from './cart';
 export * from './cart-submit';
 export * from './orders';
+export * from './deliveries';
 export * from './order-view';
 export * from './documents';
 export * from './browse-view';

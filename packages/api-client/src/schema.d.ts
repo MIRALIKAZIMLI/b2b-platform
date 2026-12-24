@@ -5421,7 +5421,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Kargocu ata veya dış kargoya ver (US-046, US-049) */
+        /**
+         * Kargocu ata, yeniden ata veya dış kargoya ver (US-046, US-049)
+         * @description F5.1a: yalnız `own_courier`. `preparing` siparişte teslimat (`assigned`) oluşur ve sipariş `ready_to_ship` olur (201);
+         *     `ready_to_ship` iken aynı uç kargocuyu değiştirir (200). Kapsam: `delivery.assign` `all` ya da `warehouse`
+         *     (siparişin `fulfillment_warehouse_id`'si), kapsam dışı 404. Kargocu satıcının ekibinden, aktif ve `delivery.update_own` izinli
+         *     olmalı (aksi 422 `COURIER_NOT_ELIGIBLE`). `manual_carrier` F5.5'e kadar 422 `DELIVERY_PROVIDER_NOT_AVAILABLE`.
+         *     Salt-okunur abonelik engellemez.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5433,7 +5440,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
                         /** @constant */
@@ -5449,12 +5456,43 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Teslimat oluştu */
+                /** @description Kargocu değişti (ya da aynı kargocu, değişiklik yok) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Delivery"];
+                    };
+                };
+                /** @description Teslimat oluştu, sipariş `ready_to_ship` */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Delivery"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description `INVALID_STATE_TRANSITION` (sipariş `preparing`/`ready_to_ship` değil ya da teslimat yola çıkmış) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description `VALIDATION_FAILED`, `COURIER_NOT_ELIGIBLE`, `DELIVERY_PROVIDER_NOT_AVAILABLE` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
                 };
             };
         };
@@ -5464,18 +5502,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/deliveries/mine": {
+    "/api/v1/deliveries": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Kargocunun teslimatları (US-046 AC3) */
+        /**
+         * Toptancının teslimat listesi (F5.1a)
+         * @description Kapsam `delivery.view` `all` ya da `warehouse` (siparişin deposu). Yeni atanan önce.
+         */
         get: {
             parameters: {
                 query?: {
-                    status?: string;
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: number;
+                    status?: components["schemas"]["DeliveryStatus"];
+                    courierMembershipId?: string;
                 };
                 header: {
                     "X-Business-Id": components["parameters"]["BusinessId"];
@@ -5490,8 +5534,101 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["DeliveryList"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deliveries/couriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Atanabilir kargocular (F5.1a, E2)
+         * @description İzin `delivery.assign`. Çağıran toptancının aktif, `delivery.update_own` izinli üyeleri. Telefon dönmez.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Liste */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CourierList"];
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deliveries/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kargocunun açık teslimatları (US-046 AC3)
+         * @description İzin `delivery.update_own`. Yalnız çağıran kargocuya atanmış `assigned` / `in_transit` teslimatlar. Tahsil edilecek tutar sipariş toplamıdır (S1 = A).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: number;
+                    status?: "assigned" | "in_transit";
+                };
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Liste */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CourierDeliveryList"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -5511,7 +5648,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Yola çıktım */
+        /**
+         * Yola çıktım (US-046 AC2)
+         * @description İzin `delivery.update_own`. Yalnız atanmış kargocu (başkasının teslimatı 404). Aynı işlemde stok `ship` (miktarlı modda), teslimat `in_transit`,
+         *     sipariş `shipped`, olay `order.shipped`. İkinci çağrı 409.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5525,13 +5666,18 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Güncellendi */
+                /** @description Yola çıkıldı */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Delivery"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -8717,7 +8863,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "ORDER_DOCUMENT_NOT_AVAILABLE" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "ORDER_DOCUMENT_NOT_AVAILABLE" | "COURIER_NOT_ELIGIBLE" | "DELIVERY_PROVIDER_NOT_AVAILABLE" | "INTERNAL_ERROR";
         /** @example +994501234567 */
         PhoneE164: string;
         Voen: string;
@@ -10001,6 +10147,73 @@ export interface components {
             priceChangedPackagingIds: string[];
         };
         /** @enum {string} */
+        DeliveryStatus: "assigned" | "in_transit" | "delivered_pending" | "confirmed" | "disputed" | "resolved";
+        DeliverySummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            provider: "own_courier" | "manual_carrier";
+            status: components["schemas"]["DeliveryStatus"];
+            courierName: string | null;
+            /** Format: date-time */
+            assignedAt: string;
+            /** Format: date-time */
+            departedAt: string | null;
+        };
+        Delivery: components["schemas"]["DeliverySummary"] & {
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            orderStatus: components["schemas"]["OrderStatus"];
+            /** Format: uuid */
+            buyerId: string;
+            buyerName: string | null;
+            branchName: string;
+            /** Format: uuid */
+            courierMembershipId: string | null;
+        };
+        DeliveryList: {
+            items: components["schemas"]["Delivery"][];
+            nextCursor: string | null;
+        };
+        /** @description 🔒 Kargocunun "Bugün" satırı (US-046 AC3); iletişim bilgisi log ve audit'e girmez. */
+        CourierDelivery: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "assigned" | "in_transit";
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            buyerName: string | null;
+            branchName: string;
+            addressLine: string;
+            /** Format: uuid */
+            regionId: string | null;
+            geoLat: string | null;
+            geoLng: string | null;
+            contactName: string | null;
+            contactPhone: string | null;
+            amountToCollect: components["schemas"]["Decimal"];
+            currency: components["schemas"]["CurrencyCode"];
+            /** Format: date-time */
+            assignedAt: string;
+            /** Format: date-time */
+            departedAt: string | null;
+        };
+        CourierDeliveryList: {
+            items: components["schemas"]["CourierDelivery"][];
+            nextCursor: string | null;
+        };
+        Courier: {
+            /** Format: uuid */
+            membershipId: string;
+            fullName: string;
+        };
+        CourierList: {
+            items: components["schemas"]["Courier"][];
+        };
+        /** @enum {string} */
         OrderStatus: "submitted" | "approved" | "rejected" | "cancelled" | "preparing" | "ready_to_ship" | "shipped" | "delivered_pending_confirmation" | "disputed" | "delivered";
         /** @description F4.6a liste satırı. `sellerName`/`buyerName` yalnız çağıran ve ortak siparişli işletme için dolu. */
         OrderSummary: {
@@ -10025,6 +10238,8 @@ export interface components {
             submittedAt: string;
             /** Format: date-time */
             approvedAt: string | null;
+            /** @description F5.1a; teslimat yoksa null */
+            delivery: components["schemas"]["DeliverySummary"] | null;
         };
         OrderList: {
             items: components["schemas"]["OrderSummary"][];
@@ -10066,6 +10281,8 @@ export interface components {
             autoConfirmed: boolean;
             /** @description F4.6a; yalnız `rejected` siparişte dolu */
             rejectReason: string | null;
+            /** @description F5.1a; teslimat yoksa null. Alıcı kargocu adını görür, telefonu görmez. */
+            delivery: components["schemas"]["DeliverySummary"] | null;
             /** @description 🔒 Teslim bilgisi; log ve audit'e girmez */
             deliverySnapshot: {
                 branchName: string;

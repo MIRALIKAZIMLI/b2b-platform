@@ -71,6 +71,9 @@ export const ERROR_CODES = [
   'BRANCH_ADDRESS_REQUIRED',
   // F4.7 (US-044 AC1): belge yalnız `approved` ve sonraki teslim durumlarında üretilir.
   'ORDER_DOCUMENT_NOT_AVAILABLE',
+  // F5.1a (V2, S7 = A): atanan üye toptancının aktif kargocusu değil; dış kargo F5.5'e kadar kapalı.
+  'COURIER_NOT_ELIGIBLE',
+  'DELIVERY_PROVIDER_NOT_AVAILABLE',
   'INTERNAL_ERROR',
 ] as const;
 

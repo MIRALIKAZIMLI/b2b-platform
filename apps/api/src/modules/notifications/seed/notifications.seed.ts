@@ -384,6 +384,34 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Toptancı onaylanmış siparişinizi iptal etti. Nedenini siparişte görebilirsiniz.',
     },
   },
+  delivery_assigned: {
+    az: {
+      title: 'Yeni çatdırılma',
+      body: 'Sizə yeni sifariş çatdırılması təyin edildi. Ünvanı «Bu gün» siyahısında görə bilərsiniz.',
+    },
+    ru: {
+      title: 'Новая доставка',
+      body: 'Вам назначена новая доставка заказа. Адрес — в списке «Сегодня».',
+    },
+    tr: {
+      title: 'Yeni teslimat',
+      body: 'Size yeni bir sipariş teslimatı atandı. Adresi "Bugün" listesinde görebilirsiniz.',
+    },
+  },
+  order_shipped: {
+    az: {
+      title: 'Sifariş yola çıxdı',
+      body: 'Sifarişiniz yola çıxdı. Təhvil aldıqda çatdırılmanı tətbiqdə təsdiqləyin.',
+    },
+    ru: {
+      title: 'Заказ в пути',
+      body: 'Ваш заказ в пути. После получения подтвердите доставку в приложении.',
+    },
+    tr: {
+      title: 'Sipariş yola çıktı',
+      body: 'Siparişiniz yola çıktı. Teslim aldığınızda teslimatı uygulamada onaylayın.',
+    },
+  },
 };
 
 export interface NotificationsSeedResult {

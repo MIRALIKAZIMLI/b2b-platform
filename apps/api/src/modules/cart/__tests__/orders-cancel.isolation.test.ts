@@ -168,7 +168,7 @@ describe('F4.5-ISO sipariş iptali kiracı izolasyonu', () => {
     ).toBe('23514');
   });
 
-  it('F4.5-GRD geçmiş: sahte system kaydı 42501; satıcı iptali gerekçesiz 23514; alıcı iptalini satıcı yazamaz', async () => {
+  it('F4.5-GRD geçmiş: sahte system kaydı 42501; alıcı ve satıcı iptali gerekçesiz 23514; alıcı iptalini satıcı yazamaz', async () => {
     const placed = await o.place();
     const seller = { businessId: placed.seller.businessId, userId: placed.seller.admin.userId };
     const buyer = {
@@ -189,10 +189,17 @@ describe('F4.5-ISO sipariş iptali kiracı izolasyonu', () => {
         await c.query(insert('system', null, 'submitted', null));
       }),
     ).toBe('42501');
+    // F5.1a (#117 L1): alıcı iptalinde de gerekçe DB'de zorunlu (önceden yalnız uygulama denetliyordu).
     expect(
       await sqlAs(buyer, async (c) => {
         await c.query(cancelFirst);
         await c.query(insert('user', buyer.userId, 'submitted', null));
+      }),
+    ).toBe('23514');
+    expect(
+      await sqlAs(buyer, async (c) => {
+        await c.query(cancelFirst);
+        await c.query(insert('user', buyer.userId, 'submitted', 'Səhv'));
       }),
     ).toBe('ok');
 

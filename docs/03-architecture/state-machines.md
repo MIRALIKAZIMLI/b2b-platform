@@ -95,6 +95,8 @@ stateDiagram-v2
 
 **Not — "Ödendi" durumu yok:** Analiz raporundaki taslak diyagramda yer alan "Ödendi · Kapandı" durumu bu modelde yoktur. Tahsilatlar sipariş bazında değil, satıcı–alıcı çiftinin carisinde tutulur (bir ödeme birden fazla siparişi kapatabilir). 📌 VARSAYIM: MVP'de tahsilatın siparişlere dağıtımı yapılmaz; vade ve yaşlandırma, cari hareketlerinden en eski borç ilk kapanır (FIFO) kuralıyla raporda hesaplanır.
 
+**Not — F5.1a (`0055_deliveries.sql`):** `preparing → ready_to_ship` `POST /orders/{id}/delivery` (`own_courier`) ile, teslimat `assigned` aynı işlemde oluşur; `ready_to_ship` iken aynı uç kargocuyu değiştirir (`assigned → assigned`). `ready_to_ship → shipped` `POST /deliveries/{id}/depart` ile: önce stok `ship` (sipariş hâlâ `ready_to_ship`), sonra teslimat `in_transit`, sonra sipariş `shipped` ve olay `order.shipped` (alıcıya). Kilit sırası sipariş → teslimat. Stok `ship` artık yalnız `preparing`/`ready_to_ship`. Salt-okunur abonelik atamayı ve yola çıkışı engellemez (E3). `manual_carrier` (`preparing → shipped`) F5.5'te; uç şimdilik 422 `DELIVERY_PROVIDER_NOT_AVAILABLE`.
+
 ## 4. Teslimat (`deliveries.status`)
 
 ```mermaid
@@ -121,6 +123,8 @@ Teslimat durumu sipariş durumuyla aynı işlemde güncellenir. Eşleşme:
 | confirmed | delivered |
 | disputed | disputed |
 | resolved | delivered |
+
+F5.1a: `DeliveryStateMachine` geçişleri aktörle tanımlar: `assigned → assigned` (satıcı, yeniden atama), `assigned → in_transit` (kargocu), `in_transit → in_transit` (kargocu, deneme), `in_transit → delivered_pending` (kargocu / satıcı), `delivered_pending → confirmed` (alıcı / sistem), `delivered_pending → disputed` (alıcı), `disputed → resolved` (satıcı). F5.1a yalnız ilk ikisini kullanır; ilk durum `own_courier` → `assigned`, `manual_carrier` → `in_transit`. Ekipten çıkarılan kargocu yola çıkamaz; teslimat `assigned` iken yeniden atanabilir.
 
 ## 5. İtiraz (`disputes.status`)
 

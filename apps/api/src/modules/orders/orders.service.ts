@@ -373,6 +373,68 @@ export class OrdersService {
     });
   }
 
+  /**
+   * F5.1a (`delivery` modülü çağırır; c4 `delivery → orders`): satıcının siparişi `FOR UPDATE`.
+   * Kilit sırası sipariş → teslimat (atama ve yola çıkış aynı sırayla; kilitlenme yok).
+   */
+  async lockForDeliveryTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+  ): Promise<DecisionOrderRow | undefined> {
+    return await this.repository.lockSellerOrderTx(tx, sellerId, orderId);
+  }
+
+  /**
+   * F5.1a `preparing → ready_to_ship` (kargocu atandı; state-machines §3). Çağıran teslimat satırını
+   * önce yazar (`orders_guard` atanmış teslimat arar). Geçmiş atayan kullanıcı adına.
+   */
+  async markReadyToShipTx(
+    tx: Tx,
+    order: DecisionOrderRow,
+    userId: string,
+    now: Date,
+  ): Promise<void> {
+    OrderStateMachine.assertTransition(order.status, 'ready_to_ship', 'seller');
+    await this.repository.updateDecisionTx(tx, order.id, { status: 'ready_to_ship', now });
+    await this.transitionTx(tx, order, 'ready_to_ship', userId, now);
+  }
+
+  /**
+   * F5.1a "Yola çıktım" adım 1 (R58; US-039 AC3): sipariş hâlâ `ready_to_ship` iken stok `ship`
+   * (bekçi sipariş durumuna bakar; F4.5 `release` ile aynı sıra). Kaynak siparişin kendi
+   * rezervasyonu; miktarsız modda / rezervasyonsuz siparişte hareket yok (S6). Geçiş önce denetlenir.
+   */
+  async shipStockTx(tx: Tx, order: DecisionOrderRow, userId: string, now: Date): Promise<void> {
+    OrderStateMachine.assertTransition(order.status, 'shipped', 'seller');
+    await this.stock.shipTx(tx, { sellerId: order.sellerId, orderId: order.id, userId, now });
+  }
+
+  /**
+   * F5.1a "Yola çıktım" adım 2: `ready_to_ship → shipped` + `shipped_at`, geçmiş (kargocu adına),
+   * `order.shipped` olayı (V13: gönderen + şube onaylayıcıları, kapsam dahil). Çağıran teslimatı
+   * önce `in_transit` yapar (`orders_guard` kargocuyu oradan denetler).
+   */
+  async markShippedTx(tx: Tx, order: DecisionOrderRow, userId: string, now: Date): Promise<void> {
+    OrderStateMachine.assertTransition(order.status, 'shipped', 'seller');
+    await this.repository.markShippedTx(tx, order.id, now);
+    await this.transitionTx(tx, order, 'shipped', userId, now);
+    for (const recipient of await this.repository.decisionRecipientsTx(tx, order.id)) {
+      await this.outbox.write(tx, {
+        type: 'order.shipped',
+        aggregateType: 'order',
+        aggregateId: order.id,
+        businessIds: [order.sellerId, order.buyerId],
+        payload: {
+          orderId: order.id,
+          sellerId: order.sellerId,
+          buyerId: order.buyerId,
+          userId: recipient,
+        },
+      });
+    }
+  }
+
   private async lockedOrderTx(
     tx: Tx,
     sellerId: string,
@@ -386,7 +448,7 @@ export class OrdersService {
   private async transitionTx(
     tx: Tx,
     order: DecisionOrderRow,
-    to: 'approved' | 'rejected' | 'preparing',
+    to: 'approved' | 'rejected' | 'preparing' | 'ready_to_ship' | 'shipped',
     userId: string,
     now: Date,
   ): Promise<void> {
