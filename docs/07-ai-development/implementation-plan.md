@@ -576,7 +576,7 @@ Onayımı bekle.
 - **Kabul:** US-046 AC1–AC4.
 - **Test:** Entegrasyon + izolasyon.
 - **Bölündü:** F5.1a API (kart [docs/tasks/F5.1a.md](../tasks/F5.1a.md); migration 0055; faz spesifikasyonu [docs/tasks/F5-faz-spesifikasyonu.md](../tasks/F5-faz-spesifikasyonu.md)) → F5.1b toptancı web → F5.1c kargocu mobil.
-- **Durum:** F5.1a ✅ #122; F5.1b 🔄 PR açık (toptancı web, API değişikliği yok); F5.1c bekliyor.
+- **Durum:** F5.1a ✅ #122; F5.1b ✅ #123; F5.1c 🔄 PR açık (kargocu mobil, API değişikliği yok).
 
 ### F5.2 — "Teslim ettim"
 

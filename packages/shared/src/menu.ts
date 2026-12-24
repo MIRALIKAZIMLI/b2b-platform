@@ -26,6 +26,8 @@ export interface MenuItem {
    * kullanmaz (c4 §5); verilmezse her platform rolü görür.
    */
   readonly platformRoles?: readonly PlatformRole[];
+  /** Ekran yalnız mobilde (F5.1c kargocu "Bugün"); web menüsünde gösterilmez. */
+  readonly mobileOnly?: boolean;
 }
 
 const dashboard: MenuItem = { key: 'dashboard', anyOf: [], ready: true };
@@ -145,6 +147,14 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
     },
     // F5.1b: toptancı teslimat listesi ve kargocu atama (US-046); kargocu mobil F5.1c.
     { key: 'delivery', anyOf: ['delivery.view'], ready: true, path: 'deliveries' },
+    // F5.1c: kargocunun "Bugün" listesi (US-046 AC3); yalnız mobil.
+    {
+      key: 'my_deliveries',
+      anyOf: ['delivery.update_own'],
+      ready: true,
+      path: 'my-deliveries',
+      mobileOnly: true,
+    },
     soon('ledger', ['ledger.view']),
     soon('reports', ['reports.view']),
     { key: 'team', anyOf: ['team.manage'], ready: true, path: 'team' },

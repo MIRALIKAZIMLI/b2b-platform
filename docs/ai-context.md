@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-24 (F5.1b toptancı teslimat ekranları).
+Son güncelleme: 2026-12-24 (F5.1c kargocu mobil ekranı).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -51,7 +51,8 @@ Son güncelleme: 2026-12-24 (F5.1b toptancı teslimat ekranları).
 | F4.9 | #121 | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
 
 | F5.1a | #122 | `deliveries` (0055) + `DeliveryStateMachine`; kargocu atama/yeniden atama (`ready_to_ship`), yola çıktım (stok `ship` → teslimat `in_transit` → sipariş `shipped`); `/deliveries`, `/mine`, `/couriers` |
-| F5.1b | 🔄 | toptancı web: kargocu atama penceresi (`canAssignCourier`), sipariş detayında kargocu kartı (iki taraf), `/seller/deliveries` listesi (`delivery.view`); API/migration yok |
+| F5.1b | #123 | toptancı web: kargocu atama penceresi (`canAssignCourier`), sipariş detayında kargocu kartı (iki taraf), `/seller/deliveries` listesi (`delivery.view`); API/migration yok |
+| F5.1c | 🔄 | kargocu mobil: `/deliveries` "Bugün" (menü `my_deliveries`, `delivery.update_own`, yalnız mobil), Yola çıktım onayı (çift dokunuş tek istek; 409/404 eşlemesi), tel/harita bağlantısı (`courierLinks`), push: `delivery_assigned` → Bugün, `order_*` → `/orders/[id]`; sipariş detayında kargocu satırı; API yok |
 
 Son migration `0055`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
 
