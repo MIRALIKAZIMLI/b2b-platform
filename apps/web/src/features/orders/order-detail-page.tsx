@@ -17,6 +17,7 @@
 // - Yükleniyor iskelet; bulunamadı / kapsam dışı `404` ayrı metin; diğer hata yeniden dene.
 import {
   approveErrorLines,
+  canAssignCourier,
   type ApproveEdit,
   buildApproveLines,
   checkApproveForm,
@@ -34,6 +35,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ApiError } from '../admin-sellers/api';
+import { AssignCourierDialog } from '../deliveries/assign-dialog';
 import { DEFAULT_TIMEZONE } from '../admin-sellers/form';
 import { useUnits } from '../products/api';
 import { LoadFailed } from '../seller-settings/status';
@@ -51,6 +53,7 @@ import {
   ApproveDialog,
   CancelDialog,
   ChangedBanner,
+  OrderCourierCard,
   OrderDeliveryCard,
   OrderHistoryCard,
   OrderItemsCard,
@@ -156,6 +159,8 @@ function LoadedOrder({
   const canCancel = orderCancelAllowed(side, order.status, permissions);
   const canDocument = orderDocumentVisible(order.status, permissions);
   const canReorder = reorderVisible(side, permissions);
+  const courierAction = canAssignCourier(side, order, permissions);
+  const [assigning, setAssigning] = useState(false);
   const cancel = useCancelOrder(businessId, order.id);
   const [cancelling, setCancelling] = useState(false);
   const approve = useApproveOrder(businessId, order.id);
@@ -231,7 +236,8 @@ function LoadedOrder({
           actions.prepare ||
           canCancel ||
           canDocument ||
-          canReorder) &&
+          canReorder ||
+          courierAction !== null) &&
           !editing && (
             <div
               className="flex flex-col gap-2 sm:flex-row sm:items-start"
@@ -283,6 +289,17 @@ function LoadedOrder({
                   }}
                 >
                   {t('actions.approve')}
+                </Button>
+              )}
+              {courierAction !== null && (
+                <Button
+                  disabled={busy}
+                  data-testid="order-assign-courier"
+                  onClick={() => {
+                    setAssigning(true);
+                  }}
+                >
+                  {t(`delivery.${courierAction === 'assign' ? 'assign' : 'change'}`)}
                 </Button>
               )}
               {actions.prepare && (
@@ -372,6 +389,7 @@ function LoadedOrder({
         </div>
         <aside className="space-y-4 lg:sticky lg:top-6">
           <OrderTotalsCard order={order} />
+          <OrderCourierCard order={order} formatAt={formatAt} />
           <OrderDeliveryCard order={order} />
           <OrderHistoryCard order={order} formatAt={formatAt} />
         </aside>
@@ -385,6 +403,16 @@ function LoadedOrder({
           }}
           onConfirm={() => {
             submitApprove(undefined);
+          }}
+        />
+      )}
+      {assigning && courierAction !== null && (
+        <AssignCourierDialog
+          businessId={businessId}
+          orderId={order.id}
+          mode={courierAction}
+          onClose={() => {
+            setAssigning(false);
           }}
         />
       )}

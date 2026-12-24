@@ -1,4 +1,4 @@
-// E2E-07 (web, F4.6b) — yalnız "kısmi onay" kısmı (kargocu, teslim ve cari F5'te eklenir).
+// E2E-07 (web, F4.6b + F5.1b) — "kısmi onay" kısmı ve kargocu atama (teslim ve cari F5'in sonraki adımlarında).
 // Perakendeci İşletme Admini iki sipariş gönderir (onaylayıcının kendi gönderimi doğrudan gider,
 // F4.2a K1 = A). Toptancı listede görür; birincisini miktarı azaltıp gerekçeyle onaylar ve
 // "Hazırlanır" der; ikincisini gerekçeyle reddeder. Perakendeci listede ikisini, detayda değişen
@@ -12,11 +12,13 @@ import {
   createActiveConnection,
   createBranch,
   createSellerProfile,
+  courierDepart,
   createUser,
   loginThroughUi,
   randomVoen,
   sellerWithProduct,
   setBusinessVoen,
+  setUserName,
   setQuantityStock,
 } from './fixtures';
 
@@ -52,7 +54,7 @@ async function orderFromCart(page: Page, product: string, qty: string): Promise<
   return number;
 }
 
-test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok yetmezliği, kısmi onay, hazırlık, red; iki taraf liste ve detay', async ({
+test('E2E-07 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b-AC5 F5.1b-AC6 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok yetmezliği, kısmi onay, hazırlık, red; iki taraf liste ve detay', async ({
   browser,
 }) => {
   const id = randomUUID().replaceAll('-', '').slice(0, 6);
@@ -70,6 +72,11 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok y
   );
   const { businessId: buyerId } = await addMembership(buyer.id, 'buyer_business_admin', buyerName);
   await addBranchMember(manager.id, sellerId, 'seller_business_admin', null);
+  // F5.1b: Kargocu rolüyle ekip üyesi (`delivery.update_own`; atama ve liste izni yok).
+  const courier = await createUser('az');
+  const courierName = `Kuryer Əli ${id}`;
+  await setUserName(courier.id, courierName);
+  await addBranchMember(courier.id, sellerId, 'seller_courier', null);
   await addSubscription(sellerId, 'pilot');
   await createSellerProfile(sellerId);
   await createActiveConnection(sellerId, buyerId, seller.id, buyer.id);
@@ -138,7 +145,8 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok y
   await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Hazırlanır/);
   // F4.5: hazırlanan siparişte onay / hazırlık düğmesi yok; "Ləğv et" ve F4.7 "Sənəd (PDF)" kalır.
   const actions = sellerPage.getByTestId('order-actions');
-  await expect(actions.getByRole('button')).toHaveCount(2);
+  await expect(actions.getByRole('button')).toHaveCount(3);
+  await expect(actions.getByTestId('order-assign-courier')).toBeVisible();
   await expect(actions.getByRole('button', { name: 'Ləğv et', exact: true })).toBeVisible();
   await expect(actions.getByTestId('order-document')).toBeVisible();
   await expect(sellerPage.getByTestId('order-history')).toContainText('Topdançı');
@@ -188,6 +196,71 @@ test('E2E-07 F4.6b-AC1 F4.6b-AC2 F4.6b-AC3 F4.6b-AC4 F4.6b-AC5 F4.6b-AC6: stok y
   await buyerPage.goto('/az/buyer/orders');
   await buyerPage.getByTestId('orders-row').filter({ hasText: second }).click();
   await expect(buyerPage.getByTestId('order-rejected')).toContainText('Bu həftə çatdırılma yoxdur');
+
+  // F5.1b-AC1: toptancı kargocu atar; sipariş `ready_to_ship`, teslimat kartı iki tarafta görünür.
+  await sellerPage.goto('/az/seller/orders?tab=in_progress');
+  await sellerPage.getByTestId('orders-row').filter({ hasText: first }).click();
+  await expect(sellerPage.getByTestId('order-courier')).toHaveCount(0);
+  await sellerPage.getByTestId('order-assign-courier').click();
+  const assignDialog = sellerPage.getByTestId('assign-courier-dialog');
+  await expect(assignDialog.getByRole('button', { name: 'Təyin et' })).toBeDisabled();
+  await assignDialog.getByLabel('Kuryer').selectOption({ label: courierName });
+  await shot(sellerPage, '8-toptanci-kargocu-ata-az');
+  await assignDialog.getByRole('button', { name: 'Təyin et' }).click();
+  await expect(assignDialog).toHaveCount(0);
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Göndərişə hazırdır/);
+  await expect(sellerPage.getByTestId('order-courier-name')).toHaveText(courierName);
+  await expect(sellerPage.getByTestId('delivery-status')).toHaveText(/Təyin edilib/);
+  await shot(sellerPage, '9-toptanci-kargocu-atandi-az');
+  // F5.1b-AC2: `ready_to_ship` + `assigned` iken kargocu değiştirilebilir (düğme "Kuryeri dəyiş").
+  await expect(sellerPage.getByTestId('order-assign-courier')).toHaveText('Kuryeri dəyiş');
+
+  // F5.1b-AC6: perakendeci kargocu adı ve durumu görür, atama düğmesi yok.
+  await buyerPage.goto('/az/buyer/orders');
+  await buyerPage.getByTestId('orders-row').filter({ hasText: first }).click();
+  await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Göndərişə hazırdır/);
+  await expect(buyerPage.getByTestId('order-courier-name')).toHaveText(courierName);
+  await expect(buyerPage.getByTestId('order-assign-courier')).toHaveCount(0);
+  await shot(buyerPage, '10-perakendeci-kargocu-az');
+
+  // F5.1b-AC5: teslimat listesi süzgeçleri; menüde "Çatdırılma".
+  await sellerPage.getByRole('link', { name: 'Çatdırılma' }).first().click();
+  await sellerPage.waitForURL('**/az/seller/deliveries');
+  const deliveryRows = sellerPage.getByTestId('deliveries-row');
+  await expect(deliveryRows).toHaveCount(1);
+  await expect(deliveryRows.first()).toContainText(first);
+  await expect(deliveryRows.first()).toContainText(courierName);
+  await sellerPage.getByLabel('Vəziyyət').selectOption('in_transit');
+  await expect(deliveryRows).toHaveCount(0);
+  await shot(sellerPage, '11-toptanci-teslimat-listesi-bos-az');
+  await sellerPage.getByLabel('Vəziyyət').selectOption('assigned');
+  await sellerPage.getByLabel('Kuryer').selectOption({ label: courierName });
+  await expect(deliveryRows).toHaveCount(1);
+  await shot(sellerPage, '12-toptanci-teslimat-listesi-az');
+
+  // Kargocunun "Yola çıktım"ı API ile (mobil ekran F5.1c) → `shipped` iki tarafta; kargocu
+  // atanmışken değiştirme düğmesi kalkar (AC2).
+  // Aynı numaraya ikinci SMS bekleme süresine takılmamak için kargocu tek kez giriş yapar.
+  const courierPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(courierPage, 'az', courier.phone);
+  await courierPage.waitForURL('**/az/seller');
+  await courierDepart(courierPage, sellerId);
+  await sellerPage.goto('/az/seller/orders?tab=in_progress');
+  await sellerPage.getByTestId('orders-row').filter({ hasText: first }).click();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Yoldadır/);
+  await expect(sellerPage.getByTestId('delivery-status')).toHaveText(/Yoldadır/);
+  await expect(sellerPage.getByTestId('order-assign-courier')).toHaveCount(0);
+  await buyerPage.reload();
+  await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Yoldadır/);
+  await expect(buyerPage.getByTestId('order-courier-name')).toHaveText(courierName);
+  await shot(buyerPage, '13-perakendeci-yolda-az');
+
+  // F5.1b-AC3: kargocu (delivery.view yok) menüde "Çatdırılma" görmez, adres açılırsa no_access.
+  await courierPage.goto('/az/seller');
+  await expect(courierPage.getByRole('link', { name: 'Çatdırılma' })).toHaveCount(0);
+  await courierPage.goto('/az/seller/deliveries');
+  await expect(courierPage.getByTestId('deliveries-no-access')).toBeVisible();
+  await courierPage.context().close();
 
   await buyerPage.setViewportSize({ width: 390, height: 844 });
   await buyerPage.goto('/az/buyer/orders');

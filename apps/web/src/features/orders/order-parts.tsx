@@ -14,6 +14,7 @@ import {
 } from '@b2b/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { DeliveryStatusBadge } from '../deliveries/status-badge';
 import { Dialog } from '../ui/dialog';
 import { Button, Card, Field, TextArea, TextInput } from '../ui/primitives';
 import type { Order, OrderItem } from './api';
@@ -319,6 +320,44 @@ export function OrderDeliveryCard({ order }: { order: Order }) {
           {[snapshot.contactName, snapshot.contactPhone].filter(Boolean).join(' · ')}
         </p>
       )}
+    </Card>
+  );
+}
+
+/** F5.1b: kargocu ve teslimat durumu (iki taraf okur; telefon yok). Teslimat yoksa kart yok. */
+export function OrderCourierCard({
+  order,
+  formatAt,
+}: {
+  order: Order;
+  formatAt: (iso: string) => string;
+}) {
+  const t = useTranslations('orders');
+  const delivery = order.delivery;
+  if (delivery === null) return null;
+  return (
+    <Card className="space-y-3 p-5">
+      <div data-testid="order-courier" className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-slate-900">{t('delivery.courier_title')}</h2>
+          <DeliveryStatusBadge status={delivery.status} />
+        </div>
+        <p className="text-sm font-medium text-slate-800" data-testid="order-courier-name">
+          {delivery.courierName ?? t('delivery.courier_none')}
+        </p>
+        <dl className="space-y-1 text-xs text-slate-500">
+          <div className="flex justify-between gap-3">
+            <dt>{t('delivery.assigned_at')}</dt>
+            <dd className="tabular-nums">{formatAt(delivery.assignedAt)}</dd>
+          </div>
+          {delivery.departedAt !== null && (
+            <div className="flex justify-between gap-3">
+              <dt>{t('delivery.departed_at')}</dt>
+              <dd className="tabular-nums">{formatAt(delivery.departedAt)}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
     </Card>
   );
 }
