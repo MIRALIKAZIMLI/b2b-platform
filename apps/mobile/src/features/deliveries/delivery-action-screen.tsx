@@ -104,6 +104,8 @@ export function DeliveryActionScreen({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | undefined>();
   const photoRef = useRef<string | undefined>(undefined);
+  // Eşzamanlı kilit (Müfettiş #126 M1): `busy` state'i aynı çerçevedeki ikinci dokunuşu görmez.
+  const submitting = useRef(false);
   photoRef.current = photo;
 
   const locate = () => {
@@ -143,7 +145,9 @@ export function DeliveryActionScreen({
 
   const submitDelivered = async () => {
     if (item === undefined || businessId === undefined) return;
+    if (submitting.current) return;
     if (busy || !canSubmitDelivered({ requirePhoto, hasPhoto: photo !== undefined, busy })) return;
+    submitting.current = true;
     setBusy(true);
     let adopted: { readonly path: string; readonly sizeBytes: number } | undefined;
     try {
@@ -170,15 +174,17 @@ export function DeliveryActionScreen({
           : { kind: 'rejected', code: 'INTERNAL_ERROR' },
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
 
   const submitFailed = async () => {
-    if (item === undefined || businessId === undefined || busy) return;
+    if (item === undefined || businessId === undefined || busy || submitting.current) return;
     const invalid = validateFailureForm(reason, note);
     setFormError(invalid ?? undefined);
     if (invalid !== null || reason === undefined) return;
+    submitting.current = true;
     setBusy(true);
     try {
       const fix = await (locating.current ?? readDeliveryLocation());
@@ -194,9 +200,15 @@ export function DeliveryActionScreen({
       });
       setFailOpen(false);
       await finish(record);
-    } catch {
-      setResult({ kind: 'rejected', code: 'INTERNAL_ERROR' });
+    } catch (error) {
+      setFailOpen(false);
+      setResult(
+        error instanceof DuplicateDeliveryError
+          ? { kind: 'queued' }
+          : { kind: 'rejected', code: 'INTERNAL_ERROR' },
+      );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };

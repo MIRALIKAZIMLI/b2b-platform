@@ -135,6 +135,11 @@ export async function adoptPhoto(
   return { path: target.uri, sizeBytes: target.size };
 }
 
+/** Kuyruktaki fotoğraf dosyası hâlâ cihazda mı (silinmişse gönderim kalıcı hata). */
+export function photoFileExists(path: string): boolean {
+  return new File(path).exists;
+}
+
 /** Kaydedilmeden vazgeçilen fotoğraf (ekrandan çıkış). */
 export function discardPhoto(uri: string): void {
   deleteQuietly(new File(uri));

@@ -28,6 +28,8 @@ export const DELIVERY_QUEUE_RETRY_DELAYS_MS = [15_000, 30_000, 60_000, 120_000, 
 /**
  * Kayıt bu yaştan büyükse gönderilmez, "süresi doldu" olur. Sunucunun `delivery.offline_max_age_hours`
  * varsayılanıyla aynı (sayı burada yazılmaz); asıl karar sunucuda (`422 DELIVERY_TIMESTAMP_TOO_OLD`).
+ * Toptancı bu ayarı varsayılandan büyütürse istemci yine varsayılanda "süresi doldu" der (bilerek
+ * kabul; idempotens süresi de varsayılan 24 saat — Müfettiş #126 not 2).
  * `idempotency.ttl_hours` da 24 olduğundan anahtar süresi dolmadan gönderim kesilir.
  */
 export const DELIVERY_QUEUE_MAX_AGE_HOURS =
@@ -90,6 +92,13 @@ export interface DeliveryTransport {
 
 export type SendOutcome = 'wait' | 'permanent' | 'expired';
 
+/** Kuyruktaki fotoğraf dosyası cihazda yok. Kayıtta gösterilecek kod `DELIVERY_PHOTO_INVALID`. */
+export class PhotoMissingError extends DeliveryError {
+  constructor() {
+    super({ code: 'DELIVERY_PHOTO_INVALID' }, 0);
+  }
+}
+
 /**
  * F5.2b-AC4: hata → kuyruk davranışı. Ağ hatası (yanıt yok), 5xx, 429, 401 (oturum yenilemesi
  * ayrı ilgilenir), depo yükleme hatası ve `409 IDEMPOTENCY_CONFLICT` + `in_progress` bekler.
@@ -97,6 +106,8 @@ export type SendOutcome = 'wait' | 'permanent' | 'expired';
  * INVALID_STATE_TRANSITION`, `422 DELIVERY_PHOTO_*`, `FILE_INVALID`, `VALIDATION_FAILED`…) kalıcı.
  */
 export function classifySendError(error: unknown): SendOutcome {
+  // Cihazda fotoğraf dosyası yok (silinmiş): yeniden denemek düzeltmez, kalıcı (Müfettiş #126 not 1).
+  if (error instanceof PhotoMissingError) return 'permanent';
   if (!(error instanceof DeliveryError)) return 'wait';
   if (error.code === 'UPLOAD_FAILED') return 'wait';
   if (error.status >= 500 || error.status === 429 || error.status === 401) return 'wait';
@@ -154,10 +165,17 @@ export interface DeliveryQueueOptions {
   readonly newId?: () => string;
 }
 
-/** Kuyruk zaten bu teslimat için bekleyen bir "Teslim ettim" kaydı tutuyor (çift dokunuş). */
+/** Kuyruk bu teslimat için aynı türde bekleyen bir kayıt tutuyor (çift dokunuş; Müfettiş #126 M1). */
 export class DuplicateDeliveryError extends Error {
   constructor() {
-    super('DUPLICATE_DELIVERED');
+    super('DUPLICATE_DELIVERY_RECORD');
+  }
+}
+
+/** Çıkış (`clear`) süren gönderimi kesti: bu tur artık diske yazmaz (Müfettiş #126 M2). */
+class QueueClearedError extends Error {
+  constructor() {
+    super('DELIVERY_QUEUE_CLEARED');
   }
 }
 
@@ -171,7 +189,12 @@ export class DeliveryQueue {
   private readonly now: () => Date;
   private readonly newId: () => string;
   private running: Promise<FlushResult> | undefined;
-  private rerun: Promise<FlushResult> | undefined;
+  /** Süren gönderimden sonra çalışacak ek tur, kullanıcı başına (çıkış–giriş arası paylaşılmaz). */
+  private readonly reruns = new Map<string, Promise<FlushResult>>();
+  /** `enqueue` ve `clear` sırayla çalışır (denetle-yaz yarışı yok; M1). */
+  private writes: Promise<unknown> = Promise.resolve();
+  /** Her `clear`'da artar; eski nesilden gönderim diske yazmaz, yazdığını geri siler (M2). */
+  private generation = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(options: DeliveryQueueOptions) {
@@ -200,21 +223,33 @@ export class DeliveryQueue {
       .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
   }
 
-  /** Kaydı diske yazar (gönderim ayrı: `flush`). Anahtar ve zaman burada bir kez üretilir. */
-  async enqueue(input: EnqueueDelivered | EnqueueFailed): Promise<QueueRecord> {
-    // Çift dokunuş / ikinci gönderim: bekleyen kayıt bitene kadar flush'ı bekletmeden denetlenir.
-    if (input.kind === 'delivered') {
-      const existing = await this.records(input.userId);
-      if (
-        existing.some(
-          (record) =>
-            record.kind === 'delivered' &&
-            record.deliveryId === input.deliveryId &&
-            record.state === 'pending',
-        )
-      ) {
-        throw new DuplicateDeliveryError();
-      }
+  /** Yazma işlemlerini tek sıraya koyar; önceki işlemin hatası sonrakini durdurmaz. */
+  private serial<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.writes.then(task, task);
+    this.writes = next.catch(() => undefined);
+    return next;
+  }
+
+  /**
+   * Kaydı diske yazar (gönderim ayrı: `flush`). Anahtar ve zaman burada bir kez üretilir. Aynı
+   * teslimat için aynı türde bekleyen kayıt varsa `DuplicateDeliveryError` (çift dokunuş; denetim ve
+   * yazma aynı sırada, eşzamanlı iki çağrıda yalnız biri yazar — M1).
+   */
+  enqueue(input: EnqueueDelivered | EnqueueFailed): Promise<QueueRecord> {
+    return this.serial(() => this.enqueueNow(input));
+  }
+
+  private async enqueueNow(input: EnqueueDelivered | EnqueueFailed): Promise<QueueRecord> {
+    const existing = await this.records(input.userId);
+    if (
+      existing.some(
+        (record) =>
+          record.kind === input.kind &&
+          record.deliveryId === input.deliveryId &&
+          record.state === 'pending',
+      )
+    ) {
+      throw new DuplicateDeliveryError();
     }
     const base = {
       v: 1 as const,
@@ -257,10 +292,27 @@ export class DeliveryQueue {
     this.changed();
   }
 
-  /** Çıkış ve oturum düşmesi (F5.2b-AC5). */
-  async clear(): Promise<void> {
-    await this.storage.clear();
-    this.changed();
+  /**
+   * Çıkış ve oturum düşmesi (F5.2b-AC5). Nesil hemen artar: süren gönderim bundan sonra diske yazmaz,
+   * yazmakta olduğunu geri siler (M2). Ağ isteğinin bitmesi beklenmez (çıkış takılmasın).
+   */
+  clear(): Promise<void> {
+    this.generation += 1;
+    this.reruns.clear();
+    return this.serial(async () => {
+      await this.storage.clear();
+      this.changed();
+    });
+  }
+
+  /** Bu gönderim turunun nesli hâlâ geçerliyse yazar; değilse yazmaz ya da yazdığını siler. */
+  private async persist(record: QueueRecord, generation: number): Promise<void> {
+    if (generation !== this.generation) throw new QueueClearedError();
+    await this.storage.put(record);
+    if (generation !== this.generation) {
+      await this.storage.remove(record);
+      throw new QueueClearedError();
+    }
   }
 
   /**
@@ -270,43 +322,56 @@ export class DeliveryQueue {
    */
   flush(userId: string): Promise<FlushResult> {
     if (this.running !== undefined) {
-      this.rerun ??= this.running.then(() => {
-        this.rerun = undefined;
-        return this.flush(userId);
-      });
-      return this.rerun;
+      let rerun = this.reruns.get(userId);
+      if (rerun === undefined) {
+        rerun = this.running.then(() => {
+          this.reruns.delete(userId);
+          return this.flush(userId);
+        });
+        this.reruns.set(userId, rerun);
+      }
+      return rerun;
     }
-    const current = this.flushOnce(userId).finally(() => {
+    const current = this.flushOnce(userId, this.generation).finally(() => {
       if (this.running === current) this.running = undefined;
     });
     this.running = current;
     return current;
   }
 
-  private async flushOnce(userId: string): Promise<FlushResult> {
+  private async flushOnce(userId: string, generation: number): Promise<FlushResult> {
     const sentRecords: Pick<QueueRecord, 'kind' | 'deliveryId'>[] = [];
     let waiting = false;
-    for (const record of await this.records(userId)) {
-      if (record.state !== 'pending') continue;
-      if (isExpired(record, this.now())) {
-        await this.settle(record, 'expired', undefined);
-        continue;
+    try {
+      for (const record of await this.records(userId)) {
+        if (generation !== this.generation) break;
+        if (record.state !== 'pending') continue;
+        if (isExpired(record, this.now())) {
+          await this.settle(record, 'expired', undefined, generation);
+          continue;
+        }
+        const result = await this.sendOne(record, generation);
+        if (result === 'sent') {
+          sentRecords.push({ kind: record.kind, deliveryId: record.deliveryId });
+        }
+        if (result === 'wait') {
+          // Ağ yoksa sonraki kayıtlar da gitmez; sıra korunur.
+          waiting = true;
+          break;
+        }
       }
-      const result = await this.sendOne(record);
-      if (result === 'sent') sentRecords.push({ kind: record.kind, deliveryId: record.deliveryId });
-      if (result === 'wait') {
-        // Ağ yoksa sonraki kayıtlar da gitmez; sıra korunur.
-        waiting = true;
-        break;
-      }
+    } catch (error) {
+      // Çıkış turu kesti: bekleyen sayılmaz, yeniden denenmez.
+      if (!(error instanceof QueueClearedError)) throw error;
+      return { sent: 0, sentRecords: [], waiting: false };
     }
     if (sentRecords.length > 0) this.changed();
     return { sent: sentRecords.length, sentRecords, waiting };
   }
 
-  private async sendOne(record: QueueRecord): Promise<'sent' | SendOutcome> {
+  private async sendOne(record: QueueRecord, generation: number): Promise<'sent' | SendOutcome> {
     let current: QueueRecord = { ...record, attempts: record.attempts + 1 };
-    await this.storage.put(current);
+    await this.persist(current, generation);
     try {
       if (current.kind === 'delivered') {
         let fileId = current.photoFileId;
@@ -317,19 +382,27 @@ export class DeliveryQueue {
           });
           // AC3: yükleme bitti; uç başarısız olsa da bir daha yüklenmez.
           current = { ...current, photoFileId: fileId };
-          await this.storage.put(current);
+          await this.persist(current, generation);
         }
         await this.transport.delivered(current, fileId);
       } else {
         await this.transport.failed(current);
       }
     } catch (error) {
+      if (error instanceof QueueClearedError) throw error;
       const outcome = classifySendError(error);
       if (outcome === 'wait') return 'wait';
-      await this.settle(current, outcome, error instanceof DeliveryError ? error.code : undefined);
+      await this.settle(
+        current,
+        outcome,
+        error instanceof DeliveryError ? error.code : undefined,
+        generation,
+      );
       return outcome;
     }
+    // Gönderildi: kayıt her nesilde silinir (çıkıştan sonra da diskte kalmaz).
     await this.storage.remove(current);
+    if (generation !== this.generation) throw new QueueClearedError();
     return 'sent';
   }
 
@@ -337,6 +410,7 @@ export class DeliveryQueue {
     record: QueueRecord,
     outcome: 'permanent' | 'expired',
     errorCode: string | undefined,
+    generation: number,
   ): Promise<void> {
     if (record.photoPath !== undefined) await this.storage.removePhoto(record.photoPath);
     // Kalıcı / süresi dolmuş kayıtta yalnız gösterim alanları kalır: konum ve fotoğraf silinir.
@@ -354,7 +428,7 @@ export class DeliveryQueue {
       state: outcome === 'expired' ? 'expired' : 'failed_permanent',
       ...(errorCode === undefined ? {} : { errorCode }),
     };
-    await this.storage.put(settled);
+    await this.persist(settled, generation);
     this.changed();
   }
 }

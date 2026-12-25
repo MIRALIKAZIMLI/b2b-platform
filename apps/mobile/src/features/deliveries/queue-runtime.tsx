@@ -18,14 +18,17 @@ import {
   failedBodyOf,
   type FlushResult,
   nextRetryDelay,
+  PhotoMissingError,
   type QueueRecord,
 } from './offline-queue';
 import { MY_DELIVERIES_KEY } from './queries';
-import { fileQueueStorage, putPhotoFile } from './queue-storage';
+import { fileQueueStorage, photoFileExists, putPhotoFile } from './queue-storage';
 
 const liveTransport: DeliveryTransport = {
-  uploadPhoto: (businessId, photo) =>
-    uploadDeliveryPhoto(mobileApi().client, businessId, photo, putPhotoFile),
+  async uploadPhoto(businessId, photo) {
+    if (!photoFileExists(photo.path)) throw new PhotoMissingError();
+    return await uploadDeliveryPhoto(mobileApi().client, businessId, photo, putPhotoFile);
+  },
   async delivered(record, photoFileId) {
     await markDelivered(
       mobileApi().client,

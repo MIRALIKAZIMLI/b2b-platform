@@ -13,6 +13,7 @@ import {
   failedBodyOf,
   isExpired,
   nextRetryDelay,
+  PhotoMissingError,
   type QueueRecord,
   type QueueStorage,
 } from '../offline-queue';
@@ -347,6 +348,185 @@ describe('F5.2b kuyruk', () => {
     const saved = JSON.stringify(await q.queue.records(USER_A));
     expect(saved).not.toMatch(/994|40\.40|photos|bad/);
     for (const spy of logs) expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('F5.2b kuyruk — Müfettiş #126 M1/M2', () => {
+  function gate() {
+    let open: () => void = () => undefined;
+    const wait = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return {
+      wait,
+      open: () => {
+        open();
+      },
+    };
+  }
+
+  it('F5.2b-AC1 (M1) aynı anda iki "Teslim ettim" enqueue → tek kayıt, tek istek', async () => {
+    const q = setup();
+    const results = await Promise.allSettled([
+      q.queue.enqueue(delivered()),
+      q.queue.enqueue(delivered()),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((r) => r.status === 'rejected');
+    expect(rejected?.status === 'rejected' && rejected.reason).toBeInstanceOf(
+      DuplicateDeliveryError,
+    );
+    expect(q.files.size).toBe(1);
+    await q.queue.flush(USER_A);
+    expect(q.calls.filter((c) => c.kind === 'delivered')).toHaveLength(1);
+  });
+
+  it('F5.2b-AC1 (M1) aynı anda iki "Teslim edilemedi" → tek deneme kaydı; gönderildikten sonra yeni deneme açılabilir', async () => {
+    const q = setup();
+    const failed = {
+      kind: 'failed' as const,
+      deliveryId: DELIVERY,
+      orderNumber: 'S-1001',
+      userId: USER_A,
+      businessId: SELLER,
+      reason: 'closed' as const,
+    };
+    const results = await Promise.allSettled([q.queue.enqueue(failed), q.queue.enqueue(failed)]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    await q.queue.flush(USER_A);
+    expect(q.calls.filter((c) => c.kind === 'failed')).toHaveLength(1);
+    await q.queue.enqueue(failed);
+    await q.queue.flush(USER_A);
+    expect(q.calls.filter((c) => c.kind === 'failed')).toHaveLength(2);
+  });
+
+  it('F5.2b-AC5 (M2) gönderim sürerken çıkış: fotoğraf yüklemesi biter ama kayıt diske geri yazılmaz', async () => {
+    const upload = gate();
+    const mem = memoryStorage();
+    const calls: string[] = [];
+    const queue = new DeliveryQueue({
+      storage: mem.storage,
+      now: () => T0,
+      newId: () => 'rec-1',
+      transport: {
+        async uploadPhoto() {
+          calls.push('upload');
+          await upload.wait;
+          return FILE;
+        },
+        delivered: async () => {
+          calls.push('delivered');
+          return Promise.resolve();
+        },
+        failed: () => Promise.resolve(),
+      },
+    });
+    await queue.enqueue({ ...delivered(), photo: PHOTO });
+    const flushing = queue.flush(USER_A);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toEqual(['upload']);
+    await queue.clear();
+    expect(mem.files.size).toBe(0);
+    upload.open();
+    expect(await flushing).toEqual({ sent: 0, sentRecords: [], waiting: false });
+    expect(mem.files.size).toBe(0);
+    expect(mem.photos.size).toBe(0);
+    expect(calls).toEqual(['upload']);
+  });
+
+  it('F5.2b-AC5 (M2) çıkış diske yazma sürerken gelirse yazılan kayıt geri silinir; ağ hatası da geri yazmaz', async () => {
+    const mem = memoryStorage();
+    const put = gate();
+    let gated = false;
+    const storage: QueueStorage = {
+      ...mem.storage,
+      async put(record) {
+        // enqueue'dan sonraki ilk yazma (deneme sayısı) diske inmeden önce beklesin: çıkış araya girer.
+        if (gated) {
+          gated = false;
+          await put.wait;
+        }
+        await mem.storage.put(record);
+      },
+    };
+    const queue = new DeliveryQueue({
+      storage,
+      now: () => T0,
+      newId: () => 'rec-1',
+      transport: {
+        uploadPhoto: () => Promise.resolve(FILE),
+        delivered: () => Promise.reject(new TypeError('Network request failed')),
+        failed: () => Promise.resolve(),
+      },
+    });
+    await queue.enqueue(delivered());
+    gated = true;
+    const flushing = queue.flush(USER_A);
+    await new Promise((r) => setTimeout(r, 0));
+    const clearing = queue.clear();
+    await new Promise((r) => setTimeout(r, 0));
+    put.open();
+    await clearing;
+    await flushing;
+    expect(mem.files.size).toBe(0);
+    expect(await queue.records(USER_A)).toEqual([]);
+  });
+
+  it('F5.2b-AC5 (M2 not 4) süren gönderimden sonraki ek tur kullanıcı başına; çıkış ek turları iptal eder', async () => {
+    const send = gate();
+    const sentBy: string[] = [];
+    let n = 0;
+    const queue = new DeliveryQueue({
+      storage: memoryStorage().storage,
+      now: () => T0,
+      newId: () => `rec-${String((n += 1))}`,
+      transport: {
+        uploadPhoto: () => Promise.resolve(FILE),
+        async delivered(record) {
+          await send.wait;
+          sentBy.push(record.userId);
+        },
+        failed: () => Promise.resolve(),
+      },
+    });
+    await queue.enqueue(delivered());
+    await queue.enqueue(delivered({ userId: USER_B, deliveryId: DELIVERY_2 }));
+    const first = queue.flush(USER_A);
+    const forB = queue.flush(USER_B);
+    expect(forB).not.toBe(queue.flush(USER_A));
+    send.open();
+    await Promise.all([first, forB]);
+    expect(sentBy.sort()).toEqual([USER_A, USER_B].sort());
+  });
+
+  it('F5.2b-AC4 (not 1) cihazda fotoğraf dosyası yoksa kalıcı hata; sıradaki kayıtları tıkamaz', async () => {
+    expect(classifySendError(new PhotoMissingError())).toBe('permanent');
+    let n = 0;
+    const mem = memoryStorage();
+    const sent: string[] = [];
+    const queue = new DeliveryQueue({
+      storage: mem.storage,
+      now: () => T0,
+      newId: () => `rec-${String((n += 1))}`,
+      transport: {
+        uploadPhoto: () => Promise.reject(new PhotoMissingError()),
+        async delivered(record) {
+          sent.push(record.deliveryId);
+          return Promise.resolve();
+        },
+        failed: () => Promise.resolve(),
+      },
+    });
+    await queue.enqueue({ ...delivered(), photo: PHOTO });
+    await queue.enqueue(delivered({ deliveryId: DELIVERY_2 }));
+    const result = await queue.flush(USER_A);
+    expect(result.waiting).toBe(false);
+    expect(sent).toEqual([DELIVERY_2]);
+    const [failed] = await queue.records(USER_A);
+    expect(failed).toMatchObject({
+      state: 'failed_permanent',
+      errorCode: 'DELIVERY_PHOTO_INVALID',
+    });
   });
 });
 
