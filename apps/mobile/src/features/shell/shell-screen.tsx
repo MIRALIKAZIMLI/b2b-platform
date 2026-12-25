@@ -4,7 +4,7 @@ import type { components } from '@b2b/api-client';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useLogout } from '../../lib/session';
+import { useLogoutClearingQueue } from '../deliveries/queue-runtime';
 import { LanguagePicker } from '../language/language-picker';
 import { BuyerHomeCards } from '../registration/buyer-home-cards';
 import { BusinessSelector } from './business-selector';
@@ -25,7 +25,7 @@ export function ShellScreen({
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const logout = useLogout();
+  const logout = useLogoutClearingQueue(me.id);
   const items = mobileMenu(me, area);
   return (
     <ScrollView contentContainerStyle={shellStyles.screen} testID={`shell-${area}`}>
@@ -69,7 +69,7 @@ export function ShellScreen({
         accessibilityRole="button"
         disabled={logout.isPending}
         onPress={() => {
-          logout.mutate();
+          logout.start();
         }}
       >
         <Text>{t('common.logout')}</Text>
@@ -81,7 +81,8 @@ export function ShellScreen({
 /** İşletme yok veya yalnız platform rolü: bilgi + dil + çıkış. */
 export function NoAreaScreen({ messageKey }: { readonly messageKey: string }) {
   const { t } = useTranslation();
-  const logout = useLogout();
+  // Bu ekranda üyelik yok: kuyruk yine de temizlenir (başka işletmeden kalan kayıt olabilir).
+  const logout = useLogoutClearingQueue(undefined);
   return (
     <View style={shellStyles.center}>
       <UpdateBanner />
@@ -92,7 +93,7 @@ export function NoAreaScreen({ messageKey }: { readonly messageKey: string }) {
         accessibilityRole="button"
         disabled={logout.isPending}
         onPress={() => {
-          logout.mutate();
+          logout.start();
         }}
       >
         <Text>{t('common.logout')}</Text>

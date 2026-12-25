@@ -3085,9 +3085,11 @@ paths:
         F5.2a. İzin `delivery.update_own` (`assigned`); yalnız kendi `in_transit` teslimatı (aksi `404` /
         `409`). Teslimat ve sipariş durumu değişmez (`shipped` kalır); bir deneme kaydı yazılır ve
         toptancının `orders.approve` yetkilileri ile atayan kullanıcıya `delivery_failed` bildirimi
-        gider. Her çağrı ayrı denemedir (Idempotency-Key gerekmez; Mimar E4). 🔒 Konum log, audit ve
-        outbox'a girmez. Deneme kaydı toptancının siparişi iptal edebilmesinin ön koşuludur (S2 = B).
-      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
+        gider. Anahtarsız her çağrı ayrı denemedir (Mimar E4). F5.2b: isteğe bağlı `Idempotency-Key`
+        ile aynı anahtar aynı yanıtı döner, tek deneme kaydı yazılır (mobil çevrimdışı kuyruk). 🔒 Konum
+        log, audit ve outbox'a girmez. Deneme kaydı toptancının siparişi iptal edebilmesinin ön
+        koşuludur (S2 = B).
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         content:
           application/json:
@@ -6053,7 +6055,7 @@ components:
     CourierDelivery:
       type: object
       description: 🔒 Kargocunun "Bugün" satırı (US-046 AC3); iletişim bilgisi log ve audit'e girmez.
-      required: [id, status, orderId, orderNumber, buyerName, branchName, addressLine, regionId, geoLat, geoLng, contactName, contactPhone, amountToCollect, currency, assignedAt, departedAt]
+      required: [id, status, orderId, orderNumber, buyerName, branchName, addressLine, regionId, geoLat, geoLng, contactName, contactPhone, amountToCollect, currency, assignedAt, departedAt, requireDeliveryPhoto]
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [assigned, in_transit] }
@@ -6071,6 +6073,7 @@ components:
         currency: { $ref: '#/components/schemas/CurrencyCode' }
         assignedAt: { type: string, format: date-time }
         departedAt: { type: [string, 'null'], format: date-time }
+        requireDeliveryPhoto: { type: boolean, description: F5.2b — toptancı teslim fotoğrafını zorunlu tutuyor (US-047 AC2) }
     CourierDeliveryList:
       type: object
       required: [items, nextCursor]

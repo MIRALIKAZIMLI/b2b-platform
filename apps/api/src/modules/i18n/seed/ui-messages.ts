@@ -9639,6 +9639,277 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
   },
   'deliveries.mobile.load_more': { az: 'Daha çox', ru: 'Ещё', tr: 'Daha fazla' },
   'deliveries.mobile.loading': { az: 'Yüklənir…', ru: 'Загрузка…', tr: 'Yükleniyor…' },
+  // F5.2b kargocu teslim ekranı ve çevrimdışı kuyruk.
+  'deliveries.mobile.deliver': {
+    az: 'Təhvil et',
+    ru: 'Отметить доставку',
+    tr: 'Teslim et',
+  },
+  'deliveries.mobile.queued_badge': {
+    az: 'Göndərilməyi gözləyir',
+    ru: 'Ожидает отправки',
+    tr: 'Gönderilmeyi bekliyor',
+  },
+  'deliveries.mobile.pending_count': {
+    az: 'Telefonda göndərilməmiş qeyd: {count}. İnternet gələndə avtomatik göndəriləcək.',
+    ru: 'Неотправленных записей на телефоне: {count}. Они отправятся автоматически при появлении интернета.',
+    tr: 'Telefonda gönderilmemiş kayıt: {count}. İnternet gelince kendiliğinden gönderilecek.',
+  },
+  'deliveries.mobile.send_now': {
+    az: 'İndi göndər',
+    ru: 'Отправить сейчас',
+    tr: 'Şimdi gönder',
+  },
+  'deliveries.mobile.link_failed': {
+    az: 'Bu əlaqəni açmaq mümkün olmadı.',
+    ru: 'Не удалось открыть ссылку.',
+    tr: 'Bu bağlantı açılamadı.',
+  },
+  'deliveries.mobile.rejected_delivered': {
+    az: 'Sifariş № {number}: "Təhvil verdim" göndərilmədi',
+    ru: 'Заказ № {number}: «Доставлено» не отправлено',
+    tr: 'Sipariş No {number}: "Teslim ettim" gönderilemedi',
+  },
+  'deliveries.mobile.rejected_failed': {
+    az: 'Sifariş № {number}: "Təhvil verilə bilmədi" göndərilmədi',
+    ru: 'Заказ № {number}: «Не удалось доставить» не отправлено',
+    tr: 'Sipariş No {number}: "Teslim edilemedi" gönderilemedi',
+  },
+  'deliveries.mobile.rejected_expired': {
+    az: 'Qeyd 24 saatdan köhnədir və göndərilə bilməz. Topdançı ilə əlaqə saxlayın.',
+    ru: 'Запись старше 24 часов и не может быть отправлена. Свяжитесь с поставщиком.',
+    tr: 'Kayıt 24 saatten eski, gönderilemez. Toptancıyla iletişime geçin.',
+  },
+  'deliveries.mobile.rejected_remove': {
+    az: 'Sil',
+    ru: 'Удалить',
+    tr: 'Sil',
+  },
+  'deliveries.action.title': {
+    az: 'Təhvil',
+    ru: 'Доставка',
+    tr: 'Teslim',
+  },
+  'deliveries.action.location_title': {
+    az: 'Məkan',
+    ru: 'Местоположение',
+    tr: 'Konum',
+  },
+  'deliveries.action.location_reading': {
+    az: 'Məkan müəyyən edilir…',
+    ru: 'Определяем местоположение…',
+    tr: 'Konum alınıyor…',
+  },
+  'deliveries.action.location_ok': {
+    az: 'Məkan alındı.',
+    ru: 'Местоположение получено.',
+    tr: 'Konum alındı.',
+  },
+  'deliveries.action.location_none': {
+    az: 'Məkan alınmadı. Qeyd məkansız göndəriləcək.',
+    ru: 'Местоположение не получено. Запись будет отправлена без него.',
+    tr: 'Konum alınamadı. Kayıt konumsuz gönderilecek.',
+  },
+  'deliveries.action.location_denied': {
+    az: 'Məkan icazəsi verilməyib. Qeyd məkansız göndəriləcək.',
+    ru: 'Нет доступа к местоположению. Запись будет отправлена без него.',
+    tr: 'Konum izni yok. Kayıt konumsuz gönderilecek.',
+  },
+  'deliveries.action.location_retry': {
+    az: 'Yenidən yoxla',
+    ru: 'Повторить',
+    tr: 'Yeniden dene',
+  },
+  'deliveries.action.photo_label': {
+    az: 'Təhvil fotosu',
+    ru: 'Фото доставки',
+    tr: 'Teslim fotoğrafı',
+  },
+  'deliveries.action.photo_required': {
+    az: 'Məcburi',
+    ru: 'Обязательно',
+    tr: 'Zorunlu',
+  },
+  'deliveries.action.photo_optional': {
+    az: 'İstəyə bağlı',
+    ru: 'Необязательно',
+    tr: 'İsteğe bağlı',
+  },
+  'deliveries.action.photo_required_hint': {
+    az: 'Topdançı təhvil fotosu tələb edir. Əvvəlcə foto çəkin.',
+    ru: 'Поставщик требует фото доставки. Сначала сделайте фото.',
+    tr: 'Toptancı teslim fotoğrafı istiyor. Önce fotoğraf çekin.',
+  },
+  'deliveries.action.photo_take': {
+    az: 'Foto çək',
+    ru: 'Сделать фото',
+    tr: 'Fotoğraf çek',
+  },
+  'deliveries.action.photo_retake': {
+    az: 'Yenidən çək',
+    ru: 'Переснять',
+    tr: 'Yeniden çek',
+  },
+  'deliveries.action.photo_remove': {
+    az: 'Sil',
+    ru: 'Удалить',
+    tr: 'Kaldır',
+  },
+  'deliveries.action.photo_title': {
+    az: 'Təhvil fotosu',
+    ru: 'Фото доставки',
+    tr: 'Teslim fotoğrafı',
+  },
+  'deliveries.action.photo_shoot': {
+    az: 'Çək',
+    ru: 'Снять',
+    tr: 'Çek',
+  },
+  'deliveries.action.photo_failed': {
+    az: 'Foto çəkilmədi. Yenidən cəhd edin.',
+    ru: 'Не удалось сделать фото. Попробуйте ещё раз.',
+    tr: 'Fotoğraf çekilemedi. Yeniden deneyin.',
+  },
+  'deliveries.action.camera_permission_title': {
+    az: 'Kamera icazəsi',
+    ru: 'Доступ к камере',
+    tr: 'Kamera izni',
+  },
+  'deliveries.action.camera_permission_body': {
+    az: 'Təhvil fotosu çəkmək üçün kameraya icazə verin.',
+    ru: 'Разрешите доступ к камере, чтобы сделать фото доставки.',
+    tr: 'Teslim fotoğrafı çekmek için kameraya izin verin.',
+  },
+  'deliveries.action.delivered': {
+    az: 'Təhvil verdim',
+    ru: 'Доставлено',
+    tr: 'Teslim ettim',
+  },
+  'deliveries.action.failed': {
+    az: 'Təhvil verilə bilmədi',
+    ru: 'Не удалось доставить',
+    tr: 'Teslim edilemedi',
+  },
+  'deliveries.action.failed_title': {
+    az: 'Niyə təhvil verilə bilmədi?',
+    ru: 'Почему не удалось доставить?',
+    tr: 'Neden teslim edilemedi?',
+  },
+  'deliveries.action.failed_submit': {
+    az: 'Qeyd et',
+    ru: 'Сохранить',
+    tr: 'Kaydet',
+  },
+  'deliveries.action.reason.closed': {
+    az: 'Bağlıdır',
+    ru: 'Закрыто',
+    tr: 'Kapalı',
+  },
+  'deliveries.action.reason.not_reachable': {
+    az: 'Əlaqə yoxdur',
+    ru: 'Нет связи',
+    tr: 'Ulaşılamadı',
+  },
+  'deliveries.action.reason.refused': {
+    az: 'Qəbul etmədi',
+    ru: 'Отказ от приёма',
+    tr: 'Teslim almadı',
+  },
+  'deliveries.action.reason.address_wrong': {
+    az: 'Ünvan səhvdir',
+    ru: 'Неверный адрес',
+    tr: 'Adres yanlış',
+  },
+  'deliveries.action.reason.other': {
+    az: 'Digər',
+    ru: 'Другое',
+    tr: 'Diğer',
+  },
+  'deliveries.action.note_label': {
+    az: 'Qeyd',
+    ru: 'Комментарий',
+    tr: 'Not',
+  },
+  'deliveries.action.note_placeholder': {
+    az: 'Qeyd (istəyə bağlı)',
+    ru: 'Комментарий (необязательно)',
+    tr: 'Not (isteğe bağlı)',
+  },
+  'deliveries.action.note_placeholder_required': {
+    az: 'Səbəbi yazın (məcburi)',
+    ru: 'Опишите причину (обязательно)',
+    tr: 'Nedeni yazın (zorunlu)',
+  },
+  'deliveries.action.reason_required': {
+    az: 'Səbəb seçin.',
+    ru: 'Выберите причину.',
+    tr: 'Bir neden seçin.',
+  },
+  'deliveries.action.note_required': {
+    az: '"Digər" seçildikdə qeyd məcburidir.',
+    ru: 'При выборе «Другое» комментарий обязателен.',
+    tr: '"Diğer" seçildiğinde not zorunlu.',
+  },
+  'deliveries.action.note_too_long': {
+    az: 'Qeyd ən çox {max} simvol ola bilər.',
+    ru: 'Комментарий — не более {max} символов.',
+    tr: 'Not en çok {max} karakter olabilir.',
+  },
+  'deliveries.action.sent_delivered': {
+    az: 'Təhvil qeyd edildi. Pərakəndəçinin təsdiqi gözlənilir.',
+    ru: 'Доставка отмечена. Ожидается подтверждение покупателя.',
+    tr: 'Teslim kaydedildi. Perakendecinin onayı bekleniyor.',
+  },
+  'deliveries.action.sent_failed': {
+    az: '"Təhvil verilə bilmədi" qeyd edildi. Topdançıya bildiriş göndərildi.',
+    ru: '«Не удалось доставить» сохранено. Поставщик уведомлён.',
+    tr: '"Teslim edilemedi" kaydedildi. Toptancıya bildirim gitti.',
+  },
+  'deliveries.action.queued_title': {
+    az: 'Telefonda saxlanıldı',
+    ru: 'Сохранено на телефоне',
+    tr: 'Telefonda saklandı',
+  },
+  'deliveries.action.queued_body': {
+    az: 'İnternet yoxdur. Qeyd internet gələndə avtomatik və bir dəfə göndəriləcək. Tətbiqdən çıxmayın.',
+    ru: 'Нет интернета. Запись отправится автоматически и один раз, когда появится связь. Не выходите из приложения.',
+    tr: 'İnternet yok. Kayıt bağlantı gelince kendiliğinden ve bir kez gönderilecek. Uygulamadan çıkış yapmayın.',
+  },
+  'deliveries.action.rejected_title': {
+    az: 'Göndərilmədi',
+    ru: 'Не отправлено',
+    tr: 'Gönderilemedi',
+  },
+  'deliveries.action.back_to_list': {
+    az: 'Siyahıya qayıt',
+    ru: 'К списку',
+    tr: 'Listeye dön',
+  },
+  'deliveries.action.unavailable_title': {
+    az: 'Bu çatdırılma artıq yolda deyil',
+    ru: 'Эта доставка больше не в пути',
+    tr: 'Bu teslimat artık yolda değil',
+  },
+  'deliveries.action.unavailable_body': {
+    az: 'Siyahını yeniləyin.',
+    ru: 'Обновите список.',
+    tr: 'Listeyi yenileyin.',
+  },
+  'deliveries.logout.title': {
+    az: 'Göndərilməmiş qeydlər var',
+    ru: 'Есть неотправленные записи',
+    tr: 'Gönderilmemiş kayıtlar var',
+  },
+  'deliveries.logout.body': {
+    az: 'Telefonda göndərilməmiş {count} qeyd var. Çıxsanız, silinəcək.',
+    ru: 'На телефоне {count} неотправленных записей. При выходе они будут удалены.',
+    tr: 'Telefonda gönderilmemiş {count} kayıt var. Çıkış yaparsanız silinecek.',
+  },
+  'deliveries.logout.confirm': {
+    az: 'Yenə də çıx',
+    ru: 'Всё равно выйти',
+    tr: 'Yine de çık',
+  },
   'orders.history.title': {
     az: 'Tarixçə',
     ru: 'История',

@@ -315,10 +315,13 @@ export class DeliveryService {
         tenant.businessId,
         page.map((row) => row.orderId),
       );
+      // F5.2b (US-047 AC2): kargocu fotoğrafın gerekip gerekmediğini 422'den önce bilsin.
+      const profile = await this.sellerSetup.findSellerProfileTx(tx, tenant.businessId);
+      const requireDeliveryPhoto = profile?.requireDeliveryPhoto === true;
       return {
         items: page.flatMap((row) => {
           const info = infos.get(row.orderId);
-          return info === undefined ? [] : [courierView(row, info)];
+          return info === undefined ? [] : [courierView(row, info, requireDeliveryPhoto)];
         }),
         nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
       };
@@ -532,7 +535,11 @@ function assignScopeCovers(tenant: TenantContext, order: DecisionOrderRow): bool
   );
 }
 
-function courierView(row: DeliveryRow, info: DeliveryOrderInfo): CourierDeliveryView {
+function courierView(
+  row: DeliveryRow,
+  info: DeliveryOrderInfo,
+  requireDeliveryPhoto: boolean,
+): CourierDeliveryView {
   return {
     id: row.id,
     status: row.status === 'in_transit' ? 'in_transit' : 'assigned',
@@ -550,5 +557,6 @@ function courierView(row: DeliveryRow, info: DeliveryOrderInfo): CourierDelivery
     currency: info.currency,
     assignedAt: row.assignedAt.toISOString(),
     departedAt: row.departedAt?.toISOString() ?? null,
+    requireDeliveryPhoto,
   };
 }

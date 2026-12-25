@@ -157,6 +157,8 @@ export interface CourierDeliveryView {
   readonly currency: string;
   readonly assignedAt: string;
   readonly departedAt: string | null;
+  /** F5.2b (US-047 AC2): toptancı teslim fotoğrafını zorunlu tutuyor mu. */
+  readonly requireDeliveryPhoto: boolean;
 }
 
 export interface CourierDeliveryListView {
@@ -289,4 +291,91 @@ export function courierAmountText(
     lang,
     browseCurrency(delivery.currency),
   );
+}
+
+// ---- Kargocu mobil teslim ekranı (F5.2b; US-047 AC1, AC2, AC4) ----
+
+/** `other` nedeninde not zorunlu; not en çok 500 karakter (openapi `/failed`). */
+export const DELIVERY_FAILURE_NOTE_MAX = 500;
+
+export type FailureFormError = 'reason_required' | 'note_required' | 'note_too_long';
+
+/**
+ * US-047 AC4: neden seçilmeli; `other`'da not zorunlu. Not boşluklardan arındırılarak denetlenir
+ * (sunucu da `trim` eder). Hata yoksa `null`.
+ */
+export function validateFailureForm(
+  reason: DeliveryFailureReason | undefined,
+  note: string,
+): FailureFormError | null {
+  if (reason === undefined) return 'reason_required';
+  const trimmed = note.trim();
+  if (trimmed.length > DELIVERY_FAILURE_NOTE_MAX) return 'note_too_long';
+  if (reason === 'other' && trimmed === '') return 'note_required';
+  return null;
+}
+
+/** US-047 AC2: toptancı fotoğrafı zorunlu tuttuysa fotoğrafsız "Teslim ettim" kapalı. */
+export function canSubmitDelivered(input: {
+  readonly requirePhoto: boolean;
+  readonly hasPhoto: boolean;
+  readonly busy: boolean;
+}): boolean {
+  return !input.busy && (!input.requirePhoto || input.hasPhoto);
+}
+
+/** "Teslim ettim" `in_transit` teslimatta ve izinle (yola çıkılmamışsa önce "Yola çıktım"). */
+export function canMarkDelivery(
+  delivery: Pick<CourierDeliveryView, 'status'>,
+  permissions: readonly { readonly code: string }[],
+): boolean {
+  return delivery.status === 'in_transit' && canUseCourierScreen(permissions);
+}
+
+export interface GeoPoint {
+  readonly lat: number;
+  readonly lng: number;
+}
+
+/** İstemcinin gönderdiği "Teslim ettim" gövdesi (`cashCollected` F5.7b'ye kadar yok). */
+export interface DeliveredRequestBody {
+  readonly deliveredAt: string;
+  readonly lat?: number;
+  readonly lng?: number;
+  readonly photoFileId?: string;
+}
+
+/** İstemcinin gönderdiği "Teslim edilemedi" gövdesi. */
+export interface FailedRequestBody {
+  readonly reason: DeliveryFailureReason;
+  readonly note?: string;
+  readonly lat?: number;
+  readonly lng?: number;
+}
+
+/** US-047 AC1: `POST /deliveries/{id}/delivered` gövdesi. Konum yoksa ikisi de gönderilmez. */
+export function deliveredRequestBody(input: {
+  readonly deliveredAt: string;
+  readonly location?: GeoPoint | undefined;
+  readonly photoFileId?: string | undefined;
+}): DeliveredRequestBody {
+  return {
+    deliveredAt: input.deliveredAt,
+    ...(input.location === undefined ? {} : { lat: input.location.lat, lng: input.location.lng }),
+    ...(input.photoFileId === undefined ? {} : { photoFileId: input.photoFileId }),
+  };
+}
+
+/** US-047 AC4: `POST /deliveries/{id}/failed` gövdesi; boş not gönderilmez. */
+export function failedRequestBody(input: {
+  readonly reason: DeliveryFailureReason;
+  readonly note?: string | undefined;
+  readonly location?: GeoPoint | undefined;
+}): FailedRequestBody {
+  const note = input.note?.trim() ?? '';
+  return {
+    reason: input.reason,
+    ...(note === '' ? {} : { note }),
+    ...(input.location === undefined ? {} : { lat: input.location.lat, lng: input.location.lng }),
+  };
 }

@@ -9,9 +9,14 @@
 //   409 → "durum değişti" ve liste yenilenir; 404 → kart düşer + kısa bilgi.
 // - Aşağı çekince yenilenir; "Daha fazla" yalnız nextCursor varsa. Yükleniyor, boş, hata + yeniden
 //   dene, çevrimdışı uyarısı. İzin yoksa no_access kartı.
+// F5.2b: yoldaki kartta "Teslim et" (teslim ekranına gider). Cihazda bekleyen kaydı olan kartta
+//   düğme yerine "gönderilmeyi bekliyor" rozeti; üstte bekleyen sayısı ve "Şimdi gönder".
+//   Gönderilemeyen / süresi dolan kayıtlar üstte ayrı kartta, nedeniyle; kargocu "Sil" ile siler.
+//   Arama / harita açılamazsa kısa bilgi (#124 notu).
 // 🔒 Telefon ve adres log'a, hata metnine ve ekran görüntüsü adına girmez.
 import {
   canDepart,
+  canMarkDelivery,
   canUseCourierScreen,
   type CourierDeliveryView,
   courierAmountText,
@@ -20,7 +25,8 @@ import {
   departErrorOutcome,
   formatDateTime,
 } from '@b2b/shared';
-import { type ReactElement, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { type ReactElement, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -38,7 +44,9 @@ import { colors, pressed, radius, softShadow, space, touchTarget } from '../../l
 import { BackLink, InfoCard, Primary, Secondary, ui } from '../orders/order-ui';
 import { OfflineRetry } from '../shell/offline-retry';
 import { DeliveryError } from './api';
+import type { QueueRecord } from './offline-queue';
 import { useDepart, useMyDeliveries } from './queries';
+import { deliveryQueue, kickDeliveryQueue, useQueueRecords } from './queue-runtime';
 
 /** Ülke saat dilimi (sipariş ekranı ile aynı). */
 const COUNTRY_TIMEZONE = 'Asia/Baku';
@@ -73,19 +81,27 @@ function DeliveryCard({
   permissions,
   busy,
   at,
+  queued,
   onDepart,
+  onDeliver,
+  onLinkFailed,
 }: {
   readonly item: CourierDeliveryView;
   readonly permissions: readonly { readonly code: string }[];
   readonly busy: boolean;
   readonly at: string;
+  readonly queued: boolean;
   readonly onDepart: () => void;
+  readonly onDeliver: () => void;
+  readonly onLinkFailed: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const links = courierLinks(item, Platform.OS === 'ios' ? 'ios' : 'android');
   const open = (url: string) => {
-    // Bağlantı açılamazsa (telefon uygulaması / harita yok) sessizce geçilir; ayrıntı log'a girmez.
-    void Linking.openURL(url).catch(() => undefined);
+    // Bağlantı açılamazsa (telefon uygulaması / harita yok) kısa bilgi; ayrıntı log'a girmez.
+    Linking.openURL(url).catch(() => {
+      onLinkFailed();
+    });
   };
   return (
     <View style={styles.card} testID={`delivery-card-${item.id}`}>
@@ -133,29 +149,100 @@ function DeliveryCard({
           )}
         </View>
       )}
-      {canDepart(item, permissions) && (
-        <Primary
-          label={t('deliveries.mobile.depart')}
-          busy={busy}
-          onPress={onDepart}
-          testID={`delivery-depart-${item.id}`}
-        />
+      {queued ? (
+        <View style={styles.queued} testID={`delivery-queued-${item.id}`}>
+          <Text style={styles.queuedText}>{t('deliveries.mobile.queued_badge')}</Text>
+        </View>
+      ) : (
+        <>
+          {canDepart(item, permissions) && (
+            <Primary
+              label={t('deliveries.mobile.depart')}
+              busy={busy}
+              onPress={onDepart}
+              testID={`delivery-depart-${item.id}`}
+            />
+          )}
+          {canMarkDelivery(item, permissions) && (
+            <Primary
+              label={t('deliveries.mobile.deliver')}
+              onPress={onDeliver}
+              testID={`delivery-deliver-${item.id}`}
+            />
+          )}
+        </>
       )}
+    </View>
+  );
+}
+
+/** F5.2b-AC4: gönderilemeyen / süresi dolan kayıt; neden ve "Sil". */
+function RejectedRecord({ record }: { readonly record: QueueRecord }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  return (
+    <View style={styles.rejected} testID={`delivery-rejected-${record.id}`}>
+      <Text style={styles.rejectedTitle}>
+        {t(
+          record.kind === 'delivered'
+            ? 'deliveries.mobile.rejected_delivered'
+            : 'deliveries.mobile.rejected_failed',
+          { number: record.orderNumber },
+        )}
+      </Text>
+      <Text style={ui.meta}>
+        {record.state === 'expired'
+          ? t('deliveries.mobile.rejected_expired')
+          : t(`errors.${record.errorCode ?? 'INTERNAL_ERROR'}`)}
+      </Text>
+      <Secondary
+        label={t('deliveries.mobile.rejected_remove')}
+        disabled={busy}
+        onPress={() => {
+          setBusy(true);
+          // Silinemezse düğme yeniden açılır; kargocu tekrar dener.
+          deliveryQueue()
+            .discard(record)
+            .then(
+              () => {
+                setBusy(false);
+              },
+              () => {
+                setBusy(false);
+              },
+            );
+        }}
+      />
     </View>
   );
 }
 
 export function DeliveriesScreen({
   businessId,
+  userId,
   permissions,
   timezone,
 }: {
   readonly businessId: string | undefined;
+  readonly userId: string;
   readonly permissions: readonly { readonly code: string }[];
   readonly timezone: string | null;
 }) {
   const { t, i18n } = useTranslation();
+  const router = useRouter();
   const allowed = canUseCourierScreen(permissions);
+  const records = useQueueRecords(userId);
+  const pending = records.filter((record) => record.state === 'pending');
+  const rejected = records.filter((record) => record.state !== 'pending');
+  const queuedIds = new Set(pending.map((record) => record.deliveryId));
+  const [sending, setSending] = useState(false);
+
+  // Ekran odağında bekleyen kayıtlar gönderilmeye çalışılır.
+  useFocusEffect(
+    useCallback(() => {
+      void kickDeliveryQueue();
+    }, []),
+  );
   const list = useMyDeliveries(businessId, allowed);
   const depart = useDepart(businessId);
   const [confirming, setConfirming] = useState<CourierDeliveryView | undefined>();
@@ -227,6 +314,25 @@ export function DeliveriesScreen({
           <Text style={styles.noticeText}>{notice}</Text>
         </View>
       )}
+      {pending.length > 0 && (
+        <View style={styles.pending} testID="deliveries-pending">
+          <Text style={styles.pendingText}>
+            {t('deliveries.mobile.pending_count', { count: pending.length })}
+          </Text>
+          <Secondary
+            label={sending ? t('deliveries.mobile.loading') : t('deliveries.mobile.send_now')}
+            disabled={sending}
+            onPress={() => {
+              setSending(true);
+              void kickDeliveryQueue().finally(() => {
+                setSending(false);
+              });
+            }}
+            testID="deliveries-send-now"
+          />
+        </View>
+      )}
+      {allowed && rejected.map((record) => <RejectedRecord key={record.id} record={record} />)}
     </View>
   );
 
@@ -292,6 +398,14 @@ export function DeliveriesScreen({
               permissions={permissions}
               busy={depart.isPending && confirming?.id === row.item.id}
               at={formatAt(row.item.assignedAt)}
+              queued={queuedIds.has(row.item.id)}
+              onDeliver={() => {
+                setNotice(undefined);
+                router.push(`/deliveries/${row.item.id}`);
+              }}
+              onLinkFailed={() => {
+                setNotice(t('deliveries.mobile.link_failed'));
+              }}
               onDepart={() => {
                 setNotice(undefined);
                 setDepartError(undefined);
@@ -444,4 +558,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+  queued: {
+    minHeight: touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    backgroundColor: colors.warningSoft,
+  },
+  queuedText: { fontSize: 14, fontWeight: '700', color: colors.warningText },
+  pending: {
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.warningSoft,
+  },
+  pendingText: { fontSize: 14, fontWeight: '600', color: colors.warningText },
+  rejected: {
+    gap: space.sm,
+    padding: space.lg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.dangerSoft,
+  },
+  rejectedTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
 });

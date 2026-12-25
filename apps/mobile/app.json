@@ -13,7 +13,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Barkodla məhsul axtarmaq üçün kamera istifadə olunur.",
+          "cameraPermission": "Kamera barkodla məhsul axtarmaq və təhvil fotosu çəkmək üçün istifadə olunur.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

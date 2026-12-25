@@ -262,7 +262,7 @@ sequenceDiagram
 
 | Hata senaryosu | Davranış |
 | --- | --- |
-| Kargocu çevrimdışı | Mobil istek `Idempotency-Key` ile saklanır ve bağlantı gelince gönderilir; sunucu zamanı yerine istemcinin `deliveredAt` alanı kaydedilir ve sunucu zamanından 24 saatten eskiyse reddedilir. 📌 VARSAYIM: MVP'de yalnızca bu tek uç için basit yeniden deneme kuyruğu; tam offline mod Faz 3 |
+| Kargocu çevrimdışı | Mobil istek `Idempotency-Key` ile saklanır ve bağlantı gelince gönderilir; sunucu zamanı yerine istemcinin `deliveredAt` alanı kaydedilir ve sunucu zamanından 24 saatten eskiyse reddedilir. 📌 VARSAYIM: MVP'de yalnızca "Teslim ettim" ve "Teslim edilemedi" (F5.2b; ikincisi isteğe bağlı `Idempotency-Key` ile) için basit yeniden deneme kuyruğu; tam offline mod Faz 3 |
 | GPS izni yok | Konum boş kaydedilir; `location_mismatch = true` olarak işaretlenir |
 | Aynı sipariş için cari kaydı iki kez | `ledger_entries` kısmi unique (`order_id`, `order_delivered`) ikinciyi engeller |
 | Zamanlanmış iş iki kopyada çalışır | Redis kilidi + `status = delivered_pending` koşullu güncelleme; yalnızca biri etkiler |
