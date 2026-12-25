@@ -265,6 +265,10 @@ Varsayılan değerler (alt ve üst sınır dahil; ADR-0009 §4, kayıt `packages
 | `delivery.location_mismatch_meters` | 300 | tamsayı | 10 | 10000 |
 | `delivery.client_clock_skew_minutes` | 5 ("Teslim ettim"de istemci zamanının sunucudan en çok ne kadar ileri olabileceği, dakika; fazlası `422 DELIVERY_TIMESTAMP_IN_FUTURE`, F5.2a V5) | tamsayı | 0 | 60 |
 | `delivery.offline_max_age_hours` | 24 (çevrimdışı "Teslim ettim"in en çok kaç saat geriye tarihlenebileceği; fazlası `422 DELIVERY_TIMESTAMP_TOO_OLD`, SF-06, F5.2a) | tamsayı | 1 | 168 |
+| `delivery.auto_confirm_interval_minutes` | 15 (otomatik onay işinin aralığı, dakika; worker açılışında okunur, US-048 AC3, F5.3a) | tamsayı | 5 | 60 |
+| `delivery.auto_confirm_batch_size` | 50 (otomatik onay işinin bir turda aldığı sipariş; her sipariş ayrı işlem, F5.3a) | tamsayı | 10 | 500 |
+| `delivery.auto_confirm_lock_seconds` | 600 (otomatik onay işinin Redis kilidinin ömrü; aynı anda tek çalışma, SF-06, F5.3a) | tamsayı | 60 | 3600 |
+| `delivery.confirm_reminder_hours` | 24 ("Teslim ettim" kaydından kaç saat sonra perakendeciye bir kez "onaylamayı unutmayın" hatırlatması; `delivery.auto_confirm_hours`'tan küçük değilse hatırlatma yok, F5.3a K1 = A) | tamsayı | 1 | 720 |
 | `dormant.reminder_days` | 7, 30 | tamsayı listesi (artan, 1–2 eleman; aşamalar `reminded_7`, `reminded_30`, F2.17) | 1 | 3650 |
 | `dormant.warning_day` | 90 | tamsayı | 1 | 3650 |
 | `dormant.deactivate_day` | 120 | tamsayı | 1 | 3650 |

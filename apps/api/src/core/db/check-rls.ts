@@ -185,6 +185,8 @@ export const PLATFORM_WRITE_FORBIDDEN_TABLES: readonly string[] = [
   // F5.2a: teslim kanıtı ve "teslim edilemedi" denemeleri; platform yalnız okur.
   'delivery_proofs',
   'delivery_attempts',
+  // F5.3a: itirazlar; platform yalnız okur.
+  'disputes',
   'ledger_entries',
   'payments',
   'price_lists',

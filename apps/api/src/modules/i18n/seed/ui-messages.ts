@@ -4433,6 +4433,26 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Офлайн-доставка: максимальная давность (часы)',
     tr: 'Çevrimdışı teslim: en çok gecikme (saat)',
   },
+  'adminSettings.key.delivery.auto_confirm_interval_minutes': {
+    az: 'Avtomatik təsdiq işinin intervalı (dəq)',
+    ru: 'Интервал задачи автоподтверждения (мин)',
+    tr: 'Otomatik onay işinin aralığı (dk)',
+  },
+  'adminSettings.key.delivery.auto_confirm_batch_size': {
+    az: 'Avtomatik təsdiq: bir dövrdə sifariş sayı',
+    ru: 'Автоподтверждение: заказов за один проход',
+    tr: 'Otomatik onay: bir turdaki sipariş sayısı',
+  },
+  'adminSettings.key.delivery.auto_confirm_lock_seconds': {
+    az: 'Avtomatik təsdiq işinin kilid müddəti (san)',
+    ru: 'Блокировка задачи автоподтверждения (сек)',
+    tr: 'Otomatik onay işinin kilit süresi (sn)',
+  },
+  'adminSettings.key.delivery.confirm_reminder_hours': {
+    az: 'Təsdiq xatırlatması (təhvildən sonra, saat)',
+    ru: 'Напоминание о подтверждении (через, ч)',
+    tr: 'Onay hatırlatması (teslimden sonra, saat)',
+  },
   'adminSettings.key.dormant.reminder_days': {
     az: 'Xatırlatma günləri',
     ru: 'Дни напоминаний',

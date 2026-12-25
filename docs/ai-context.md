@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-25 (F5.6a cari çekirdeği).
+Son güncelleme: 2026-12-25 (F5.3a teslim onayı, itiraz, otomatik onay).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -53,18 +53,21 @@ Son güncelleme: 2026-12-25 (F5.6a cari çekirdeği).
 | F5.1a | #122 | `deliveries` (0055) + `DeliveryStateMachine`; kargocu atama/yeniden atama (`ready_to_ship`), yola çıktım (stok `ship` → teslimat `in_transit` → sipariş `shipped`); `/deliveries`, `/mine`, `/couriers` |
 | F5.1b | #123 | toptancı web: kargocu atama penceresi, sipariş detayında kargocu kartı, `/seller/deliveries` |
 | F5.1c | #124 | kargocu mobil "Bugün" (`delivery.update_own`, yalnız mobil), Yola çıktım, tel/harita, push yönlendirmesi |
-| F5.2a | #125 | `delivery_proofs` + `delivery_attempts` (0056); `POST /deliveries/{id}/delivered` (Idempotency-Key; foto/konum/çevrimdışı an; sipariş `delivered_pending_confirmation`, `auto_confirm_at`), `/failed` (deneme, durum değişmez); satıcı iptali `ready_to_ship` (release) ve denemeli `shipped` (stok `return`) teslimatı da `cancelled` yapar (ADR-0025 port) |
+| F5.2a | #125 | kanıt + deneme (0056); `/deliveries/{id}/delivered` (Idempotency-Key, foto/konum/çevrimdışı an), `/failed`; satıcı iptali `ready_to_ship` / denemeli `shipped` (ADR-0025 port) |
 | F5.2b | #126 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `requireDeliveryPhoto`; `/failed` isteğe bağlı Idempotency-Key |
 | F5.5 | #127 | dış kargo (0057): `manual_carrier` firma + takip no → `in_transit` → stok `ship` → `shipped`; `/deliveries/{id}/carrier-delivered` (sunucu zamanı); iptal denemesiz |
-| F5.6a | 🔄 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances` (FIFO `overdue`, `dueNext7Days`), `/ledger/entries` (devir, yürüyen bakiye), açılış + düzeltme (`ledger.adjust`) |
+| F5.6a | #128 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances` (FIFO `overdue`, `dueNext7Days`), `/ledger/entries` (devir, yürüyen bakiye), açılış + düzeltme (`ledger.adjust`) |
+| F5.3a | 🔄 | onay/itiraz (0059): `/orders/{id}/confirm-delivery`, `/dispute` (`disputes`); iş `delivery.auto_confirm` (+ 24. sa hatırlatma, K1 = A); borç aynı işlemde |
 
-Son migration `0058`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
+Son migration `0059`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
 
-**F5.1a sözleşmeleri:** kilit sırası sipariş → teslimat; teslimat ve sipariş durumu aynı işlemde (`OrdersService.*Tx`; `delivery → inventory` yok). Uygun kargocu = aktif üye + `delivery.update_own` (DEFINER `delivery_courier_user`). `orders` `deliveries`'i yalnız `orders/delivery-read.ts`'te okur. Salt-okunur abonelik teslimatı engellemez.
+**F5.1a:** kilit sipariş → teslimat; iki durum aynı işlemde (`delivery → inventory` yok). Uygun kargocu = aktif üye + `delivery.update_own`. `orders` teslimat/itiraz tablolarını yalnız `orders/delivery-read.ts`'te okur.
 
-**F5.2a sözleşmeleri:** teslimat iptali yalnız `OrdersService.cancel` içinden `ORDER_DELIVERY_CANCEL_PORT` ile (sıra: stok `release`/`return` → teslimat `cancelled` → sipariş). Teslim sırası: kanıt → teslimat `delivered_pending` → sipariş (`OrdersService.markDeliveredPendingTx`). Ayar ve dosya okuyan servisler (`SettingsService.get`, `FilesService.readyFile`/`objectReadUrl`) kendi bağlantısını açar: `withTenantTx` içinde çağrılmaz (test havuzunda kilitlenir), işlemden önce/sonra okunur. Ham konum log/outbox/audit'e girmez; mesafe ve uyuşmazlık yalnız satıcı bakışında. Teslim fotoğrafı alıcıya DEFINER `delivery_proof_file_ref` ile.
+**F5.2a:** teslimat iptali yalnız `OrdersService.cancel` → `ORDER_DELIVERY_CANCEL_PORT` (stok → teslimat → sipariş). `SettingsService.get`, `FilesService.readyFile`/`objectReadUrl` kendi bağlantısını açar: `withTenantTx` içinde çağrılmaz (test havuzu kilitlenir). Ham konum log/outbox/audit'e girmez.
 
-**F5.6a cari:** yazım yalnız `LedgerService.postTx` (satıcı bağlamı + `created_by`; `order_delivered`/`payment` bekçide F5.3a/F5.7a'ya kadar 23514); `app_user` UPDATE yetkisi yok → `FOR UPDATE` yok, yarış benzersiz dizinle. Karşı taraf adı/saat dilimi DEFINER `ledger_counterparties`; temsilci = çiftin son bağlantısındaki `sales_rep`.
+**F5.6a cari:** yazım yalnız `LedgerService.postTx` (satıcı bağlamı + `created_by`; `payment` bekçide F5.7a'ya kadar 23514); `app_user` UPDATE yetkisi yok → `FOR UPDATE` yok, yarış benzersiz dizinle. Karşı taraf adı/saat dilimi DEFINER `ledger_counterparties`; temsilci = çiftin son bağlantısındaki `sales_rep`.
+
+**F5.3a:** onay ve otomatik onay siparişin **alıcı** bağlamında tek yol (`DeliveryConfirmationService.confirmTx`; otomatikte kullanıcı boş); borç `postOrderDeliveredTx` (bekçi tutarı siparişe kilitler, ertelenmiş kısıt borçsuz `delivered`'ı reddeder, toplam 0 hariç). DB süreyi `now()` ile denetler: testte fikstür gerçek saatten ~50 sa geride. İtiraz açıklaması log/outbox/audit'e girmez.
 
 **F5.2b kuyruk** (`mobile/.../deliveries/offline-queue.ts`): dokunuş önce diske, sonra gönderim; anahtar + an bir kez; foto `fileId` kayıtta; çıkışta silinir.
 

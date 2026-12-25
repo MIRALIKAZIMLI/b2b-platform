@@ -547,6 +547,10 @@ const ORDER_PUSH_TYPES: ReadonlySet<string> = new Set([
   'order_cancelled_by_buyer',
   'order_cancelled_by_seller',
   'order_shipped',
+  // F5.3a: teslim kesinleşti / itiraz (toptancı), onay hatırlatması (perakendeci).
+  'order_delivered',
+  'order_disputed',
+  'order_confirm_reminder',
 ]);
 const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

@@ -275,14 +275,15 @@ describe('F5.2a teslim kanıtı ve iptal yolları (entegrasyon)', () => {
     );
   });
 
-  it('US-047-AC1 çevrimdışı teslim: auto_confirm_at bildirilen teslim anından hesaplanır, sunucu kayıt anı ayrı', async () => {
+  it('US-047-AC1 çevrimdışı teslim: delivered_at bildirilen an; auto_confirm_at sunucu kayıt anından (F5.3a-AC11)', async () => {
     const t = await inTransit();
     const reported = new Date(NOW.getTime() - 2 * HOUR);
     const res = await deliveredAs(t, { ...BRANCH, deliveredAt: reported.toISOString() });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await deliveryRow(t)).toMatchObject({
       delivered_at: reported,
-      auto_confirm_at: new Date(reported.getTime() + 48 * HOUR),
+      // F5.3a (Mimar kararı, #125 notu): 48 saat telefon saatinden değil, sunucu kayıt anından.
+      auto_confirm_at: new Date(NOW.getTime() + 48 * HOUR),
     });
     expect(await proofs(t)).toMatchObject([{ reported_at: reported, created_at: NOW }]);
   });

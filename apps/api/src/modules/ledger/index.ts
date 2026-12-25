@@ -1,4 +1,8 @@
-export { LedgerModule } from './ledger.module';
+export { LedgerModule, LedgerWorkerModule } from './ledger.module';
 export { ledgerEntries } from './ledger.schema';
-export { type LedgerPostInput, LedgerService } from './ledger.service';
+export {
+  type LedgerPostInput,
+  LedgerService,
+  type OrderDeliveredPostInput,
+} from './ledger.service';
 export type { LedgerEntryRow } from './ledger.repository';

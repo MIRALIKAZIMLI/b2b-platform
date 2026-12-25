@@ -178,22 +178,23 @@ describe('F5.1a-ISO teslimat kiracı izolasyonu', () => {
     ).toBe('ok');
     expect(seen).toEqual([]);
     expect(updated).toBe(0);
-    // Alıcı okur ama güncelleyemez.
+    // Alıcı okur; F5.3a'dan beri yalnız onay/itiraz geçişini güncelleyebilir (bekçi), başka kolon 23514.
     let buyerSeen: unknown[] = [];
-    let buyerUpdated = -1;
+    const buyer = {
+      businessId: placed.who.buyer.businessId,
+      userId: placed.who.buyer.admin.userId,
+    };
     expect(
-      await sqlAs(
-        { businessId: placed.who.buyer.businessId, userId: placed.who.buyer.admin.userId },
-        async (c) => {
-          buyerSeen = (await c.query('select id from deliveries where id = $1', [deliveryId])).rows;
-          buyerUpdated =
-            (await c.query(`update deliveries set departed_at = now() where id = $1`, [deliveryId]))
-              .rowCount ?? -1;
-        },
-      ),
+      await sqlAs(buyer, async (c) => {
+        buyerSeen = (await c.query('select id from deliveries where id = $1', [deliveryId])).rows;
+      }),
     ).toBe('ok');
     expect(buyerSeen).toHaveLength(1);
-    expect(buyerUpdated).toBe(0);
+    expect(
+      await sqlAs(buyer, (c) =>
+        c.query(`update deliveries set departed_at = now() where id = $1`, [deliveryId]),
+      ),
+    ).toBe('23514');
     // Silme izni yok.
     expect(
       await sqlAs(seller(placed), (c) =>

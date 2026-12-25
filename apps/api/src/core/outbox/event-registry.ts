@@ -18,6 +18,8 @@ export const OUTBOX_QUEUE_NAMES = [
   'imports',
   // `documents` (F4.7): sipariş belgesi PDF üretimi.
   'documents',
+  // `delivery` (F5.3a): bugün outbox olayı yok; otomatik onay ve hatırlatma zamanlanmış işi.
+  'delivery',
 ] as const;
 export type OutboxQueueName = (typeof OUTBOX_QUEUE_NAMES)[number];
 
@@ -152,6 +154,34 @@ export const OUTBOX_EVENTS = {
       amount: 'decimal',
       currency: 'currency',
     },
+  },
+  // F5.3a (US-048 AC1, AC3; V13): teslim kesinleşti (onay ya da otomatik onay); toptancının
+  // `orders.approve` yetkilileri + atayan. `by` kimin kesinleştirdiği.
+  'order.delivered': {
+    queue: 'notifications',
+    fields: {
+      orderId: 'id',
+      sellerId: 'id',
+      buyerId: 'id',
+      userId: 'id',
+      by: ['buyer', 'system'],
+    },
+  },
+  // F5.3a (US-048 AC2; V13): perakendeci itiraz etti; aynı alıcılar. Tür kod; açıklama yüke girmez.
+  'order.disputed': {
+    queue: 'notifications',
+    fields: {
+      orderId: 'id',
+      sellerId: 'id',
+      buyerId: 'id',
+      userId: 'id',
+      disputeType: ['missing', 'damaged', 'not_received'],
+    },
+  },
+  // F5.3a (K1 = A): "teslimatı onaylamayı unutmayın"; şube onaylayıcıları. `hours` kalan süre.
+  'order.confirm_reminder': {
+    queue: 'notifications',
+    fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id', hours: 'integer' },
   },
   'delivery.failed': {
     queue: 'notifications',

@@ -102,6 +102,30 @@ export const deliveryFailedSchema = z
   .refine(geoPair, { path: ['lat'], message: 'geo_pair' });
 export type DeliveryFailed = z.infer<typeof deliveryFailedSchema>;
 
+/** F5.3a (US-048 AC2): itiraz türü (eksik, hasarlı, teslim almadım). */
+export const DISPUTE_TYPES = ['missing', 'damaged', 'not_received'] as const;
+export type DisputeType = (typeof DISPUTE_TYPES)[number];
+export const DISPUTE_STATUSES = ['open', 'accepted', 'rejected'] as const;
+export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
+
+/** `POST /orders/{id}/dispute` gövdesi (openapi). Açıklama 1–1000 (kırpılmış). */
+export const orderDisputeSchema = z.strictObject({
+  type: z.enum(DISPUTE_TYPES),
+  description: z.string().trim().min(1).max(1000),
+  fileId: z.uuid().optional(),
+});
+export type OrderDispute = z.infer<typeof orderDisputeSchema>;
+
+/** openapi `DisputeSummary`: sipariş detayındaki itiraz (iki taraf; fotoğraf süreli adresle). */
+export interface DisputeSummaryView {
+  readonly id: string;
+  readonly type: DisputeType;
+  readonly description: string;
+  readonly status: DisputeStatus;
+  readonly openedAt: string;
+  readonly photoUrl: string | null;
+}
+
 /** openapi `DeliverySummary`: sipariş liste/detayındaki teslimat özeti (iki taraf). */
 export interface DeliverySummaryView {
   readonly id: string;
@@ -116,7 +140,7 @@ export interface DeliverySummaryView {
   readonly departedAt: string | null;
   /** F5.2a "Teslim ettim" anı (çevrimdışıysa istemcinin bildirdiği). */
   readonly deliveredAt: string | null;
-  /** F5.2a (V8) teslim anı + `delivery.auto_confirm_hours`. */
+  /** F5.3a: sunucu kayıt anı + `delivery.auto_confirm_hours` (V8, Mimar kararı). */
   readonly autoConfirmAt: string | null;
   /** F5.2a "teslim edilemedi" kayıt sayısı. */
   readonly attemptCount: number;

@@ -105,6 +105,8 @@ stateDiagram-v2
 
 **Not — F5.5 (`0057_manual_carrier.sql`):** `preparing → shipped` `POST /orders/{id}/delivery` (`manual_carrier`, firma + takip no) ile; sıra: teslimat `in_transit` INSERT (`departed_at` = şimdi) → stok `ship` (sipariş hâlâ `preparing`) → sipariş `shipped` → geçmiş → `order.shipped` (bildirim metni aynı; firma ve takip no sipariş detayında iki tarafa, K1 = A). Teslimatı olan sipariş (ör. `ready_to_ship`) dış kargoya çevrilemez (`409`, E2). Dış kargoda `shipped → delivered_pending_confirmation` toptancının `POST /deliveries/{id}/carrier-delivered` ucuyla (`delivery.assign`; teslim anı sunucu `Clock`'u, konum yok; kanıt `seller_delivered`). Dış kargodaki yoldaki sipariş toptancıca gerekçeyle iptal edilir, deneme kaydı gerekmez, stok `return` (K2 = A).
 
+**Not — F5.3a (`0059_delivery_confirmation.sql`):** `delivered_pending_confirmation → delivered` `POST /orders/{id}/confirm-delivery` (perakendeci, `orders.confirm_delivery` `all`/`branch`) ile ya da `delivery.auto_confirm` işiyle (sistem; `auto_confirm_at < now()`, DB saatiyle denetlenir). İki yol **siparişin alıcı bağlamında** aynı koddan geçer; sıra: sipariş kilidi → teslimat kilidi → teslimat `confirmed` → sipariş `delivered` (+ `delivered_at`, otomatikte `auto_confirmed`) + geçmiş (otomatikte aktör boş) → **aynı işlemde** `order_delivered` borcu (tutar `orders.total`, vade bildirilen teslim günü + sipariş vadesi; toplamı 0 ise borç yok) → `order.delivered`. `delivered_pending_confirmation → disputed` `POST /orders/{id}/dispute` ile: süre dolduysa (`auto_confirm_at ≤ now`) `409`; sıra teslimat `disputed` → sipariş `disputed` + geçmiş → `disputes(open)` → `order.disputed`. Yarışı kaybeden (onay ∥ iş) `409` alır ya da iş sessizce atlar; tek borç. Bağlantı iptali akışı kesmez (R68); arşivli perakendeci elle onaylayamaz/itiraz edemez (`403`), otomatik onay yine çalışır. `disputed → delivered` F5.4'te.
+
 ## 4. Teslimat (`deliveries.status`)
 
 ```mermaid
@@ -140,6 +142,8 @@ F5.1a: `DeliveryStateMachine` geçişleri aktörle tanımlar: `assigned → assi
 
 F5.2a: `in_transit → in_transit` ("teslim edilemedi", `delivery_attempts` satırı; teslimat satırı değişmez), `in_transit → delivered_pending` (kargocu), `assigned → cancelled` ve `in_transit → cancelled` (satıcı, sipariş iptaliyle aynı işlemde; `in_transit` iptali en az bir deneme ister) uygulanır. `cancelled` son durumdur.
 
+F5.3a: `delivered_pending → confirmed` (alıcı / sistem) ve `delivered_pending → disputed` (alıcı) uygulanır; `auto_confirm_at` sunucu kayıt anı + `delivery.auto_confirm_hours` (çevrimdışı teslimde perakendeci tam süre alır). K1 = A: `delivery.confirm_reminder_hours` sonra şube onaylayıcılarına bir kez hatırlatma (`order.confirm_reminder`). `delivery_proofs`'a onay/itiraz satırı yazılmaz (E5).
+
 F5.5: `[*] → in_transit` (`manual_carrier`, satıcı), `in_transit → delivered_pending` (satıcı, yalnız `manual_carrier`; kargocu dalı yalnız `own_courier`), `in_transit → cancelled` (`manual_carrier`'da deneme şartı yok). `manual_carrier` teslimatında `assigned` durumu ve "teslim edilemedi" denemesi yoktur.
 
 ## 5. İtiraz (`disputes.status`)
@@ -152,6 +156,8 @@ stateDiagram-v2
     accepted --> [*]
     rejected --> [*]
 ```
+
+F5.3a: `[*] → open` perakendecinin itirazıyla (tür `missing`/`damaged`/`not_received`, açıklama 1–1000, isteğe bağlı `dispute_photo`); sipariş başına tek açık itiraz. Çözüm (`accepted`/`rejected`) F5.4'te.
 
 ⚠️ AÇIK SORU: Toptancı itirazı reddederse perakendecinin başka bir itiraz yolu (platform admini hakemliği) olacak mı? 📌 VARSAYIM: MVP'de yok; anlaşmazlık taraflar arasında platform dışında çözülür.
 

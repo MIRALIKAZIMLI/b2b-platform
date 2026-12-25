@@ -44,9 +44,13 @@ export interface LedgerInsert {
   readonly credit: string;
   readonly reversesEntryId: string | null;
   readonly dueDate: string | null;
-  readonly note: string;
+  /** F5.3a: teslim borcunda gerekçe yok. */
+  readonly note: string | null;
+  /** F5.3a: yalnız `order_delivered`. */
+  readonly orderId?: string;
   readonly postedAt: Date;
-  readonly createdBy: string;
+  /** F5.3a: otomatik onay borcunda boş (bekçi: yalnız otomatik onaylı sipariş). */
+  readonly createdBy: string | null;
 }
 
 export interface CounterpartyRow {

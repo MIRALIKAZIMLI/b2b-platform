@@ -126,6 +126,13 @@ export const SETTING_DEFINITIONS = {
   // F5.2a (V5, SF-06): "Teslim ettim" istemci zamanı penceresi (ileri kayma dk, geriye en çok saat).
   'delivery.client_clock_skew_minutes': intSetting(5, 0, 60),
   'delivery.offline_max_age_hours': intSetting(24, 1, 168),
+  // F5.3a (US-048 AC3; K1 = A): otomatik onay işi (aralık worker açılışında okunur), parti boyu
+  // (her sipariş ayrı işlem; Mimar E4), kilit ömrü; "onaylamayı unutmayın" hatırlatma saati
+  // (sunucu kayıt anından; otomatik onay süresinden küçük değilse hatırlatma yazılmaz).
+  'delivery.auto_confirm_interval_minutes': intSetting(15, 5, 60),
+  'delivery.auto_confirm_batch_size': intSetting(50, 10, 500),
+  'delivery.auto_confirm_lock_seconds': intSetting(600, 60, 3600),
+  'delivery.confirm_reminder_hours': intSetting(24, 1, 720),
   // F2.17: en fazla 2 hatırlatma (aşamalar `reminded_7`, `reminded_30`; data-model `buyer_profiles`).
   'dormant.reminder_days': increasingIntListSetting([7, 30], 1, 3650, 2),
   'dormant.warning_day': intSetting(90, 1, 3650),

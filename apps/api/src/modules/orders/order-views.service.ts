@@ -15,7 +15,7 @@ import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import type { TenantContext } from '../../core/tenant-context';
 import { FilesService } from '../files';
-import { deliveryProofFileTx, deliverySummariesTx } from './delivery-read';
+import { deliveryProofFileTx, deliverySummariesTx, disputeSummaryTx } from './delivery-read';
 import { historyActor, orderScope } from './order-scope';
 import { type OrderRow, OrderViewsRepository } from './order-views.repository';
 
@@ -174,7 +174,7 @@ export class OrderViewsService {
 
   async detail(tenant: TenantContext, orderId: string): Promise<OrderDetailView> {
     const scope = orderScope(tenant);
-    const { view, photo } = await withTenantTx(tenant, async (tx) => {
+    const { view, photo, dispute } = await withTenantTx(tenant, async (tx) => {
       const row = await this.repository.findTx(tx, tenant.businessId, scope, orderId);
       if (row === undefined) throw new DomainError('NOT_FOUND');
       const [items, reasons, history, names, deliveries] = [
@@ -188,6 +188,7 @@ export class OrderViewsService {
       // F5.2a (V7): teslim fotoğrafı iki tarafa, süreli okuma adresiyle (fotoğraf toptancının dosyası).
       // Okuma adresi ayar okur (kendi bağlantısı): işlem kapandıktan sonra üretilir.
       const proofFile = delivery === null ? undefined : await deliveryProofFileTx(tx, delivery.id);
+      const disputeRow = await disputeSummaryTx(tx, orderId);
       const base = header(row, names, delivery === null ? null : { ...delivery, photoUrl: null });
       const snapshot = row.deliverySnapshot;
       const detailView: OrderDetailView = {
@@ -202,6 +203,7 @@ export class OrderViewsService {
         autoConfirmAt: delivery?.autoConfirmAt ?? null,
         autoConfirmed: row.autoConfirmed,
         rejectReason: row.rejectReason,
+        dispute: disputeRow === null ? null : { ...disputeRow.view, photoUrl: null },
         deliverySnapshot: {
           branchName: snapshot.branchName,
           addressLine: snapshot.addressLine,
@@ -238,11 +240,19 @@ export class OrderViewsService {
           note: entry.note,
         })),
       };
-      return { view: detailView, photo: proofFile };
+      return { view: detailView, photo: proofFile, dispute: disputeRow?.photo };
     });
-    if (photo === undefined || view.delivery === null) return view;
-    const photoUrl = await this.files.objectReadUrl(photo, tenant.businessId);
-    return { ...view, delivery: { ...view.delivery, photoUrl } };
+    let result = view;
+    if (photo !== undefined && result.delivery !== null) {
+      const photoUrl = await this.files.objectReadUrl(photo, tenant.businessId);
+      result = { ...result, delivery: { ...result.delivery, photoUrl } };
+    }
+    // F5.3a: itiraz fotoğrafı iki tarafa süreli okuma adresiyle (işlem dışında).
+    if (dispute !== undefined && result.dispute !== null) {
+      const photoUrl = await this.files.objectReadUrl(dispute, tenant.businessId);
+      result = { ...result, dispute: { ...result.dispute, photoUrl } };
+    }
+    return result;
   }
 }
 

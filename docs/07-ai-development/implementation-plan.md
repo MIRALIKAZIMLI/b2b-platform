@@ -594,7 +594,7 @@ Onayımı bekle.
 - **Kabul:** US-050 AC2–AC4; `order_delivered` için kısmi unique; AC1 F5.3'te teslim akışıyla doğrulanır.
 - **Test:** Entegrasyon + izolasyon.
 - **Bölündü:** F5.6a API (kart [docs/tasks/F5.6a.md](../tasks/F5.6a.md); migration 0058; S5 = A açılış bakiyesi, S6 = A `ledger.adjust`, K1 = A, K2 = A) → F5.6b web cari → F5.6c mobil "Borcum".
-- **Durum:** 🔄 F5.6a PR açık.
+- **Durum:** ✅ F5.6a #128; F5.6b, F5.6c bekliyor.
 
 ### F5.3 — Teslim onayı, itiraz, otomatik onay
 
@@ -602,6 +602,8 @@ Onayımı bekle.
 - **Dosyalar:** `disputes`, `/orders/{id}/confirm-delivery`, `/dispute`, `jobs/auto-confirm.job.ts`, perakendeci onay/itiraz ekranı, (Should) 24. saat hatırlatma push'u. Teslim kesinleşirken aynı işlemde `LedgerService.post` doğrudan çağrılır (`delivery → ledger` yönü; F5.6 önce yapılır).
 - **Kabul:** Belirtilen AC'ler; US-050 AC1 (teslimde tek borç kaydı).
 - **Test:** Entegrasyon (zaman yolculuğu) + E2E-07 (kısmi).
+- **Bölündü:** F5.3a API (kart [docs/tasks/F5.3a.md](../tasks/F5.3a.md); migration 0059; borç alıcı bağlamında, Mimar E1–E6; K1 = A 24. saat hatırlatması) → F5.3b ekranlar + E2E-07.
+- **Durum:** 🔄 F5.3a PR açık.
 
 ### F5.4 — İtiraz çözümü
 
