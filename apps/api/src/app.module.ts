@@ -26,6 +26,7 @@ import { CartModule, ConnectionCancelledHandlersModule } from './modules/cart';
 import { CatalogModule } from './modules/catalog';
 import { ImportsModule } from './modules/imports';
 import { DeliveryModule, OrderDeliveryCancelPortModule } from './modules/delivery';
+import { LedgerModule } from './modules/ledger';
 import { DocumentsModule } from './modules/documents';
 import { DevModule, isDevModuleEnabled } from './modules/dev';
 import { ConnectionsModule } from './modules/connections';
@@ -94,6 +95,7 @@ export class AppModule implements NestModule {
         DocumentsModule,
         DeliveryModule,
         OrderDeliveryCancelPortModule,
+        LedgerModule,
         SearchModule.forRoot({ url: env.MEILI_URL, apiKey: env.MEILI_MASTER_KEY }),
         DirectoryApiModule,
         ConnectionsModule,

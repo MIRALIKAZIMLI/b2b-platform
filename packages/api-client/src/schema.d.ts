@@ -5900,7 +5900,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Karşı taraf bazında bakiyeler (US-050) */
+        /**
+         * Karşı taraf bazında bakiyeler (US-050)
+         * @description F5.6a (US-050 AC3, R65, R68). İzin `ledger.view`. Satıcı: `all` tüm perakendeciler, `assigned` çiftin son
+         *     bağlantısında temsilci olduğu perakendeciler; alıcı: tüm toptancılar. Satır = karşı taraf × para birimi;
+         *     iptal edilmiş bağlantılar dahil (`connectionStatus`). `balance = Σborç − Σalacak` (artı = perakendeci borçlu;
+         *     iki tarafta aynı sayı). `overdue` ve `dueNext7Days` FIFO: alacaklar en eski vadeli borçtan düşülür; vadesiz
+         *     borç kayıt günü vadeli; "bugün" toptancının saat diliminde. İmleç karşı taraf kimliğidir.
+         */
         get: {
             parameters: {
                 query?: {
@@ -5922,11 +5929,12 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            items?: components["schemas"]["Balance"][];
-                            nextCursor?: string | null;
+                            items: components["schemas"]["Balance"][];
+                            nextCursor: string | null;
                         };
                     };
                 };
+                403: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -5944,7 +5952,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Bir karşı tarafla cari hareketleri */
+        /**
+         * Bir karşı tarafla cari hareketleri (US-050 AC2)
+         * @description F5.6a. İzin ve kapsam `/ledger/balances` ile aynı; görünmeyen ya da hiç bağlantısı olmamış karşı taraf `404`.
+         *     `currency` yoksa çiftin tüm para birimleri, her biri ayrı bakiye. `from` / `to` toptancının günü (dahil).
+         *     `openingCarry`: `from`'dan önceki hareketlerin para birimi başına toplamı (devir). Satırlar `postedAt`, `id`
+         *     sırasıyla; `runningBalance` devir dahil, satırın para birimindeki yürüyen bakiye. İmleç son satırın kimliği.
+         */
         get: {
             parameters: {
                 query: {
@@ -5968,12 +5982,122 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntryPage"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/opening-balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Açılış bakiyesi gir (F5.6a, S5 = A) — yalnız seller
+         * @description İzin `ledger.adjust` (`all`). Çift + para birimi başına bir kez; ikincisi `409 LEDGER_OPENING_EXISTS` (düzeltme
+         *     `/ledger/adjustments` ile). Çiftin bağlantı kaydı yoksa (iptal edilmiş olabilir) `404 LEDGER_PAIR_NOT_FOUND`.
+         *     `side = debit` perakendecinin borcu, `credit` alacağı. `dueDate` isteğe bağlı (K1 = A); boşsa kayıt günü vadeli
+         *     (vadesi gelmiş) sayılır. Gerekçe zorunlu; audit ve bildirime girmez. `Idempotency-Key` zorunlu. K2 = A:
+         *     perakendecinin aktif adminlerine `ledger_entry_posted` bildirimi (tür, tutar, para birimi).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerOpeningBalanceInput"];
+                };
+            };
+            responses: {
+                /** @description Kaydedildi */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Elle cari düzeltmesi (F5.6a, S6 = A) — yalnız seller
+         * @description İzin `ledger.adjust` (`all`). Borç ya da alacak, tutar > 0, gerekçe zorunlu; vade yok (kayıt günü vadeli).
+         *     Kayıt değiştirilmez; düzeltme yeni kayıttır (ADR-0020). Bağlantı kaydı yoksa `404`. `Idempotency-Key` zorunlu.
+         *     K2 = A bildirimi açılışla aynı.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerAdjustmentInput"];
+                };
+            };
+            responses: {
+                /** @description Kaydedildi */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8965,7 +9089,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "ORDER_DOCUMENT_NOT_AVAILABLE" | "COURIER_NOT_ELIGIBLE" | "DELIVERY_PROVIDER_NOT_AVAILABLE" | "DELIVERY_TIMESTAMP_IN_FUTURE" | "DELIVERY_PHOTO_INVALID" | "CASH_COLLECTION_NOT_AVAILABLE" | "ORDER_CANCEL_NOT_ALLOWED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "ORDER_DOCUMENT_NOT_AVAILABLE" | "COURIER_NOT_ELIGIBLE" | "DELIVERY_PROVIDER_NOT_AVAILABLE" | "DELIVERY_TIMESTAMP_IN_FUTURE" | "DELIVERY_PHOTO_INVALID" | "CASH_COLLECTION_NOT_AVAILABLE" | "ORDER_CANCEL_NOT_ALLOWED" | "LEDGER_OPENING_EXISTS" | "LEDGER_PAIR_NOT_FOUND" | "LEDGER_ALREADY_REVERSED" | "INTERNAL_ERROR";
         /** @example +994501234567 */
         PhoneE164: string;
         Voen: string;
@@ -10458,14 +10582,72 @@ export interface components {
         };
         Balance: {
             /** Format: uuid */
-            counterpartyId?: string;
-            counterpartyName?: string;
+            counterpartyId: string;
+            counterpartyName: string;
             /** @enum {string} */
-            connectionStatus?: "active" | "cancelled";
-            currency?: components["schemas"]["CurrencyCode"];
-            balance?: components["schemas"]["Decimal"];
-            overdue?: components["schemas"]["Decimal"];
-            dueNext7Days?: components["schemas"]["Decimal"];
+            connectionStatus: "active" | "cancelled";
+            currency: components["schemas"]["CurrencyCode"];
+            balance: components["schemas"]["Decimal"];
+            overdue: components["schemas"]["Decimal"];
+            dueNext7Days: components["schemas"]["Decimal"];
+        };
+        /** @enum {string} */
+        LedgerEntryType: "order_delivered" | "payment" | "adjustment" | "reversal" | "opening_balance";
+        /** @description F5.6a cari kaydı (yalnız eklenir). `debit` ve `credit`'ten tam olarak biri > 0. */
+        LedgerEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            counterpartyId: string;
+            currency: components["schemas"]["CurrencyCode"];
+            type: components["schemas"]["LedgerEntryType"];
+            debit: components["schemas"]["Decimal"];
+            credit: components["schemas"]["Decimal"];
+            /** Format: uuid */
+            orderId: string | null;
+            /** Format: uuid */
+            paymentId: string | null;
+            /** Format: uuid */
+            reversesEntryId: string | null;
+            /** Format: date */
+            dueDate: string | null;
+            /** @description Gerekçe (açılış */
+            note: string | null;
+            /** Format: date-time */
+            postedAt: string;
+        };
+        LedgerEntryRow: components["schemas"]["LedgerEntry"] & {
+            runningBalance: components["schemas"]["Decimal"];
+        };
+        LedgerEntryPage: {
+            /** Format: uuid */
+            counterpartyId: string;
+            /** @description `from`'dan önceki toplam (para birimi başına; `from` yoksa boş) */
+            openingCarry: components["schemas"]["Money"][];
+            items: components["schemas"]["LedgerEntryRow"][];
+            nextCursor: string | null;
+        };
+        LedgerOpeningBalanceInput: {
+            /** Format: uuid */
+            buyerId: string;
+            currency: components["schemas"]["CurrencyCode"];
+            /** @enum {string} */
+            side: "debit" | "credit";
+            /** @description > 0, en çok 999999999999.99 */
+            amount: string;
+            /** Format: date */
+            dueDate?: string | null;
+            note: string;
+        };
+        LedgerAdjustmentInput: {
+            /** Format: uuid */
+            buyerId: string;
+            currency: components["schemas"]["CurrencyCode"];
+            /** @enum {string} */
+            side: "debit" | "credit";
+            /** @description > 0, en çok 999999999999.99 */
+            amount: string;
+            note: string;
         };
         DocumentRef: {
             /** Format: uuid */

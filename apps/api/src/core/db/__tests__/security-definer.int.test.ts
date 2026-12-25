@@ -77,6 +77,9 @@ const EXPECTED_FUNCTIONS = [
   'import_jobs_expire',
   'import_jobs_time_out',
   'invitation_accept',
+  // F5.6a (K2 = A, R65): cari karşı tarafları ve açılış/düzeltme bildirimi alıcıları.
+  'ledger_buyer_admins',
+  'ledger_counterparties',
   'list_my_memberships',
   // F4.4a (US-054): onay/red bildirimi alıcıları (gönderen + şube onaylayıcıları).
   'order_cancel_recipients',

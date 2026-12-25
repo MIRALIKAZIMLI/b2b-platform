@@ -31,3 +31,10 @@ Borç teslimde oluşur, tahsilat elle girilir. Bağlantı iptal edilse de borç 
 - **Olumlu:** İptal ve yeniden bağlantıda cari kesintisiz.
 - **Olumsuz / bedel:** Bakiye sorgusu hareket sayısıyla büyür; gerekirse aylık özet tablosu eklenir.
 - **Takip:** Cari testleri; NFR-68 saklama süresi.
+
+## Uyum notu (F5.6a, 2026-12-25)
+
+- Uygulama `0058_ledger.sql`: `app_user`'a yalnız SELECT + INSERT; UPDATE/DELETE her zaman reddeden tetikleyici (ikinci savunma).
+- Gerekçe kolonu `note` (açılış, düzeltme, ters kayıt için zorunlu); açılış bakiyesi çift + para birimi başına bir kez (S5 = A); bir kayıt en çok bir kez ters çevrilir (`reverses_entry_id` benzersiz).
+- Çift şartı: kayıt için çiftin en az bir bağlantı kaydı olmalı (iptal edilmiş olabilir); bağlantıya FK yoktur (m.1).
+- Elle düzeltme ayrı izinle (`ledger.adjust`, S6 = A). FIFO ayrıntısı state-machines §3 notunda.

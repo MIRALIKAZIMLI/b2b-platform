@@ -113,6 +113,7 @@ export const SEED_ROLE_TEMPLATES: readonly SeedRoleTemplate[] = [
       'ledger.payment.review': 'all',
       'ledger.courier_cash.manage': 'all',
       'ledger.export': 'all',
+      'ledger.adjust': 'all',
       'reports.view': 'all',
       'documents.generate': 'all',
     },

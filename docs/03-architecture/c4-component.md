@@ -76,6 +76,7 @@ flowchart LR
     cart --> access
 
     ledger --> businesses
+    ledger --> connections
     delivery --> orders
     delivery --> ledger
     delivery --> files
@@ -170,7 +171,8 @@ flowchart LR
 | `StockService.reserve(orderId, lines, tx)` | inventory | satırlar | başarı / `STOCK_INSUFFICIENT` | `SELECT … FOR UPDATE` ile satır kilidi. |
 | `CartService.submit(cartId)` | cart | sepet | oluşan siparişler | Tek işlemde bölünme (US-042 AC5). |
 | `OrderStateMachine` | orders | sipariş, olay | yeni durum | Geçiş tablosu [state-machines.md](state-machines.md) ile birebir. |
-| `LedgerService.post(entry, tx)` | ledger | hareket | kayıt | Yalnızca ekleme; bakiye hesaplanır, saklanmaz. |
+| `LedgerService.postTx(tx, entry)` | ledger | hareket (tür, çift, para birimi, `Money` tutar, vade, gerekçe) | kayıt | Diğer modüllerin cariye tek yazma yolu; yalnızca ekleme; bakiye hesaplanır, saklanmaz (F5.6a). |
+| `LedgerService.reverseTx(tx, entryId, reason)` | ledger | kayıt kimliği, gerekçe | ters kayıt | Aynı çift/para birimi/tutar, borç↔alacak ters; kayıt başına bir kez (`409 LEDGER_ALREADY_REVERSED`); F5.4 / F5.7a kullanır. |
 
 ## 5. İzin kataloğu
 
@@ -217,15 +219,16 @@ flowchart LR
 | `ledger.payment.review` | seller | all | Temsilci tahsilatı onayı (US-051 AC4) |
 | `ledger.courier_cash.manage` | seller | all | Kargocu nakdi teslimi (US-051 AC3) |
 | `ledger.export` | seller | all | e-qaimə uyumlu dışa aktarma (US-053) |
+| `ledger.adjust` | seller | all | Açılış bakiyesi ve elle cari düzeltmesi (F5.6a; S5 = A, S6 = A) |
 
 **Rol şablonları (seed):** Analiz raporundaki varsayılan rol tabloları bu kodlara eşlenir. Kod karşılığı `apps/api/src/modules/access/seed/role-templates.ts` (F1.8a); tablo ile dosya birebir aynıdır (test: `role-templates.test.ts`). Kapsam yazılmayan izin `all` kapsamlıdır. Her şablon için aynı kodla bir unvan (`job_titles`) açılır.
 
 | Şablon kodu | Ad (tr) | Yetenek | İşletme admini | İzinler |
 | --- | --- | --- | --- | --- |
-| `seller_business_admin` | İşletme Admini | seller | evet | `business.manage`, `team.manage`, `audit.view`, `reports.view`, `documents.generate`, `directory.search`, `connections.view`, `connections.request.send`, `connections.terms.manage`, `connections.cancel`, `catalog.view`, `catalog.manage`, `imports.run`, `pricing.view`, `pricing.manage`, `inventory.view`, `inventory.manage`, `orders.view`, `orders.approve`, `orders.prepare`, `orders.cancel`, `orders.resolve_dispute`, `orders.create_on_behalf` (assigned), `delivery.view`, `delivery.assign`, `delivery.update_own` (assigned), `ledger.view`, `ledger.payment.create`, `ledger.payment.review`, `ledger.courier_cash.manage`, `ledger.export` |
+| `seller_business_admin` | İşletme Admini | seller | evet | `business.manage`, `team.manage`, `audit.view`, `reports.view`, `documents.generate`, `directory.search`, `connections.view`, `connections.request.send`, `connections.terms.manage`, `connections.cancel`, `catalog.view`, `catalog.manage`, `imports.run`, `pricing.view`, `pricing.manage`, `inventory.view`, `inventory.manage`, `orders.view`, `orders.approve`, `orders.prepare`, `orders.cancel`, `orders.resolve_dispute`, `orders.create_on_behalf` (assigned), `delivery.view`, `delivery.assign`, `delivery.update_own` (assigned), `ledger.view`, `ledger.payment.create`, `ledger.payment.review`, `ledger.courier_cash.manage`, `ledger.export`, `ledger.adjust` |
 | `seller_sales_manager` | Satış Müdürü | seller | — | `catalog.view`, `catalog.manage`, `pricing.view`, `pricing.manage`, `inventory.view`, `directory.search`, `connections.view`, `connections.request.send`, `connections.terms.manage`, `connections.cancel`, `orders.view`, `orders.approve`, `delivery.view`, `ledger.view`, `reports.view` |
 | `seller_sales_rep` | Satış Temsilcisi | seller | — | `directory.search` (assigned), `connections.view` (assigned), `connections.request.send` (assigned), `catalog.view`, `pricing.view` (assigned), `orders.view` (assigned), `ledger.view` (assigned), `ledger.payment.create` (assigned), `reports.view` (assigned) |
-| `seller_accountant` | Muhasebe | seller | — | `catalog.view`, `pricing.view`, `inventory.view`, `orders.view`, `ledger.view`, `ledger.payment.create`, `ledger.payment.review`, `ledger.courier_cash.manage`, `ledger.export`, `reports.view`, `documents.generate` |
+| `seller_accountant` | Muhasebe | seller | — | `catalog.view`, `pricing.view`, `inventory.view`, `orders.view`, `ledger.view`, `ledger.payment.create`, `ledger.payment.review`, `ledger.courier_cash.manage`, `ledger.export`, `ledger.adjust`, `reports.view`, `documents.generate` |
 | `seller_warehouse` | Depo Sorumlusu | seller | — | `catalog.view`, `inventory.view` (warehouse), `inventory.manage` (warehouse), `orders.view` (warehouse), `orders.prepare` (warehouse), `delivery.view` (warehouse), `delivery.assign` (warehouse), `reports.view` (warehouse) |
 | `seller_courier` | Kargocu | seller | — | `delivery.update_own` (assigned), `orders.view` (assigned), `ledger.payment.create` (assigned) |
 | `buyer_business_admin` | İşletme Admini | buyer | evet | `business.manage`, `team.manage`, `audit.view`, `reports.view`, `documents.generate`, `connections.view`, `connections.request.respond`, `connections.block`, `connections.cancel`, `catalog.browse`, `cart.edit`, `cart.submit`, `cart.approve`, `orders.view`, `orders.cancel_own`, `orders.confirm_delivery`, `ledger.view` |

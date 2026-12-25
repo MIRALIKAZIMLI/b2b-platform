@@ -60,6 +60,8 @@ export const PERMISSIONS = {
   'ledger.payment.review': { capability: 'seller', scopes: ['all'] },
   'ledger.courier_cash.manage': { capability: 'seller', scopes: ['all'] },
   'ledger.export': { capability: 'seller', scopes: ['all'] },
+  // F5.6a (S5 = A, S6 = A): açılış bakiyesi ve elle cari düzeltmesi.
+  'ledger.adjust': { capability: 'seller', scopes: ['all'] },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type PermissionCode = keyof typeof PERMISSIONS;
