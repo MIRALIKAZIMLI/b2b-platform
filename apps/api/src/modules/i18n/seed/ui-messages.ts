@@ -10298,4 +10298,229 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     tr: 'Evet, teslim edildi',
   },
   'orders.carrier_delivered.cancel': { az: 'İmtina', ru: 'Отмена', tr: 'Vazgeç' },
+  'orders.confirm.title': {
+    az: 'Çatdırılma təsdiqi',
+    ru: 'Подтверждение доставки',
+    tr: 'Teslimat onayı',
+  },
+  'orders.confirm.time_left': {
+    az: 'Qalan vaxt: {hours} saat {minutes} dəq',
+    ru: 'Осталось: {hours} ч {minutes} мин',
+    tr: 'Kalan süre: {hours} sa {minutes} dk',
+  },
+  'orders.confirm.expired': {
+    az: 'Təsdiq müddəti bitib. Çatdırılma avtomatik təsdiqlənir.',
+    ru: 'Срок подтверждения истёк. Доставка подтверждается автоматически.',
+    tr: 'Onay süresi doldu. Teslimat otomatik onaylanıyor.',
+  },
+  'orders.confirm.auto_note': {
+    az: 'Bu müddət ərzində cavab verməsəniz çatdırılma təsdiqlənmiş sayılır.',
+    ru: 'Если вы не ответите в этот срок, доставка считается подтверждённой.',
+    tr: 'Bu süre içinde yanıt vermezseniz teslimat onaylanmış sayılır.',
+  },
+  'orders.confirm.conflict': {
+    az: 'Sifarişin vəziyyəti dəyişib (müddət bitib və ya sifariş artıq təsdiqlənib). Səhifə yenilənir.',
+    ru: 'Статус заказа изменился (срок истёк или заказ уже подтверждён). Страница обновляется.',
+    tr: 'Siparişin durumu değişti (süre doldu ya da sipariş zaten onaylandı). Sayfa yenileniyor.',
+  },
+  'orders.confirm.action': {
+    az: 'Qəbul etdim',
+    ru: 'Принял',
+    tr: 'Teslim aldım',
+  },
+  'orders.confirm.dialog_title': {
+    az: 'Çatdırılma qəbul edilsin?',
+    ru: 'Подтвердить получение?',
+    tr: 'Teslimat onaylansın mı?',
+  },
+  'orders.confirm.dialog_body': {
+    az: 'Təsdiqdən sonra sifariş "çatdırılıb" olur və məbləğ cari hesaba borc kimi yazılır. Bu addım geri qaytarılmır.',
+    ru: 'После подтверждения заказ станет «доставлен», а сумма будет записана в долг по текущему счёту. Это действие нельзя отменить.',
+    tr: 'Onaydan sonra sipariş "teslim edildi" olur ve tutar cariye borç olarak yazılır. Bu adım geri alınmaz.',
+  },
+  'orders.confirm.confirm': {
+    az: 'Bəli, qəbul etdim',
+    ru: 'Да, принял',
+    tr: 'Evet, teslim aldım',
+  },
+  'orders.confirm.cancel': {
+    az: 'İmtina',
+    ru: 'Отмена',
+    tr: 'Vazgeç',
+  },
+  'orders.confirm.auto_confirmed': {
+    az: 'Avtomatik təsdiqlənib',
+    ru: 'Подтверждён автоматически',
+    tr: 'Otomatik onaylandı',
+  },
+  'orders.confirm.offline': {
+    az: 'Bağlantı yoxdur. Təsdiq və etiraz üçün internetə qoşulun.',
+    ru: 'Нет соединения. Для подтверждения и претензии подключитесь к интернету.',
+    tr: 'Bağlantı yok. Onay ve itiraz için internete bağlanın.',
+  },
+  'orders.dispute.action': {
+    az: 'Etiraz et',
+    ru: 'Оспорить',
+    tr: 'İtiraz et',
+  },
+  'orders.dispute.title': {
+    az: 'Çatdırılmaya etiraz',
+    ru: 'Претензия по доставке',
+    tr: 'Teslimata itiraz',
+  },
+  'orders.dispute.body': {
+    az: 'Problemi seçin və qısa izah yazın. Topdançı etirazı görəcək.',
+    ru: 'Выберите проблему и кратко опишите её. Поставщик увидит претензию.',
+    tr: 'Sorunu seçin ve kısaca anlatın. Toptancı itirazı görecek.',
+  },
+  'orders.dispute.type_label': {
+    az: 'Problem',
+    ru: 'Проблема',
+    tr: 'Sorun',
+  },
+  'orders.dispute.type.missing': {
+    az: 'Əskik məhsul',
+    ru: 'Недостача',
+    tr: 'Eksik ürün',
+  },
+  'orders.dispute.type.damaged': {
+    az: 'Zədəli məhsul',
+    ru: 'Повреждённый товар',
+    tr: 'Hasarlı ürün',
+  },
+  'orders.dispute.type.not_received': {
+    az: 'Çatdırılma almadım',
+    ru: 'Доставку не получил',
+    tr: 'Teslimatı almadım',
+  },
+  'orders.dispute.description_label': {
+    az: 'İzah',
+    ru: 'Описание',
+    tr: 'Açıklama',
+  },
+  'orders.dispute.photo_label': {
+    az: 'Şəkil (istəyə bağlı)',
+    ru: 'Фото (необязательно)',
+    tr: 'Fotoğraf (isteğe bağlı)',
+  },
+  'orders.dispute.photo_add': {
+    az: 'Şəkil əlavə et',
+    ru: 'Добавить фото',
+    tr: 'Fotoğraf ekle',
+  },
+  'orders.dispute.photo_take': {
+    az: 'Şəkil çək',
+    ru: 'Сделать фото',
+    tr: 'Fotoğraf çek',
+  },
+  'orders.dispute.photo_replace': {
+    az: 'Şəkli dəyiş',
+    ru: 'Заменить фото',
+    tr: 'Fotoğrafı değiştir',
+  },
+  'orders.dispute.photo_remove': {
+    az: 'Sil',
+    ru: 'Удалить',
+    tr: 'Kaldır',
+  },
+  'orders.dispute.photo_hint': {
+    az: 'JPG, PNG və ya WebP.',
+    ru: 'JPG, PNG или WebP.',
+    tr: 'JPG, PNG veya WebP.',
+  },
+  'orders.dispute.photo_invalid': {
+    az: 'Yalnız JPG, PNG və ya WebP şəkli yüklənə bilər.',
+    ru: 'Можно загрузить только JPG, PNG или WebP.',
+    tr: 'Yalnızca JPG, PNG veya WebP yüklenebilir.',
+  },
+  'orders.dispute.error.type_required': {
+    az: 'Problemi seçin.',
+    ru: 'Выберите проблему.',
+    tr: 'Sorunu seçin.',
+  },
+  'orders.dispute.error.description_required': {
+    az: 'İzah yazın.',
+    ru: 'Опишите проблему.',
+    tr: 'Açıklama yazın.',
+  },
+  'orders.dispute.error.description_too_long': {
+    az: 'İzah ən çox 1000 simvol ola bilər.',
+    ru: 'Описание не длиннее 1000 символов.',
+    tr: 'Açıklama en fazla 1000 karakter olabilir.',
+  },
+  'orders.dispute.cancel': {
+    az: 'İmtina',
+    ru: 'Отмена',
+    tr: 'Vazgeç',
+  },
+  'orders.dispute.submit': {
+    az: 'Etirazı göndər',
+    ru: 'Отправить претензию',
+    tr: 'İtirazı gönder',
+  },
+  'orders.dispute_card.title': {
+    az: 'Etiraz',
+    ru: 'Претензия',
+    tr: 'İtiraz',
+  },
+  'orders.dispute_card.status.open': {
+    az: 'Açıq',
+    ru: 'Открыта',
+    tr: 'Açık',
+  },
+  'orders.dispute_card.status.accepted': {
+    az: 'Qəbul edilib',
+    ru: 'Принята',
+    tr: 'Kabul edildi',
+  },
+  'orders.dispute_card.status.rejected': {
+    az: 'Rədd edilib',
+    ru: 'Отклонена',
+    tr: 'Reddedildi',
+  },
+  'orders.dispute_card.opened_at': {
+    az: 'Açılıb:',
+    ru: 'Открыта:',
+    tr: 'Açıldı:',
+  },
+  'orders.dispute_card.photo_alt': {
+    az: 'Etiraz şəkli',
+    ru: 'Фото к претензии',
+    tr: 'İtiraz fotoğrafı',
+  },
+  'orders.proof.title': {
+    az: 'Çatdırılma sübutu',
+    ru: 'Подтверждение доставки',
+    tr: 'Teslim kanıtı',
+  },
+  'orders.proof.photo_alt': {
+    az: 'Çatdırılma şəkli',
+    ru: 'Фото доставки',
+    tr: 'Teslimat fotoğrafı',
+  },
+  'orders.proof.no_photo': {
+    az: 'Şəkil əlavə edilməyib.',
+    ru: 'Фото не приложено.',
+    tr: 'Fotoğraf eklenmemiş.',
+  },
+  'orders.proof.delivered_at': {
+    az: 'Çatdırılma vaxtı',
+    ru: 'Время доставки',
+    tr: 'Teslim zamanı',
+  },
+  'orders.proof.distance': {
+    az: 'Filialdan məsafə',
+    ru: 'Расстояние до филиала',
+    tr: 'Şubeye uzaklık',
+  },
+  'orders.proof.meters': {
+    az: '{meters} m',
+    ru: '{meters} м',
+    tr: '{meters} m',
+  },
+  'orders.proof.location_mismatch': {
+    az: 'Məkan uyğun gəlmir',
+    ru: 'Местоположение не совпадает',
+    tr: 'Konum uyuşmuyor',
+  },
 };

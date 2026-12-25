@@ -3,7 +3,12 @@
 // Saf: istemci parametreyle gelir (test edilebilir, expo yok). Yalnız `packages/api-client`.
 // İstemciden fiyat, tutar veya durum gönderilmez; onay gövdesi yalnız miktar / gerekçe / lot.
 import type { ApiClient, components } from '@b2b/api-client';
-import { type ApproveLineBody, CONNECTION_PAGE_MAX, type OrderStatus } from '@b2b/shared';
+import {
+  type ApproveLineBody,
+  CONNECTION_PAGE_MAX,
+  type DisputeType,
+  type OrderStatus,
+} from '@b2b/shared';
 
 export type OrderSummary = components['schemas']['OrderSummary'];
 export type OrderList = components['schemas']['OrderList'];
@@ -193,6 +198,36 @@ export async function reorderOrder(
 ): Promise<ReorderResult> {
   const { data, error, response } = await client.POST('/api/v1/orders/{id}/reorder', {
     params: { header: header(businessId), path: { id } },
+  });
+  if (data === undefined) throw new OrderError(error, response.status);
+  return data;
+}
+
+/** US-048 AC1: perakendeci teslimi onaylar (`Idempotency-Key` her dokunuşta yeni; 409 hata olarak döner). */
+export async function confirmOrderDelivery(
+  client: ApiClient,
+  businessId: string,
+  id: string,
+  idempotencyKey: string,
+): Promise<Order> {
+  const { data, error, response } = await client.POST('/api/v1/orders/{id}/confirm-delivery', {
+    params: { header: { ...header(businessId), 'Idempotency-Key': idempotencyKey }, path: { id } },
+  });
+  if (data === undefined) throw new OrderError(error, response.status);
+  return data;
+}
+
+/** US-048 AC2: itiraz. 🔒 Açıklama yalnız istek gövdesinde; hata nesnesine kod, ayrıntı ve durum girer. */
+export async function disputeOrder(
+  client: ApiClient,
+  businessId: string,
+  id: string,
+  idempotencyKey: string,
+  body: { readonly type: DisputeType; readonly description: string; readonly fileId?: string },
+): Promise<Order> {
+  const { data, error, response } = await client.POST('/api/v1/orders/{id}/dispute', {
+    params: { header: { ...header(businessId), 'Idempotency-Key': idempotencyKey }, path: { id } },
+    body,
   });
   if (data === undefined) throw new OrderError(error, response.status);
   return data;

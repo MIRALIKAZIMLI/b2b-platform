@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-25 (F5.3a teslim onayı, itiraz, otomatik onay).
+Son güncelleme: 2026-12-25 (F5.3b teslim onay ekranları).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -57,7 +57,8 @@ Son güncelleme: 2026-12-25 (F5.3a teslim onayı, itiraz, otomatik onay).
 | F5.2b | #126 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `requireDeliveryPhoto`; `/failed` isteğe bağlı Idempotency-Key |
 | F5.5 | #127 | dış kargo (0057): `manual_carrier` firma + takip no → `in_transit` → stok `ship` → `shipped`; `/deliveries/{id}/carrier-delivered` (sunucu zamanı); iptal denemesiz |
 | F5.6a | #128 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances` (FIFO `overdue`, `dueNext7Days`), `/ledger/entries` (devir, yürüyen bakiye), açılış + düzeltme (`ledger.adjust`) |
-| F5.3a | 🔄 | onay/itiraz (0059): `/orders/{id}/confirm-delivery`, `/dispute` (`disputes`); iş `delivery.auto_confirm` (+ 24. sa hatırlatma, K1 = A); borç aynı işlemde |
+| F5.3a | #129 | onay/itiraz (0059): `/orders/{id}/confirm-delivery`, `/dispute` (`disputes`); iş `delivery.auto_confirm` (+ 24. sa hatırlatma, K1 = A); borç aynı işlemde |
+| F5.3b | 🔄 | teslim onayı/itiraz ekranları (web + mobil): kalan süre, `Qəbul etdim`, itiraz (tür, açıklama, fotoğraf); toptancıda kanıt (konum uyuşmazlığı yalnız burada) ve itiraz kartı; denemeli yolda toptancı iptali; E2E-07 tamamı |
 
 Son migration `0059`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
 

@@ -6,12 +6,15 @@
 import type { components } from '@b2b/api-client';
 import {
   type ApproveLineBody,
+  buildDisputeBody,
   CONNECTION_PAGE_MAX,
   createIdempotencyKey,
+  type DisputeForm,
   type OrderStatus,
 } from '@b2b/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { webApi } from '../../lib/session';
+import { sameOriginUploadUrl } from '../products/api';
 import { CART_KEY } from '../cart/api';
 import { ApiError } from '../admin-sellers/api';
 
@@ -226,5 +229,83 @@ export function useReorder(businessId: string | undefined, id: string) {
       return data;
     },
     onSuccess: () => client.invalidateQueries({ queryKey: CART_KEY }),
+  });
+}
+
+/** İtiraz fotoğrafı için kabul edilen türler (API `files` ile aynı, NFR-49). */
+export const DISPUTE_PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+/**
+ * F5.3a / US-048 AC1: perakendeci teslimi onaylar. Onay `Idempotency-Key` ile gider; her tıklamada
+ * yeni anahtar (çift tıklama düğme kilidiyle önlenir). 409 (süre doldu, başkası onayladı) hata olarak
+ * döner, ekran bilgi gösterip sayfayı yeniler; yenileme `onSettled` ile her durumda yapılır.
+ */
+export function useConfirmDelivery(businessId: string | undefined, id: string) {
+  const refresh = useRefreshOrders();
+  return useMutation({
+    mutationFn: async (): Promise<Order> => {
+      const { data, error, response } = await webApi.client.POST(
+        '/api/v1/orders/{id}/confirm-delivery',
+        {
+          params: {
+            header: {
+              'X-Business-Id': businessId ?? '',
+              'Idempotency-Key': createIdempotencyKey('order'),
+            },
+            path: { id },
+          },
+        },
+      );
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+}
+
+/**
+ * US-048 AC2: itiraz. Fotoğraf varsa `dispute_photo` amacıyla yüklenir (yükleme adresi → PUT →
+ * `complete`), sonra itiraz gönderilir. 🔒 Açıklama yalnız istek gövdesinde gider; hata nesnesine
+ * (`ApiError`) yalnız kod ve durum girer.
+ */
+export function useDisputeOrder(businessId: string | undefined, id: string) {
+  const refresh = useRefreshOrders();
+  const header = { 'X-Business-Id': businessId ?? '' };
+  return useMutation({
+    mutationFn: async (input: { form: DisputeForm; photo: File | null }): Promise<Order> => {
+      let fileId: string | undefined;
+      if (input.photo !== null) {
+        const upload = await webApi.client.POST('/api/v1/files/upload-url', {
+          params: { header },
+          body: {
+            purpose: 'dispute_photo',
+            contentType: input.photo.type,
+            sizeBytes: input.photo.size,
+          },
+        });
+        if (upload.data === undefined) throw new ApiError(upload.error, upload.response.status);
+        const put = await fetch(sameOriginUploadUrl(upload.data.uploadUrl), {
+          method: 'PUT',
+          headers: upload.data.headers,
+          body: input.photo,
+        });
+        if (!put.ok) throw new ApiError(undefined, put.status);
+        const done = await webApi.client.POST('/api/v1/files/{id}/complete', {
+          params: { header, path: { id: upload.data.fileId } },
+        });
+        if (done.data === undefined) throw new ApiError(done.error, done.response.status);
+        fileId = upload.data.fileId;
+      }
+      const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/dispute', {
+        params: {
+          header: { ...header, 'Idempotency-Key': createIdempotencyKey('order') },
+          path: { id },
+        },
+        body: buildDisputeBody(input.form, fileId),
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
   });
 }

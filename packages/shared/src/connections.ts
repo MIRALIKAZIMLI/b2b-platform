@@ -547,6 +547,8 @@ const ORDER_PUSH_TYPES: ReadonlySet<string> = new Set([
   'order_cancelled_by_buyer',
   'order_cancelled_by_seller',
   'order_shipped',
+  // F5.3b: teslim onayı bekliyor (perakendeci).
+  'order_delivered_pending',
   // F5.3a: teslim kesinleşti / itiraz (toptancı), onay hatırlatması (perakendeci).
   'order_delivered',
   'order_disputed',

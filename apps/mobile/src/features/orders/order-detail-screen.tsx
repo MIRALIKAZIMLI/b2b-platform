@@ -19,10 +19,12 @@ import {
   type ApproveEdit,
   type ApproveLineBody,
   buildApproveLines,
+  canConfirmDelivery,
   checkApproveForm,
   formatDateTime,
   initialApproveEdits,
   orderActions,
+  failedAttemptCancelAllowed,
   orderCancelAllowed,
   orderDocumentVisible,
   orderLineState,
@@ -47,6 +49,15 @@ import { colors, softShadow, space } from '../../lib/theme';
 import { useUnits } from '../inventory/queries';
 import { useShell } from '../shell/use-shell';
 import type { Order } from './api';
+import {
+  AutoConfirmedChip,
+  ConfirmDeliverySheet,
+  DeliveryConfirmCard,
+  DisputeSheet,
+  OrderDisputeCard,
+  OrderProofCard,
+  useMinuteNow,
+} from './delivery-confirm-parts';
 import { OrderDocumentButton } from './document-button';
 import { ReorderButton } from './reorder-button';
 import {
@@ -62,6 +73,7 @@ import {
 } from './order-parts';
 import {
   canSubmitApprove,
+  deliveryDecisionState,
   type OrderSide,
   orderActionError,
   orderDetailState,
@@ -70,7 +82,7 @@ import {
 } from './order-state';
 import { BackLink, ErrorLine, InfoCard, Primary, Secondary, ui } from './order-ui';
 import { COUNTRY_TIMEZONE } from './orders-screen';
-import { useOrder, useOrderDecisions } from './queries';
+import { useDeliveryDecisions, useOrder, useOrderDecisions } from './queries';
 import { OrderStatusBadge } from './status-badge';
 
 export function OrderDetailScreen({ side }: { readonly side: OrderSide }) {
@@ -107,6 +119,7 @@ export function OrderDetailScreen({ side }: { readonly side: OrderSide }) {
         unitText={unitText}
         formatAt={formatAt}
         refreshing={order.isRefetching}
+        refetchError={order.isRefetchError ? order.error : null}
         onRefresh={() => {
           void order.refetch();
         }}
@@ -150,6 +163,7 @@ function LoadedOrder({
   unitText,
   formatAt,
   refreshing,
+  refetchError,
   onRefresh,
 }: {
   readonly order: Order;
@@ -158,13 +172,24 @@ function LoadedOrder({
   readonly unitText: (code: string) => string;
   readonly formatAt: (iso: string) => string;
   readonly refreshing: boolean;
+  readonly refetchError: unknown;
   readonly onRefresh: () => void;
 }) {
   const { t } = useTranslation();
   const shell = useShell();
   const permissions = shell.me?.activeBusiness?.permissions ?? [];
   const actions = orderActions(side, order.status, permissions);
-  const canCancel = orderCancelAllowed(side, order.status, permissions);
+  // F5.3b-AC4: kendi kargocuda en az bir "teslim edilemedi" kaydı varsa toptancı da iptal edebilir.
+  const canCancel =
+    orderCancelAllowed(side, order.status, permissions) ||
+    failedAttemptCancelAllowed(side, order, permissions);
+  const now = useMinuteNow();
+  const canDecideDelivery = canConfirmDelivery(side, order, permissions, now);
+  const { confirm: confirmDelivery, dispute } = useDeliveryDecisions(businessId, order.id);
+  const [confirmingDelivery, setConfirmingDelivery] = useState(false);
+  const [disputing, setDisputing] = useState(false);
+  const decision = deliveryDecisionState(confirmDelivery.error ?? dispute.error, refetchError);
+  const decisionText = decision.message === null ? null : t(decision.message.key);
   const canDocument = orderDocumentVisible(order.status, permissions);
   const canReorder = reorderVisible(side, permissions);
   const { approve, reject, prepare, cancel } = useOrderDecisions(businessId, order.id);
@@ -178,7 +203,13 @@ function LoadedOrder({
     initialApproveEdits(order.items),
   );
   const check = checkApproveForm(order.items, edits);
-  const busy = approve.isPending || reject.isPending || prepare.isPending || cancel.isPending;
+  const busy =
+    approve.isPending ||
+    reject.isPending ||
+    prepare.isPending ||
+    cancel.isPending ||
+    confirmDelivery.isPending ||
+    dispute.isPending;
   const general = orderActionError(approve.error ?? prepare.error);
   const generalText = general === null ? null : t(general.key, general.params ?? {});
   const changedCount = order.items.filter((item) => {
@@ -226,6 +257,7 @@ function LoadedOrder({
               {t('orders.number', { number: order.number })}
             </Text>
             <OrderStatusBadge status={order.status} />
+            {order.autoConfirmed && <AutoConfirmedChip />}
             <Text style={ui.meta}>
               {counterparty ?? t('orders.closed_business')} · {order.branchName} ·{' '}
               {formatAt(order.submittedAt)}
@@ -306,6 +338,28 @@ function LoadedOrder({
           {order.rejectReason !== null && <RejectedBanner reason={order.rejectReason} />}
           {changedCount > 0 && <ChangedBanner count={changedCount} />}
 
+          {side === 'buyer' && order.status === 'delivered_pending_confirmation' && (
+            <DeliveryConfirmCard
+              order={order}
+              now={now}
+              canAct={canDecideDelivery}
+              busy={busy}
+              offline={decision.offline}
+              conflict={decision.conflict}
+              error={confirmingDelivery || disputing ? null : decisionText}
+              onConfirm={() => {
+                confirmDelivery.reset();
+                dispute.reset();
+                setConfirmingDelivery(true);
+              }}
+              onDispute={() => {
+                confirmDelivery.reset();
+                dispute.reset();
+                setDisputing(true);
+              }}
+            />
+          )}
+          <OrderDisputeCard order={order} formatAt={formatAt} />
           <OrderItemsCard
             order={order}
             unitText={unitText}
@@ -327,6 +381,7 @@ function LoadedOrder({
           />
           <OrderTotalsCard order={order} />
           <OrderDeliveryCard order={order} />
+          <OrderProofCard order={order} side={side} formatAt={formatAt} />
           <OrderHistoryCard order={order} formatAt={formatAt} />
         </ScrollView>
 
@@ -373,6 +428,52 @@ function LoadedOrder({
           }}
           onConfirm={() => {
             submitApprove(undefined);
+          }}
+        />
+      )}
+      {confirmingDelivery && (
+        <ConfirmDeliverySheet
+          busy={confirmDelivery.isPending}
+          error={
+            decision.conflict ? null : decision.offline ? t('orders.confirm.offline') : decisionText
+          }
+          onClose={() => {
+            setConfirmingDelivery(false);
+          }}
+          onConfirm={() => {
+            confirmDelivery.mutate(undefined, {
+              onSuccess: () => {
+                setConfirmingDelivery(false);
+              },
+              onError: () => {
+                // 409: bilgi kartta görünür, sayfa kapanır ve sipariş yenilenir.
+                setConfirmingDelivery(false);
+              },
+            });
+          }}
+        />
+      )}
+      {disputing && (
+        <DisputeSheet
+          busy={dispute.isPending}
+          error={
+            decision.conflict ? null : decision.offline ? t('orders.confirm.offline') : decisionText
+          }
+          onClose={() => {
+            setDisputing(false);
+          }}
+          onSubmit={(form, photoUri) => {
+            dispute.mutate(
+              { form, photoUri },
+              {
+                onSuccess: () => {
+                  setDisputing(false);
+                },
+                onError: (error) => {
+                  if (deliveryDecisionState(error, null).conflict) setDisputing(false);
+                },
+              },
+            );
           }}
         />
       )}

@@ -12,6 +12,8 @@ import {
   type OrderListTab,
   orderSide,
 } from '@b2b/shared';
+import { deliveryDecisionErrorTarget } from '@b2b/shared';
+import { DeliveryError } from '../deliveries/api';
 import { OrderError, type OrderFilters, type OrderSummary } from './api';
 
 export type OrderSide = 'seller' | 'buyer';
@@ -172,4 +174,44 @@ export function canSubmitApprove(check: ApproveFormCheck, busy: boolean): boolea
  */
 export function opensEditorOnError(error: unknown): boolean {
   return approveServerLines(error).length > 0;
+}
+
+// ---------------------------------------------------------------- F5.3b: teslim onayı ve itiraz
+
+/**
+ * Ağ hatası mı: sunucu yanıtı yok (`OrderError` değil) ya da fotoğraf deposu yanıtı yok
+ * (`UPLOAD_FAILED`). Cihaz ağ durumu paketi yok (kapalı paket listesi); çevrimdışılık son isteğin
+ * ağ hatasıyla anlaşılır, düğmeler bir sonraki başarılı yenilemeye kadar kapalı kalır.
+ */
+export function isOfflineFailure(error: unknown): boolean {
+  if (error === null || error === undefined) return false;
+  if (error instanceof OrderError) return false;
+  if (error instanceof DeliveryError) return error.code === 'UPLOAD_FAILED';
+  return true;
+}
+
+export interface DeliveryDecisionState {
+  /** Düğmeler kapalı ve çevrimdışı bilgisi görünür. */
+  readonly offline: boolean;
+  /** `409`: durum değişti, bilgi + sayfa yenilenir. */
+  readonly conflict: boolean;
+  /** Genel hata satırı (çevrimdışı ve çakışma dışı). */
+  readonly message: Message | null;
+}
+
+/** Onay / itiraz isteği ve sipariş yenilemesinin hatalarından ekran durumu. */
+export function deliveryDecisionState(
+  actionError: unknown,
+  refetchError: unknown,
+): DeliveryDecisionState {
+  const offline = isOfflineFailure(actionError) || isOfflineFailure(refetchError);
+  if (offline) return { offline: true, conflict: false, message: null };
+  if (actionError === null || actionError === undefined) {
+    return { offline: false, conflict: false, message: null };
+  }
+  const code = orderErrorCode(actionError);
+  if (deliveryDecisionErrorTarget(code) === 'refresh') {
+    return { offline: false, conflict: true, message: null };
+  }
+  return { offline: false, conflict: false, message: { key: `errors.${code}` } };
 }

@@ -603,7 +603,7 @@ Onayımı bekle.
 - **Kabul:** Belirtilen AC'ler; US-050 AC1 (teslimde tek borç kaydı).
 - **Test:** Entegrasyon (zaman yolculuğu) + E2E-07 (kısmi).
 - **Bölündü:** F5.3a API (kart [docs/tasks/F5.3a.md](../tasks/F5.3a.md); migration 0059; borç alıcı bağlamında, Mimar E1–E6; K1 = A 24. saat hatırlatması) → F5.3b ekranlar + E2E-07.
-- **Durum:** 🔄 F5.3a PR açık.
+- **Durum:** F5.3a ✅ #129; F5.3b 🔄 PR açık (kart [docs/tasks/F5.3b.md](../tasks/F5.3b.md)).
 
 ### F5.4 — İtiraz çözümü
 
