@@ -185,7 +185,7 @@ export const PRODUCT_IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/we
  * Yükleme adresi API'nin kendi yoluysa (`/api/v1/...`, yerel disk deposu) aynı kökenden çağrılır
  * (Next rewrite; CORS yok). R2 gibi başka alan adı olduğu gibi kullanılır.
  */
-function sameOriginUploadUrl(url: string): string {
+export function sameOriginUploadUrl(url: string): string {
   try {
     const parsed = new URL(url, window.location.origin);
     return parsed.pathname.startsWith('/api/v1/') ? `${parsed.pathname}${parsed.search}` : url;

@@ -417,7 +417,7 @@ export function ChangedBanner({ count }: { readonly count: number }) {
 
 // ---------------------------------------------------------------- alttan açılan sayfalar
 
-function Sheet({
+export function Sheet({
   onClose,
   closeLabel,
   children,

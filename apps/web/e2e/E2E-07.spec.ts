@@ -1,5 +1,5 @@
-// E2E-07 (web, F4.6b + F5.1b + F5.5) — "kısmi onay" kısmı, kargocu atama ve dış kargo dalı (teslim
-// onayı ve cari F5'in sonraki adımlarında).
+// E2E-07 (web, F4.6b + F5.1b + F5.5 + F5.3b) — kısmi onay, kargocu atama, teslim onayı + cariye borç,
+// itiraz, denemeli yolda iptal ve dış kargo dalı.
 // Perakendeci İşletme Admini iki sipariş gönderir (onaylayıcının kendi gönderimi doğrudan gider,
 // F4.2a K1 = A). Toptancı listede görür; birincisini miktarı azaltıp gerekçeyle onaylar ve
 // "Hazırlanır" der; ikincisini gerekçeyle reddeder. Perakendeci listede ikisini, detayda değişen
@@ -13,8 +13,11 @@ import {
   createActiveConnection,
   createBranch,
   createSellerProfile,
+  courierDeliver,
   courierDepart,
+  courierFail,
   createUser,
+  ledgerBalances,
   loginThroughUi,
   randomVoen,
   sellerWithProduct,
@@ -261,7 +264,44 @@ test('E2E-07 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b-AC5 F5.1b-AC6 F4.6b-AC1 F4.6b-A
   await expect(courierPage.getByRole('link', { name: 'Çatdırılma' })).toHaveCount(0);
   await courierPage.goto('/az/seller/deliveries');
   await expect(courierPage.getByTestId('deliveries-no-access')).toBeVisible();
+  // F5.3b: kargocu "teslim ettim" (API; mobil ekran F5.2b) → sipariş onay bekliyor.
+  await courierDeliver(courierPage, sellerId);
   await courierPage.context().close();
+
+  // US-048-AC5: perakendeci kalan süreyi ve otomatik onay bilgisini görür; konum uyuşmazlığı yok (V7).
+  await buyerPage.goto('/az/buyer/orders');
+  await buyerPage.getByTestId('orders-row').filter({ hasText: first }).click();
+  await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Qəbul təsdiqi gözləyir/);
+  await expect(buyerPage.getByTestId('order-confirm-left')).toContainText('saat');
+  await expect(buyerPage.getByTestId('order-confirm-auto-note')).toBeVisible();
+  await expect(buyerPage.getByTestId('order-proof')).toBeVisible();
+  await expect(buyerPage.getByTestId('order-proof-mismatch')).toHaveCount(0);
+  await shot(buyerPage, '17-perakendeci-teslim-onayi-az');
+
+  // F5.3b-AC1 / AC3: toptancıda onay düğmesi yok; konum uyuşmazlığı (konum gönderilmedi) görünür.
+  await sellerPage.goto('/az/seller/orders?tab=in_progress');
+  await sellerPage.getByTestId('orders-row').filter({ hasText: first }).click();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Qəbul təsdiqi gözləyir/);
+  await expect(sellerPage.getByTestId('order-confirm-card')).toHaveCount(0);
+  await expect(sellerPage.getByTestId('order-proof-mismatch')).toBeVisible();
+  await shot(sellerPage, '18-toptanci-teslim-kaniti-az');
+
+  // US-048-AC1: perakendeci "Qəbul etdim" (onay penceresiyle) → "Çatdırılıb".
+  await buyerPage.getByTestId('order-confirm').click();
+  const confirmDialog = buyerPage.getByTestId('order-confirm-dialog');
+  await expect(confirmDialog).toContainText('geri qaytarılmır');
+  await confirmDialog.getByRole('button', { name: 'Bəli, qəbul etdim' }).click();
+  await expect(confirmDialog).toHaveCount(0);
+  await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Çatdırılıb/);
+  await expect(buyerPage.getByTestId('order-confirm-card')).toHaveCount(0);
+  await shot(buyerPage, '19-perakendeci-teslim-edildi-az');
+
+  // US-050-AC1: cari bakiyede borç (sipariş toplamı 12,00) iki tarafta.
+  const sellerBalance = await ledgerBalances(sellerPage, sellerId);
+  expect(sellerBalance).toHaveLength(1);
+  expect(sellerBalance[0]?.balance).toMatch(/^12(\.00)?$/);
+  const buyerBalance = await ledgerBalances(buyerPage, buyerId);
+  expect(buyerBalance[0]?.balance).toMatch(/^12(\.00)?$/);
 
   await buyerPage.setViewportSize({ width: 390, height: 844 });
   await buyerPage.goto('/az/buyer/orders');
@@ -360,6 +400,114 @@ test('E2E-07 F5.5-AC7 dış kargo: firma + takip no ile gönderim, iki tarafta f
   await buyerPage.reload();
   await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Qəbul təsdiqi gözləyir/);
   await shot(buyerPage, '16-perakendeci-onay-bekliyor-az');
+
+  await buyerPage.context().close();
+  await sellerPage.context().close();
+});
+
+test('E2E-07 US-048-AC2 F5.3b-AC4: denemeli yolda toptancı iptal düğmesi, perakendeci itirazı ve itiraz kartı', async ({
+  browser,
+}) => {
+  const id = randomUUID().replaceAll('-', '').slice(0, 6);
+  const seller = await createUser('az');
+  const manager = await createUser('az');
+  const buyer = await createUser('az');
+  const courier = await createUser('az');
+  const courierName = `Kuryer Vüsal ${id}`;
+  await setUserName(courier.id, courierName);
+  const { businessId: sellerId } = await addMembership(
+    seller.id,
+    'seller_business_admin',
+    `E2E İtiraz Topdan ${id}`,
+  );
+  const { businessId: buyerId } = await addMembership(
+    buyer.id,
+    'buyer_business_admin',
+    `E2E İtiraz Market ${id}`,
+  );
+  await addBranchMember(manager.id, sellerId, 'seller_business_admin', null);
+  await addBranchMember(courier.id, sellerId, 'seller_courier', null);
+  await addSubscription(sellerId, 'pilot');
+  await createSellerProfile(sellerId);
+  await createActiveConnection(sellerId, buyerId, seller.id, buyer.id);
+  await addSubscription(buyerId, 'buyer_free');
+  await setBusinessVoen(buyerId, randomVoen());
+  await createBranch(buyerId, 'Mərkəz');
+  const product = `Şəkər ${id}`;
+  await sellerWithProduct(browser, seller.phone, `SK-${id}`, product, '4');
+
+  const buyerPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(buyerPage, 'az', buyer.phone);
+  await buyerPage.waitForURL('**/az/buyer');
+  const number = await orderFromCart(buyerPage, product, '2');
+
+  // Toptancı: onay → hazırlık → kargocu ata.
+  const sellerPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(sellerPage, 'az', manager.phone);
+  await sellerPage.waitForURL('**/az/seller');
+  await sellerPage.goto('/az/seller/orders');
+  await sellerPage.getByTestId('orders-row').filter({ hasText: number }).click();
+  await sellerPage.getByRole('button', { name: 'Təsdiqlə', exact: true }).click();
+  await sellerPage
+    .getByTestId('order-approve-dialog')
+    .getByRole('button', { name: 'Bəli, təsdiqlə' })
+    .click();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Təsdiqlənib/);
+  await sellerPage.getByRole('button', { name: 'Hazırlanır' }).click();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Hazırlanır/);
+  await sellerPage.getByTestId('order-assign-courier').click();
+  const assignDialog = sellerPage.getByTestId('assign-courier-dialog');
+  await assignDialog.getByLabel('Kuryer').selectOption({ label: courierName });
+  await assignDialog.getByRole('button', { name: 'Təyin et' }).click();
+  await expect(assignDialog).toHaveCount(0);
+
+  // Kargocu yola çıkar (API); denemesiz yolda toptancıda iptal düğmesi yok.
+  const courierPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(courierPage, 'az', courier.phone);
+  await courierPage.waitForURL('**/az/seller');
+  await courierDepart(courierPage, sellerId);
+  await sellerPage.reload();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Yoldadır/);
+  await expect(sellerPage.getByRole('button', { name: 'Ləğv et', exact: true })).toHaveCount(0);
+
+  // F5.3b-AC4: bir "teslim edilemedi" kaydından sonra iptal düğmesi görünür (gerekçe penceresi açılır).
+  await courierFail(courierPage, sellerId);
+  await sellerPage.reload();
+  await expect(sellerPage.getByRole('button', { name: 'Ləğv et', exact: true })).toBeVisible();
+  await shot(sellerPage, '20-toptanci-denemeli-iptal-az');
+
+  // Kargocu yine de teslim eder → perakendeci itiraz eder.
+  await courierDeliver(courierPage, sellerId);
+  await courierPage.context().close();
+  await buyerPage.goto('/az/buyer/orders');
+  await buyerPage.getByTestId('orders-row').filter({ hasText: number }).click();
+  await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Qəbul təsdiqi gözləyir/);
+  await buyerPage.getByTestId('order-dispute').click();
+  const dialog = buyerPage.getByTestId('order-dispute-dialog');
+  // Tür ve açıklama olmadan gönderilmez.
+  await dialog.getByTestId('order-dispute-submit').click();
+  await expect(dialog.getByText('Problemi seçin.')).toBeVisible();
+  await dialog.getByRole('radio', { name: 'Zədəli məhsul' }).check();
+  await dialog.getByLabel('İzah').fill('Qutular əzilib, 3 ədəd zədəlidir');
+  await shot(buyerPage, '21-perakendeci-itiraz-penceresi-az');
+  await dialog.getByTestId('order-dispute-submit').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Etiraz edilib/);
+  await expect(buyerPage.getByTestId('order-dispute-card')).toContainText('Zədəli məhsul');
+  await expect(buyerPage.getByTestId('order-confirm-card')).toHaveCount(0);
+
+  // Toptancı itirazı iki tarafla aynı içerikte görür; çözüm düğmesi yok (F5.4).
+  await sellerPage.reload();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Etiraz edilib/);
+  await expect(sellerPage.getByTestId('order-dispute-text')).toHaveText(
+    'Qutular əzilib, 3 ədəd zədəlidir',
+  );
+  await expect(sellerPage.getByTestId('order-dispute-type')).toHaveText('Zədəli məhsul');
+  await shot(sellerPage, '22-toptanci-itiraz-karti-az');
+
+  // Cari: itirazda borç yazılmaz (çözüm F5.4).
+  const open = await ledgerBalances(sellerPage, sellerId);
+  expect(open.filter((row) => Number(row.balance) !== 0)).toHaveLength(0);
 
   await buyerPage.context().close();
   await sellerPage.context().close();

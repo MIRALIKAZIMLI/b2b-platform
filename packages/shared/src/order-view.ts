@@ -3,6 +3,7 @@
 // gösterim ve istek gövdesi kurulur (istemciden fiyat/toplam gönderilmez).
 import { TZDate } from '@date-fns/tz';
 import { CART_QTY_PATTERN } from './cart';
+import { DISPUTE_TYPES, type DisputeType } from './deliveries';
 import { ORDER_STATUSES, type OrderStatus } from './orders';
 import { compareDecimalText } from './tier-prices';
 
@@ -420,4 +421,154 @@ export function deliveryStatusTone(status: string): DeliveryStatusTone {
     default:
       return 'slate';
   }
+}
+
+// ---------------------------------------------------------------- F5.3b: teslim onayı ve itiraz
+
+interface ConfirmRef {
+  readonly status: OrderStatus;
+  readonly autoConfirmAt?: string | null;
+}
+
+function hasPermission(permissions: readonly { readonly code: string }[], code: string): boolean {
+  return permissions.some((permission) => permission.code === code);
+}
+
+/**
+ * F5.3b (US-048 AC1–AC2, F5.3b-AC1): perakendecinin "Onayla" ve "İtiraz et" düğmeleri (yalnız
+ * görünüm; kapsam ve kesin kural sunucuda). Yalnız perakendeci tarafı, `orders.confirm_delivery`,
+ * sipariş `delivered_pending_confirmation` ve otomatik onay anı geçmemiş (`now` = istemci saati).
+ * Süre bilinmiyorsa (`autoConfirmAt` boş) düğme görünür; sunucu `409` ile reddeder.
+ */
+export function canConfirmDelivery(
+  side: 'seller' | 'buyer',
+  order: ConfirmRef,
+  permissions: readonly { readonly code: string }[],
+  now: Date,
+): boolean {
+  if (side !== 'buyer') return false;
+  if (order.status !== 'delivered_pending_confirmation') return false;
+  if (!hasPermission(permissions, 'orders.confirm_delivery')) return false;
+  const left = confirmTimeLeft(order.autoConfirmAt ?? null, now);
+  return left === null || left.totalMinutes > 0;
+}
+
+/** İtiraz düğmesi onay düğmesiyle aynı koşulda görünür (aynı izin, aynı süre). */
+export const canDispute = canConfirmDelivery;
+
+export interface ConfirmTimeLeft {
+  readonly totalMinutes: number;
+  readonly hours: number;
+  readonly minutes: number;
+}
+
+/**
+ * US-048 AC5: otomatik onaya kalan süre (dakika düzeyinde; geri sayım yok, ekran dakikada bir
+ * yeniler). Bilinmiyorsa `null`; süre dolduysa `totalMinutes = 0`. Kalan saniyeler yukarı yuvarlanır
+ * (59 sn kalan "1 dk" görünür, düğme o son dakikada açık kalır).
+ */
+export function confirmTimeLeft(autoConfirmAt: string | null, now: Date): ConfirmTimeLeft | null {
+  if (autoConfirmAt === null) return null;
+  const at = Date.parse(autoConfirmAt);
+  if (Number.isNaN(at)) return null;
+  const ms = at - now.getTime();
+  const totalMinutes = ms <= 0 ? 0 : Math.ceil(ms / 60_000);
+  return { totalMinutes, hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 };
+}
+
+/** İtiraz formu durumu. */
+export interface DisputeForm {
+  readonly type: DisputeType | null;
+  readonly description: string;
+}
+
+export const EMPTY_DISPUTE_FORM: DisputeForm = { type: null, description: '' };
+
+/** İtiraz açıklaması üst sınırı (openapi 1000, kırpılmış). */
+export const DISPUTE_DESCRIPTION_MAX = 1000;
+
+export type DisputeFormError = 'type_required' | 'description_required' | 'description_too_long';
+
+/** US-048 AC2: tür zorunlu, açıklama kırpılmış 1–1000. İlk hata; yoksa `null`. */
+export function checkDisputeForm(form: DisputeForm): DisputeFormError | null {
+  if (form.type === null || !(DISPUTE_TYPES as readonly string[]).includes(form.type)) {
+    return 'type_required';
+  }
+  const length = form.description.trim().length;
+  if (length === 0) return 'description_required';
+  return length > DISPUTE_DESCRIPTION_MAX ? 'description_too_long' : null;
+}
+
+/** `POST /orders/{id}/dispute` gövdesi (form geçerli olmalı). 🔒 Açıklama log'a girmez. */
+export function buildDisputeBody(
+  form: DisputeForm,
+  fileId: string | undefined,
+): { readonly type: DisputeType; readonly description: string; readonly fileId?: string } {
+  if (checkDisputeForm(form) !== null || form.type === null) {
+    throw new Error('dispute form invalid');
+  }
+  return {
+    type: form.type,
+    description: form.description.trim(),
+    ...(fileId === undefined ? {} : { fileId }),
+  };
+}
+
+/**
+ * F5.3b-AC2: onay / itiraz hatasının ekranda nereye ineceği. `409` (süre doldu, başkası onayladı ya da
+ * itiraz edildi) bilgi + sayfa yenileme; `422` form hatası; diğerleri genel satır.
+ */
+export type DeliveryDecisionErrorTarget = 'refresh' | 'form' | 'general';
+
+export function deliveryDecisionErrorTarget(code: string): DeliveryDecisionErrorTarget {
+  if (code === 'INVALID_STATE_TRANSITION') return 'refresh';
+  if (code === 'VALIDATION_FAILED' || code === 'FILE_INVALID') return 'form';
+  return 'general';
+}
+
+/**
+ * F5.3b-AC2: çift dokunuşta tek istek. `run` yalnız ilk çağrıda işi başlatır; iş bitene (`release`)
+ * kadar sonraki çağrılar `false` döner. Düğmenin `disabled` durumu yeniden çizimi beklediği için
+ * aynı anda iki olay gelirse bu kilit isteği tekler.
+ */
+export function createSingleFlight(): {
+  readonly run: (job: () => void) => boolean;
+  readonly release: () => void;
+} {
+  let busy = false;
+  return {
+    run: (job) => {
+      if (busy) return false;
+      busy = true;
+      job();
+      return true;
+    },
+    release: () => {
+      busy = false;
+    },
+  };
+}
+
+type OwnCourierDeliveryRef = {
+  readonly provider: string;
+  readonly attemptCount: number;
+} | null;
+
+/**
+ * F5.3b-AC4 (#127 notu, S2 = B): kendi kargocusunun yoldaki siparişini, en az bir "teslim edilemedi"
+ * kaydı varsa toptancı (`orders.cancel`) gerekçeyle iptal edebilir. Denemesiz yoldaki siparişte düğme yok.
+ */
+export function failedAttemptCancelAllowed(
+  side: 'seller' | 'buyer',
+  order: { readonly status: OrderStatus; readonly delivery: OwnCourierDeliveryRef },
+  permissions: readonly { readonly code: string }[],
+): boolean {
+  return (
+    side === 'seller' &&
+    hasPermission(permissions, 'orders.cancel') &&
+    order.status === 'shipped' &&
+    order.delivery !== null &&
+    order.delivery.provider === 'own_courier' &&
+    order.delivery.attemptCount >= 1
+  );
 }

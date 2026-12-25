@@ -18,7 +18,10 @@
 import {
   approveErrorLines,
   canAssignCourier,
+  canConfirmDelivery,
   carrierDeliveredAllowed,
+  deliveryDecisionErrorTarget,
+  failedAttemptCancelAllowed,
   manualCarrierCancelAllowed,
   type ApproveEdit,
   buildApproveLines,
@@ -48,6 +51,8 @@ import {
   type Order,
   useApproveOrder,
   useCancelOrder,
+  useConfirmDelivery,
+  useDisputeOrder,
   useOrder,
   usePrepareOrder,
   useRejectOrder,
@@ -66,6 +71,15 @@ import {
   RejectedBanner,
 } from './order-parts';
 import type { OrderSide } from './orders-page';
+import {
+  AutoConfirmedBadge,
+  ConfirmDeliveryDialog,
+  DeliveryConfirmCard,
+  DisputeDialog,
+  OrderDisputeCard,
+  OrderProofCard,
+  useMinuteNow,
+} from './delivery-confirm-parts';
 import { OrderDocumentButton } from './document-button';
 import { ReorderButton } from './reorder-button';
 import { OrderStatusBadge } from './status-badge';
@@ -161,9 +175,24 @@ function LoadedOrder({
   const permissions = shell.me?.activeBusiness?.permissions ?? [];
   const actions = orderActions(side, order.status, permissions);
   // F5.5 K2 = A: dış kargodaki yoldaki sipariş de gerekçeyle iptal edilir.
+  // F5.3b-AC4 (#127 notu): kendi kargocuda en az bir "teslim edilemedi" kaydı varsa da iptal edilir.
   const canCancel =
     orderCancelAllowed(side, order.status, permissions) ||
-    manualCarrierCancelAllowed(side, order, permissions);
+    manualCarrierCancelAllowed(side, order, permissions) ||
+    failedAttemptCancelAllowed(side, order, permissions);
+  const now = useMinuteNow();
+  const canDecideDelivery = canConfirmDelivery(side, order, permissions, now);
+  const confirmDelivery = useConfirmDelivery(businessId, order.id);
+  const dispute = useDisputeOrder(businessId, order.id);
+  const [confirmingDelivery, setConfirmingDelivery] = useState(false);
+  const [disputing, setDisputing] = useState(false);
+  const decisionError = confirmDelivery.error ?? dispute.error;
+  const decisionCode = decisionError instanceof ApiError ? decisionError.code : null;
+  // 409 (süre doldu, başkası onayladı): bilgi gösterilir, sayfa onSettled ile yenilenir.
+  const decisionConflict =
+    decisionCode !== null && deliveryDecisionErrorTarget(decisionCode) === 'refresh';
+  const decisionText =
+    decisionError === null || decisionConflict ? null : tErrors(decisionCode ?? 'INTERNAL_ERROR');
   const canCarrierDeliver = carrierDeliveredAllowed(side, order, permissions);
   const carrierDelivered = useCarrierDelivered(businessId);
   const [markingDelivered, setMarkingDelivered] = useState(false);
@@ -190,7 +219,9 @@ function LoadedOrder({
     reject.isPending ||
     prepare.isPending ||
     cancel.isPending ||
-    carrierDelivered.isPending;
+    carrierDelivered.isPending ||
+    confirmDelivery.isPending ||
+    dispute.isPending;
   const approveError = approve.error instanceof ApiError ? approve.error : null;
   const serverErrors = (
     approveError === null ? [] : approveErrorLines(approveError.code, approveError.details)
@@ -240,6 +271,7 @@ function LoadedOrder({
               {t('number', { number: order.number })}
             </h1>
             <OrderStatusBadge status={order.status} />
+            {order.autoConfirmed && <AutoConfirmedBadge />}
           </div>
           <p className="text-sm text-slate-500">
             {counterparty ?? t('closed_business')} · {order.branchName} ·{' '}
@@ -416,8 +448,30 @@ function LoadedOrder({
           )}
         </div>
         <aside className="space-y-4 lg:sticky lg:top-6">
+          {side === 'buyer' && order.status === 'delivered_pending_confirmation' && (
+            <DeliveryConfirmCard
+              order={order}
+              now={now}
+              canAct={canDecideDelivery}
+              busy={busy}
+              info={decisionConflict}
+              error={confirmingDelivery || disputing ? null : decisionText}
+              onConfirm={() => {
+                confirmDelivery.reset();
+                dispute.reset();
+                setConfirmingDelivery(true);
+              }}
+              onDispute={() => {
+                confirmDelivery.reset();
+                dispute.reset();
+                setDisputing(true);
+              }}
+            />
+          )}
+          <OrderDisputeCard order={order} formatAt={formatAt} />
           <OrderTotalsCard order={order} />
           <OrderCourierCard order={order} formatAt={formatAt} />
+          <OrderProofCard order={order} side={side} formatAt={formatAt} />
           <OrderDeliveryCard order={order} />
           <OrderHistoryCard order={order} formatAt={formatAt} />
         </aside>
@@ -431,6 +485,57 @@ function LoadedOrder({
           }}
           onConfirm={() => {
             submitApprove(undefined);
+          }}
+        />
+      )}
+      {confirmingDelivery && (
+        <ConfirmDeliveryDialog
+          busy={confirmDelivery.isPending}
+          error={confirmDelivery.error === null || decisionConflict ? null : decisionText}
+          onClose={() => {
+            setConfirmingDelivery(false);
+          }}
+          onConfirm={() => {
+            confirmDelivery.mutate(undefined, {
+              onSuccess: () => {
+                setConfirmingDelivery(false);
+              },
+              onError: (error) => {
+                if (
+                  error instanceof ApiError &&
+                  deliveryDecisionErrorTarget(error.code) === 'refresh'
+                ) {
+                  setConfirmingDelivery(false);
+                }
+              },
+            });
+          }}
+        />
+      )}
+      {disputing && (
+        <DisputeDialog
+          busy={dispute.isPending}
+          error={dispute.error === null || decisionConflict ? null : decisionText}
+          onClose={() => {
+            setDisputing(false);
+          }}
+          onSubmit={(form, photo) => {
+            dispute.mutate(
+              { form, photo },
+              {
+                onSuccess: () => {
+                  setDisputing(false);
+                },
+                onError: (error) => {
+                  if (
+                    error instanceof ApiError &&
+                    deliveryDecisionErrorTarget(error.code) === 'refresh'
+                  ) {
+                    setDisputing(false);
+                  }
+                },
+              },
+            );
           }}
         />
       )}

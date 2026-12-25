@@ -692,3 +692,59 @@ export async function courierDepart(page: Page, sellerBusinessId: string): Promi
     if (!departed.ok()) throw new Error(`depart ${String(departed.status())}`);
   }
 }
+
+/** Verilen sayfanın (giriş yapılmış) oturumuyla API başlıkları (kargocu / perakendeci API çağrıları). */
+async function apiHeaders(page: Page, businessId: string): Promise<Record<string, string>> {
+  const refreshed = await page.request.post('/api/v1/auth/refresh', {
+    headers: { 'X-Client': 'web', 'X-Requested-With': 'fetch' },
+    data: {},
+  });
+  const { accessToken } = (await refreshed.json()) as { accessToken: string };
+  return { Authorization: `Bearer ${accessToken}`, 'X-Business-Id': businessId };
+}
+
+/** Kargocunun açık (yoldaki) ilk teslimatının kimliği. */
+async function courierOpenDeliveryId(page: Page, headers: Record<string, string>): Promise<string> {
+  const mine = await page.request.get('/api/v1/deliveries/mine', { headers });
+  const list = (await mine.json()) as { items: { id: string }[] };
+  const delivery = list.items[0];
+  if (delivery === undefined) throw new Error('kargocunun açık teslimatı yok');
+  return delivery.id;
+}
+
+/**
+ * F5.3b E2E-07: kargocunun "Teslim ettim"i API ile (mobil ekran F5.2b). Gövde boş: teslim anı sunucu
+ * zamanı, konum ve fotoğraf yok (konum uyuşmazlığı toptancıda görünür).
+ */
+export async function courierDeliver(page: Page, sellerBusinessId: string): Promise<void> {
+  const headers = await apiHeaders(page, sellerBusinessId);
+  const id = await courierOpenDeliveryId(page, headers);
+  const delivered = await page.request.post(`/api/v1/deliveries/${id}/delivered`, {
+    headers: { ...headers, 'Idempotency-Key': randomUUID() },
+    data: {},
+  });
+  if (!delivered.ok()) throw new Error(`delivered ${String(delivered.status())}`);
+}
+
+/** F5.3b-AC4: kargocunun "Teslim edilemedi" kaydı (deneme) API ile; sipariş `shipped` kalır. */
+export async function courierFail(page: Page, sellerBusinessId: string): Promise<void> {
+  const headers = await apiHeaders(page, sellerBusinessId);
+  const id = await courierOpenDeliveryId(page, headers);
+  const failed = await page.request.post(`/api/v1/deliveries/${id}/failed`, {
+    headers: { ...headers, 'Idempotency-Key': randomUUID() },
+    data: { reason: 'closed' },
+  });
+  if (!failed.ok()) throw new Error(`failed ${String(failed.status())}`);
+}
+
+/** E2E-07: işletmenin cari bakiyeleri (`GET /ledger/balances`); verilen sayfa o işletmenin üyesi. */
+export async function ledgerBalances(
+  page: Page,
+  businessId: string,
+): Promise<{ currency: string; balance: string }[]> {
+  const headers = await apiHeaders(page, businessId);
+  const response = await page.request.get('/api/v1/ledger/balances', { headers });
+  if (!response.ok()) throw new Error(`balances ${String(response.status())}`);
+  const body = (await response.json()) as { items: { currency: string; balance: string }[] };
+  return body.items;
+}

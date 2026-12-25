@@ -10,8 +10,11 @@ import {
 } from '@b2b/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { mobileHref, mobileMenu } from '../../shell/shell-state';
+import { DeliveryError } from '../../deliveries/api';
 import {
   approveOrder,
+  confirmOrderDelivery,
+  disputeOrder,
   fetchCustomerOptions,
   fetchDocument,
   fetchOrder,
@@ -26,7 +29,9 @@ import {
   canLoadFilterOptions,
   canSubmitApprove,
   defaultOrderTab,
+  deliveryDecisionState,
   hasActiveFilter,
+  isOfflineFailure,
   lineFieldError,
   lineQtyError,
   opensEditorOnError,
@@ -354,5 +359,84 @@ describe('F4.7 sipariş belgesi (mobil API)', () => {
       code: 'ORDER_DOCUMENT_NOT_AVAILABLE',
       status: 409,
     });
+  });
+});
+
+describe('F5.3b teslim onayı ve itiraz (mobil)', () => {
+  const order = { id: 'o1' };
+  const client = (status: number, body: unknown) => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    );
+    return {
+      fetchMock,
+      api: createApiClient({
+        baseUrl: 'http://api.test',
+        fetch: fetchMock,
+      }),
+    };
+  };
+
+  it('US-048-AC1 onay Idempotency-Key ile gider; gövde yok', async () => {
+    const { api, fetchMock } = client(200, order);
+    await confirmOrderDelivery(api, 'b1', 'o1', 'order-key-1');
+    const request = (fetchMock.mock.calls[0] as unknown as [Request])[0];
+    expect(request.url).toBe('http://api.test/api/v1/orders/o1/confirm-delivery');
+    expect(request.method).toBe('POST');
+    expect(request.headers.get('Idempotency-Key')).toBe('order-key-1');
+    expect(request.headers.get('X-Business-Id')).toBe('b1');
+  });
+
+  it('US-048-AC2 itiraz gövdesi tür + açıklama (+ fileId); 409 hata kodu taşır', async () => {
+    const { api, fetchMock } = client(201, order);
+    await disputeOrder(api, 'b1', 'o1', 'order-key-2', {
+      type: 'damaged',
+      description: 'sınıq',
+      fileId: 'f1',
+    });
+    const request = (fetchMock.mock.calls[0] as unknown as [Request])[0];
+    expect(request.url).toBe('http://api.test/api/v1/orders/o1/dispute');
+    expect(await request.json()).toEqual({ type: 'damaged', description: 'sınıq', fileId: 'f1' });
+    const conflict = client(409, { code: 'INVALID_STATE_TRANSITION' });
+    await expect(confirmOrderDelivery(conflict.api, 'b1', 'o1', 'k')).rejects.toMatchObject({
+      code: 'INVALID_STATE_TRANSITION',
+      status: 409,
+    });
+  });
+
+  it('F5.3b-AC2 409 bilgi + yenile; ağ hatası çevrimdışı; diğeri genel hata', () => {
+    expect(deliveryDecisionState(null, null)).toEqual({
+      offline: false,
+      conflict: false,
+      message: null,
+    });
+    expect(
+      deliveryDecisionState(new OrderError({ code: 'INVALID_STATE_TRANSITION' }, 409), null),
+    ).toEqual({ offline: false, conflict: true, message: null });
+    expect(deliveryDecisionState(new TypeError('Network request failed'), null)).toEqual({
+      offline: true,
+      conflict: false,
+      message: null,
+    });
+    // Sipariş yenilemesi ağ hatasıyla düştüyse düğmeler kapalı.
+    expect(deliveryDecisionState(null, new TypeError('Network request failed')).offline).toBe(true);
+    expect(deliveryDecisionState(new OrderError({ code: 'FORBIDDEN' }, 403), null)).toEqual({
+      offline: false,
+      conflict: false,
+      message: { key: 'errors.FORBIDDEN' },
+    });
+  });
+
+  it('F5.3b-AC2 çevrimdışı sınıflaması: yalnız ağ ve depo yükleme hatası', () => {
+    expect(isOfflineFailure(new TypeError('x'))).toBe(true);
+    expect(isOfflineFailure(new DeliveryError({ code: 'UPLOAD_FAILED' }, 503))).toBe(true);
+    expect(isOfflineFailure(new DeliveryError({ code: 'FILE_INVALID' }, 422))).toBe(false);
+    expect(isOfflineFailure(new OrderError({ code: 'FILE_INVALID' }, 422))).toBe(false);
+    expect(isOfflineFailure(null)).toBe(false);
   });
 });

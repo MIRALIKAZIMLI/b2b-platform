@@ -140,6 +140,11 @@ export function photoFileExists(path: string): boolean {
   return new File(path).exists;
 }
 
+/** Fotoğraf dosyasının boyutu (bayt); itiraz fotoğrafı yükleme isteği için (F5.3b). */
+export function photoSize(path: string): number {
+  return new File(path).size;
+}
+
 /** Kaydedilmeden vazgeçilen fotoğraf (ekrandan çıkış). */
 export function discardPhoto(uri: string): void {
   deleteQuietly(new File(uri));

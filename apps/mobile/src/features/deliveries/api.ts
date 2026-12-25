@@ -117,11 +117,13 @@ export async function uploadDeliveryPhoto(
   businessId: string,
   photo: { readonly path: string; readonly sizeBytes: number },
   put: PutPhoto,
+  /** F5.3b: itiraz fotoğrafı aynı akışı `dispute_photo` amacıyla kullanır. */
+  purpose: 'delivery_photo' | 'dispute_photo' = 'delivery_photo',
 ): Promise<string> {
   const signed = await client.POST('/api/v1/files/upload-url', {
     params: { header: header(businessId) },
     body: {
-      purpose: 'delivery_photo',
+      purpose,
       contentType: DELIVERY_PHOTO_CONTENT_TYPE,
       sizeBytes: photo.sizeBytes,
     },
