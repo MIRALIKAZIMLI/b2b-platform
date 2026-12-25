@@ -79,6 +79,11 @@ export const ERROR_CODES = [
   'DELIVERY_PHOTO_INVALID',
   'CASH_COLLECTION_NOT_AVAILABLE',
   'ORDER_CANCEL_NOT_ALLOWED',
+  // F5.6a (S5 = A, ADR-0020): çift + para birimi başına tek açılış; çifte ait bağlantı kaydı yok;
+  // kayıt en çok bir kez ters çevrilir.
+  'LEDGER_OPENING_EXISTS',
+  'LEDGER_PAIR_NOT_FOUND',
+  'LEDGER_ALREADY_REVERSED',
   'INTERNAL_ERROR',
 ] as const;
 

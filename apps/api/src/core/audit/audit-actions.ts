@@ -97,6 +97,10 @@ export const AUDIT_ACTIONS = [
   'delivery.reassigned',
   // F5.5 (US-049 AC1): dış kargoya verildi; after yalnız sipariş kimliği ve sağlayıcı (firma/takip no yok).
   'delivery.shipped_manual',
+  // F5.6a (S5 = A, S6 = A): açılış bakiyesi ve elle düzeltme; after tür, taraf, tutar, para birimi,
+  // perakendeci (gerekçe serbest metin: audit'e girmez, kayıtta değişmez saklı).
+  'ledger.opening_balance_posted',
+  'ledger.adjustment_posted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -160,6 +164,8 @@ export const AUDIT_TARGET_TYPES = [
   'product_variant',
   // F5.1a: hedef kimliği deliveries.id (işletme = toptancı; adres/telefon yazılmaz).
   'delivery',
+  // F5.6a: hedef kimliği ledger_entries.id (işletme = toptancı).
+  'ledger_entry',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

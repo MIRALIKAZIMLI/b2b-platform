@@ -3142,6 +3142,12 @@ paths:
     get:
       tags: [ledger]
       summary: Karşı taraf bazında bakiyeler (US-050)
+      description: |
+        F5.6a (US-050 AC3, R65, R68). İzin `ledger.view`. Satıcı: `all` tüm perakendeciler, `assigned` çiftin son
+        bağlantısında temsilci olduğu perakendeciler; alıcı: tüm toptancılar. Satır = karşı taraf × para birimi;
+        iptal edilmiş bağlantılar dahil (`connectionStatus`). `balance = Σborç − Σalacak` (artı = perakendeci borçlu;
+        iki tarafta aynı sayı). `overdue` ve `dueNext7Days` FIFO: alacaklar en eski vadeli borçtan düşülür; vadesiz
+        borç kayıt günü vadeli; "bugün" toptancının saat diliminde. İmleç karşı taraf kimliğidir.
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
       responses:
         '200':
@@ -3150,16 +3156,79 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [items, nextCursor]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Balance' } }
                   nextCursor: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Error' }
   /api/v1/ledger/entries:
     get:
       tags: [ledger]
-      summary: Bir karşı tarafla cari hareketleri
+      summary: Bir karşı tarafla cari hareketleri (US-050 AC2)
+      description: |
+        F5.6a. İzin ve kapsam `/ledger/balances` ile aynı; görünmeyen ya da hiç bağlantısı olmamış karşı taraf `404`.
+        `currency` yoksa çiftin tüm para birimleri, her biri ayrı bakiye. `from` / `to` toptancının günü (dahil).
+        `openingCarry`: `from`'dan önceki hareketlerin para birimi başına toplamı (devir). Satırlar `postedAt`, `id`
+        sırasıyla; `runningBalance` devir dahil, satırın para birimindeki yürüyen bakiye. İmleç son satırın kimliği.
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { name: counterpartyId, in: query, required: true, schema: { type: string, format: uuid } }, { name: currency, in: query, schema: { $ref: '#/components/schemas/CurrencyCode' } }, { name: from, in: query, schema: { type: string, format: date } }, { name: to, in: query, schema: { type: string, format: date } }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
       responses:
-        '200': { description: Hareketler }
+        '200':
+          description: Hareketler
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerEntryPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/ledger/opening-balances:
+    post:
+      tags: [ledger]
+      summary: Açılış bakiyesi gir (F5.6a, S5 = A) — yalnız seller
+      description: |
+        İzin `ledger.adjust` (`all`). Çift + para birimi başına bir kez; ikincisi `409 LEDGER_OPENING_EXISTS` (düzeltme
+        `/ledger/adjustments` ile). Çiftin bağlantı kaydı yoksa (iptal edilmiş olabilir) `404 LEDGER_PAIR_NOT_FOUND`.
+        `side = debit` perakendecinin borcu, `credit` alacağı. `dueDate` isteğe bağlı (K1 = A); boşsa kayıt günü vadeli
+        (vadesi gelmiş) sayılır. Gerekçe zorunlu; audit ve bildirime girmez. `Idempotency-Key` zorunlu. K2 = A:
+        perakendecinin aktif adminlerine `ledger_entry_posted` bildirimi (tür, tutar, para birimi).
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LedgerOpeningBalanceInput' }
+      responses:
+        '201':
+          description: Kaydedildi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerEntry' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/ledger/adjustments:
+    post:
+      tags: [ledger]
+      summary: Elle cari düzeltmesi (F5.6a, S6 = A) — yalnız seller
+      description: |
+        İzin `ledger.adjust` (`all`). Borç ya da alacak, tutar > 0, gerekçe zorunlu; vade yok (kayıt günü vadeli).
+        Kayıt değiştirilmez; düzeltme yeni kayıttır (ADR-0020). Bağlantı kaydı yoksa `404`. `Idempotency-Key` zorunlu.
+        K2 = A bildirimi açılışla aynı.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LedgerAdjustmentInput' }
+      responses:
+        '201':
+          description: Kaydedildi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerEntry' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/payments:
     post:
       tags: [ledger]
@@ -4695,6 +4764,9 @@ components:
         - DELIVERY_PHOTO_INVALID
         - CASH_COLLECTION_NOT_AVAILABLE
         - ORDER_CANCEL_NOT_ALLOWED
+        - LEDGER_OPENING_EXISTS
+        - LEDGER_PAIR_NOT_FOUND
+        - LEDGER_ALREADY_REVERSED
         - INTERNAL_ERROR
     PhoneE164:
       type: string
@@ -6227,6 +6299,7 @@ components:
               note: { type: [string, 'null'] }
     Balance:
       type: object
+      required: [counterpartyId, counterpartyName, connectionStatus, currency, balance, overdue, dueNext7Days]
       properties:
         counterpartyId: { type: string, format: uuid }
         counterpartyName: { type: string }
@@ -6235,6 +6308,65 @@ components:
         balance: { $ref: '#/components/schemas/Decimal' }
         overdue: { $ref: '#/components/schemas/Decimal' }
         dueNext7Days: { $ref: '#/components/schemas/Decimal' }
+    LedgerEntryType:
+      type: string
+      enum: [order_delivered, payment, adjustment, reversal, opening_balance]
+    LedgerEntry:
+      type: object
+      description: F5.6a cari kaydı (yalnız eklenir). `debit` ve `credit`'ten tam olarak biri > 0.
+      required: [id, counterpartyId, currency, type, debit, credit, orderId, paymentId, reversesEntryId, dueDate, note, postedAt]
+      properties:
+        id: { type: string, format: uuid }
+        counterpartyId: { type: string, format: uuid }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        type: { $ref: '#/components/schemas/LedgerEntryType' }
+        debit: { $ref: '#/components/schemas/Decimal' }
+        credit: { $ref: '#/components/schemas/Decimal' }
+        orderId: { type: [string, 'null'], format: uuid }
+        paymentId: { type: [string, 'null'], format: uuid }
+        reversesEntryId: { type: [string, 'null'], format: uuid }
+        dueDate: { type: [string, 'null'], format: date }
+        note: { type: [string, 'null'], description: Gerekçe (açılış, düzeltme, ters kayıt) }
+        postedAt: { type: string, format: date-time }
+    LedgerEntryRow:
+      allOf:
+        - $ref: '#/components/schemas/LedgerEntry'
+        - type: object
+          required: [runningBalance]
+          properties:
+            runningBalance: { $ref: '#/components/schemas/Decimal' }
+    LedgerEntryPage:
+      type: object
+      required: [counterpartyId, openingCarry, items, nextCursor]
+      properties:
+        counterpartyId: { type: string, format: uuid }
+        openingCarry:
+          type: array
+          description: '`from`''dan önceki toplam (para birimi başına; `from` yoksa boş)'
+          items: { $ref: '#/components/schemas/Money' }
+        items: { type: array, items: { $ref: '#/components/schemas/LedgerEntryRow' } }
+        nextCursor: { type: [string, 'null'] }
+    LedgerOpeningBalanceInput:
+      type: object
+      additionalProperties: false
+      required: [buyerId, currency, side, amount, note]
+      properties:
+        buyerId: { type: string, format: uuid }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        side: { type: string, enum: [debit, credit] }
+        amount: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: '> 0, en çok 999999999999.99' }
+        dueDate: { type: [string, 'null'], format: date }
+        note: { type: string, minLength: 1, maxLength: 500 }
+    LedgerAdjustmentInput:
+      type: object
+      additionalProperties: false
+      required: [buyerId, currency, side, amount, note]
+      properties:
+        buyerId: { type: string, format: uuid }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        side: { type: string, enum: [debit, credit] }
+        amount: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: '> 0, en çok 999999999999.99' }
+        note: { type: string, minLength: 1, maxLength: 500 }
     DocumentRef:
       type: object
       required: [id, status, downloadUrl]

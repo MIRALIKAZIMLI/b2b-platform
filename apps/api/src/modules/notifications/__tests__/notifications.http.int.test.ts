@@ -221,6 +221,7 @@ describe('F1.11 bildirim uç noktaları (entegrasyon)', () => {
       delivery_failed: true,
       delivery_unassigned: true,
       delivery_cancelled: true,
+      ledger_entry_posted: true,
     });
     expect(unknown.status).toBe(422);
     const stored = await withUserTx({ userId: a.id }, (tx) => repo.pushEnabled(tx, 'test'));

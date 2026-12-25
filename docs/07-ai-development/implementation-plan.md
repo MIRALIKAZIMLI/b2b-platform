@@ -593,6 +593,8 @@ Onayımı bekle.
 - **Dosyalar:** `m/ledger/*` (`ledger_entries`), `LedgerService.post(entry, tx)` (yalnızca ekleme), `/api/v1/ledger/balances`, `/api/v1/ledger/entries`, cari ekranları (toptancı web, perakendeci mobil + web).
 - **Kabul:** US-050 AC2–AC4; `order_delivered` için kısmi unique; AC1 F5.3'te teslim akışıyla doğrulanır.
 - **Test:** Entegrasyon + izolasyon.
+- **Bölündü:** F5.6a API (kart [docs/tasks/F5.6a.md](../tasks/F5.6a.md); migration 0058; S5 = A açılış bakiyesi, S6 = A `ledger.adjust`, K1 = A, K2 = A) → F5.6b web cari → F5.6c mobil "Borcum".
+- **Durum:** 🔄 F5.6a PR açık.
 
 ### F5.3 — Teslim onayı, itiraz, otomatik onay
 
@@ -614,7 +616,7 @@ Onayımı bekle.
 - **Dosyalar:** `manual-carrier` akışı; depo ekranında firma ve takip no.
 - **Kabul:** US-049 AC1–AC2.
 - **Test:** Entegrasyon.
-- **Durum:** 🔄 PR açık (kart [docs/tasks/F5.5.md](../tasks/F5.5.md); migration 0057; K1 = A, K2 = A).
+- **Durum:** ✅ #127 (kart [docs/tasks/F5.5.md](../tasks/F5.5.md); migration 0057; K1 = A, K2 = A).
 
 ### F5.7 — Tahsilat ve kargocu nakdi
 

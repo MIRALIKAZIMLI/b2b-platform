@@ -149,6 +149,11 @@ const PERMISSION_NAMES: Readonly<Record<PermissionCode, ErrorMessageText>> = {
     ru: 'Экспорт взаиморасчётов',
     tr: 'Cariyi dışa aktarmak',
   },
+  'ledger.adjust': {
+    az: 'Açılış qalığı və cari hesab düzəlişi daxil etmək',
+    ru: 'Вводить начальный остаток и корректировки взаиморасчётов',
+    tr: 'Açılış bakiyesi ve cari düzeltmesi girmek',
+  },
 };
 
 const MODULE_NAMES: Readonly<Record<string, ErrorMessageText>> = {

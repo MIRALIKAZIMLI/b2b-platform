@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-25 (F5.5 manuel dış kargo).
+Son güncelleme: 2026-12-25 (F5.6a cari çekirdeği).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -51,17 +51,20 @@ Son güncelleme: 2026-12-25 (F5.5 manuel dış kargo).
 | F4.9 | #121 | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
 
 | F5.1a | #122 | `deliveries` (0055) + `DeliveryStateMachine`; kargocu atama/yeniden atama (`ready_to_ship`), yola çıktım (stok `ship` → teslimat `in_transit` → sipariş `shipped`); `/deliveries`, `/mine`, `/couriers` |
-| F5.1b | #123 | toptancı web: kargocu atama penceresi (`canAssignCourier`), sipariş detayında kargocu kartı (iki taraf), `/seller/deliveries` listesi (`delivery.view`); API/migration yok |
-| F5.1c | #124 | kargocu mobil: `/deliveries` "Bugün" (menü `my_deliveries`, `delivery.update_own`, yalnız mobil), Yola çıktım onayı (çift dokunuş tek istek; 409/404 eşlemesi), tel/harita bağlantısı (`courierLinks`), push: `delivery_assigned` → Bugün, `order_*` → `/orders/[id]`; sipariş detayında kargocu satırı; API yok |
+| F5.1b | #123 | toptancı web: kargocu atama penceresi, sipariş detayında kargocu kartı, `/seller/deliveries` |
+| F5.1c | #124 | kargocu mobil "Bugün" (`delivery.update_own`, yalnız mobil), Yola çıktım, tel/harita, push yönlendirmesi |
 | F5.2a | #125 | `delivery_proofs` + `delivery_attempts` (0056); `POST /deliveries/{id}/delivered` (Idempotency-Key; foto/konum/çevrimdışı an; sipariş `delivered_pending_confirmation`, `auto_confirm_at`), `/failed` (deneme, durum değişmez); satıcı iptali `ready_to_ship` (release) ve denemeli `shipped` (stok `return`) teslimatı da `cancelled` yapar (ADR-0025 port) |
 | F5.2b | #126 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `requireDeliveryPhoto`; `/failed` isteğe bağlı Idempotency-Key |
-| F5.5 | 🔄 | dış kargo (0057): `manual_carrier` firma + takip no → teslimat `in_transit` → stok `ship` (sipariş `preparing`) → `shipped`; `POST /deliveries/{id}/carrier-delivered` (toptancı, `seller_delivered` kanıtı, sunucu zamanı); dış kargo iptali denemesiz (K2 = A); firma/takip no iki tarafa (K1 = A) |
+| F5.5 | #127 | dış kargo (0057): `manual_carrier` firma + takip no → `in_transit` → stok `ship` → `shipped`; `/deliveries/{id}/carrier-delivered` (sunucu zamanı); iptal denemesiz |
+| F5.6a | 🔄 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances` (FIFO `overdue`, `dueNext7Days`), `/ledger/entries` (devir, yürüyen bakiye), açılış + düzeltme (`ledger.adjust`) |
 
-Son migration `0057`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
+Son migration `0058`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
 
-**F5.1a sözleşmeleri:** kilit sırası sipariş → teslimat; teslimat durumu sipariş durumuyla aynı işlemde (`OrdersService.markReadyToShipTx/shipStockTx/markShippedTx`; `delivery → orders`, `delivery → inventory` yok). Uygun kargocu = satıcının aktif üyesi + rolünde `delivery.update_own` (DEFINER `delivery_courier_user`). `orders` `deliveries`'i yalnız `orders/delivery-read.ts`'te salt-okunur SQL ile okur (c4 §3 madde 8). Salt-okunur abonelik teslimatı engellemez.
+**F5.1a sözleşmeleri:** kilit sırası sipariş → teslimat; teslimat ve sipariş durumu aynı işlemde (`OrdersService.*Tx`; `delivery → inventory` yok). Uygun kargocu = aktif üye + `delivery.update_own` (DEFINER `delivery_courier_user`). `orders` `deliveries`'i yalnız `orders/delivery-read.ts`'te okur. Salt-okunur abonelik teslimatı engellemez.
 
 **F5.2a sözleşmeleri:** teslimat iptali yalnız `OrdersService.cancel` içinden `ORDER_DELIVERY_CANCEL_PORT` ile (sıra: stok `release`/`return` → teslimat `cancelled` → sipariş). Teslim sırası: kanıt → teslimat `delivered_pending` → sipariş (`OrdersService.markDeliveredPendingTx`). Ayar ve dosya okuyan servisler (`SettingsService.get`, `FilesService.readyFile`/`objectReadUrl`) kendi bağlantısını açar: `withTenantTx` içinde çağrılmaz (test havuzunda kilitlenir), işlemden önce/sonra okunur. Ham konum log/outbox/audit'e girmez; mesafe ve uyuşmazlık yalnız satıcı bakışında. Teslim fotoğrafı alıcıya DEFINER `delivery_proof_file_ref` ile.
+
+**F5.6a cari:** yazım yalnız `LedgerService.postTx` (satıcı bağlamı + `created_by`; `order_delivered`/`payment` bekçide F5.3a/F5.7a'ya kadar 23514); `app_user` UPDATE yetkisi yok → `FOR UPDATE` yok, yarış benzersiz dizinle. Karşı taraf adı/saat dilimi DEFINER `ledger_counterparties`; temsilci = çiftin son bağlantısındaki `sales_rep`.
 
 **F5.2b kuyruk** (`mobile/.../deliveries/offline-queue.ts`): dokunuş önce diske, sonra gönderim; anahtar + an bir kez; foto `fileId` kayıtta; çıkışta silinir.
 
@@ -86,7 +89,7 @@ Son migration `0057`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks
 ## 6. Açık riskler ve borçlar
 
 - **Çeviriler (az/ru/tr) onay bekliyor** (F2.17, F3.5–F4.4a metinleri); gerçek cihaz push F6 (EAS); mobil ekranlar Expo Go'da elle denenmedi (mobil E2E elle kontrol listesi).
-- `archive.point_1` metni seed'de `DO NOTHING` (var olan veritabanında elle güncellenir); F5'te cari tabloları `business_has_history`'e eklenecek.
+- `archive.point_1` metni seed'de `DO NOTHING` (var olan veritabanında elle güncellenir).
 - Zip bombası denetimi bildirilen boyuta güveniyor; xlsx yükseltmede `xlsx-reader.test.ts` koşulmalı; Next.js sürüm yükseltmesi ayrı adım; `require_admin_2fa` plan/işletmede kapatılabiliyor (uyarı).
 
 Kayıt: `CHANGELOG.md`. Sıra ve bağımlılıklar: faz spesifikasyonları (`docs/tasks/F1-…` – `F4-faz-spesifikasyonu.md`).

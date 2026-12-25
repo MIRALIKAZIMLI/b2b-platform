@@ -354,6 +354,21 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, ErrorMessageText>> = {
     ru: 'Заказ в пути можно отменить только после отметки «Не удалось доставить».',
     tr: 'Yoldaki sipariş yalnız "Teslim edilemedi" kaydından sonra iptal edilebilir.',
   },
+  LEDGER_OPENING_EXISTS: {
+    az: 'Bu müştəri və valyuta üçün açılış qalığı artıq daxil edilib. Dəyişiklik üçün düzəliş qeydi əlavə edin.',
+    ru: 'Начальный остаток для этого клиента и валюты уже введён. Для изменения добавьте корректировку.',
+    tr: 'Bu müşteri ve para birimi için açılış bakiyesi zaten girildi. Değiştirmek için düzeltme kaydı ekleyin.',
+  },
+  LEDGER_PAIR_NOT_FOUND: {
+    az: 'Bu işletmə ilə əlaqəniz olmayıb, ona görə cari hesab yoxdur.',
+    ru: 'У вас не было связи с этим предприятием, поэтому расчётного счёта нет.',
+    tr: 'Bu işletmeyle hiç bağlantınız olmadı, bu yüzden cari hesap yok.',
+  },
+  LEDGER_ALREADY_REVERSED: {
+    az: 'Bu qeyd artıq ləğv edilib.',
+    ru: 'Эта запись уже сторнирована.',
+    tr: 'Bu kayıt zaten ters kayıtla geri alındı.',
+  },
   INTERNAL_ERROR: {
     az: 'Gözlənilməz xəta baş verdi. Bir az sonra yenidən cəhd edin.',
     ru: 'Произошла непредвиденная ошибка. Повторите попытку позже.',

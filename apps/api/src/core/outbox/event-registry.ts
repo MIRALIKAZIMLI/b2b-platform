@@ -22,7 +22,9 @@ export const OUTBOX_QUEUE_NAMES = [
 export type OutboxQueueName = (typeof OUTBOX_QUEUE_NAMES)[number];
 
 /** Serbest metin olmayan alan türleri. Kod alanı, seçenek listesiyle (`['a', 'b']`) tanımlanır. */
-export const PAYLOAD_FIELD_KINDS = ['id', 'integer', 'number'] as const;
+// F5.6a: `decimal` para tutarı metni (openapi `Decimal`, en çok 2 ondalık; `number` değil, R65) ve
+// `currency` ISO 4217 kodu (K2 bildirimi). İkisi de kod/sayıdır (ADR-0010 §3).
+export const PAYLOAD_FIELD_KINDS = ['id', 'integer', 'number', 'decimal', 'currency'] as const;
 type ScalarKind = (typeof PAYLOAD_FIELD_KINDS)[number];
 export type PayloadFieldKind = ScalarKind | readonly [string, ...string[]];
 
@@ -136,6 +138,21 @@ export const OUTBOX_EVENTS = {
   },
   // F5.2a (US-047 AC4, V13): teslim edilemedi; toptancının `orders.approve` yetkilileri + atayan
   // (`delivery_failed_recipients`). Neden ve konum yüke girmez (🔒 R61).
+  // F5.6a (K2 = A): toptancı açılış bakiyesi ya da düzeltme girdi; perakendecinin her aktif admini
+  // için bir olay (`ledger_buyer_admins`). Gerekçe yüke girmez (serbest metin, §3).
+  'ledger.entry_posted': {
+    queue: 'notifications',
+    fields: {
+      entryId: 'id',
+      sellerId: 'id',
+      buyerId: 'id',
+      userId: 'id',
+      kind: ['opening_balance', 'adjustment'],
+      side: ['debit', 'credit'],
+      amount: 'decimal',
+      currency: 'currency',
+    },
+  },
   'delivery.failed': {
     queue: 'notifications',
     fields: { deliveryId: 'id', orderId: 'id', sellerId: 'id', userId: 'id' },
@@ -258,9 +275,11 @@ type FieldValue<K> = K extends 'id'
   ? string
   : K extends 'integer' | 'number'
     ? number
-    : K extends readonly string[]
-      ? K[number]
-      : never;
+    : K extends 'decimal' | 'currency'
+      ? string
+      : K extends readonly string[]
+        ? K[number]
+        : never;
 
 type FieldsOf<T extends OutboxEventType> = (typeof OUTBOX_EVENTS)[T]['fields'];
 
@@ -277,6 +296,10 @@ function fieldSchema(kind: PayloadFieldKind): z.ZodType {
       return z.number().int();
     case 'number':
       return z.number();
+    case 'decimal':
+      return z.string().regex(/^\d{1,12}(\.\d{1,2})?$/);
+    case 'currency':
+      return z.string().regex(/^[A-Z]{3}$/);
   }
 }
 

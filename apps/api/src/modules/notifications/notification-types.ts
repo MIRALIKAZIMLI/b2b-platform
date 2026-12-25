@@ -34,6 +34,7 @@ export const NOTIFICATION_TYPES = [
   'delivery_failed',
   'delivery_unassigned',
   'delivery_cancelled',
+  'ledger_entry_posted',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -168,6 +169,16 @@ const deliveryAssignedPayload = z.object({
   orderId: z.uuid(),
   sellerId: z.uuid(),
   userId: z.uuid(),
+});
+const ledgerEntryPostedPayload = z.object({
+  entryId: z.uuid(),
+  sellerId: z.uuid(),
+  buyerId: z.uuid(),
+  userId: z.uuid(),
+  kind: z.enum(['opening_balance', 'adjustment']),
+  side: z.enum(['debit', 'credit']),
+  amount: z.string(),
+  currency: z.string(),
 });
 const orderDeliveredPendingPayload = orderSubmittedPayload.extend({
   hours: z.number().int().positive(),
@@ -480,6 +491,23 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
   ['delivery.unassigned', deliveryIntent('delivery_unassigned')],
   // F5.2a (S2 = B): sipariş iptal edilince kargocuya (gerekçe bildirime girmez).
   ['delivery.cancelled', deliveryIntent('delivery_cancelled')],
+  [
+    // F5.6a (K2 = A): perakendecinin adminlerine; konu cari kaydı. Tutar ve para birimi kod/sayı;
+    // gerekçe bildirime girmez (cari ekranında görünür).
+    'ledger.entry_posted',
+    (payload: unknown): NotificationIntent[] => {
+      const event = ledgerEntryPostedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'ledger_entry_posted',
+          subjectId: event.entryId,
+          params: { amount: event.amount, currency: event.currency },
+        },
+      ];
+    },
+  ],
   [
     // F4.2a (US-041 AC1, US-054): şube onaylayıcısına; konu şube kimliği (uygulama o şubenin
     // sepetini açar). Tutar ve gönderen adı bildirime girmez.

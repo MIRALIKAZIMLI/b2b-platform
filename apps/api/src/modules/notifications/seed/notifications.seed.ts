@@ -468,6 +468,21 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Toptancı bu teslimatın siparişini iptal etti. Malı depoya geri getirin.',
     },
   },
+  // F5.6a (K2 = A): açılış bakiyesi ya da düzeltme. Gerekçe bildirimde yok; cari ekranında.
+  ledger_entry_posted: {
+    az: {
+      title: 'Cari hesabda yeni qeyd',
+      body: 'Topdançı cari hesabınıza {amount} {currency} məbləğində qeyd (açılış qalığı və ya düzəliş) əlavə etdi. Səbəbi cari hesab ekranındadır.',
+    },
+    ru: {
+      title: 'Новая запись во взаиморасчётах',
+      body: 'Поставщик добавил запись на {amount} {currency} (начальный остаток или корректировка). Причина указана на экране взаиморасчётов.',
+    },
+    tr: {
+      title: 'Cari hesapta yeni kayıt',
+      body: 'Toptancı cari hesabınıza {amount} {currency} tutarında bir kayıt (açılış bakiyesi ya da düzeltme) ekledi. Gerekçesi cari ekranında.',
+    },
+  },
 };
 
 export interface NotificationsSeedResult {

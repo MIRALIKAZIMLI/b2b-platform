@@ -1172,8 +1172,19 @@ F5.2a (`0056_delivery_proofs.sql`): `id` PK; `kind` CHECK dört değer (F5.2a ya
 | due_date | date | null | Teslim + vade |
 | posted_at | timestamptz | | |
 | created_by | uuid | null | |
+| note | text | null | F5.6a: gerekçe (1–500 karakter, kırpılmış) |
 
 Kısıt: `(debit > 0) <> (credit > 0)` (tam olarak biri). Benzersiz: `(order_id) WHERE type = 'order_delivered'`. İndeks: `(seller_id, buyer_id, currency_code, posted_at)`. Bakiye saklanmaz; sorguyla hesaplanır.
+
+**F5.6a (`0058_ledger.sql`; US-050, ADR-0020, R63–R65, R68; kararlar S5 = A, S6 = A, K1 = A, K2 = A).** Ek kolonlar: `id` (PK, UUIDv7), `note`, `created_at`. FK `seller_id`, `buyer_id` → `businesses`; `reverses_entry_id` → `ledger_entries(id)`; `order_id` → `orders(id)`. CHECK: tür listesi, `currency_code ~ '^[A-Z]{3}$'`, `seller_id <> buyer_id`, `debit >= 0`, `credit >= 0`, tam olarak biri > 0, `note` boş ya da 1–500 ve kırpılmış, `reversal` ⇔ `reverses_entry_id` dolu. Benzersiz ek: `ledger_entries_opening_uq (seller_id, buyer_id, currency_code) WHERE type = 'opening_balance'` (çift + para birimi başına tek açılış), `ledger_entries_reverses_uq (reverses_entry_id)` (bir kayıt en çok bir kez ters çevrilir). `due_date`: açılışta isteğe bağlı (K1 = A); boş borç kayıt günü (satıcının saat diliminde) vadeli sayılır.
+
+`rls:P`, ENABLE + FORCE; `ledger_entries_party_select` (taraf), `ledger_entries_seller_insert` (`seller_id = app.business_id`), `ledger_entries_platform_select`, `ledger_entries_definer_select` (migrator). `app_user`: **yalnız SELECT, INSERT**; UPDATE/DELETE izni yok (ADR-0020, US-050 AC4, NFR-68). Platform yazamaz (§1.1 listesi).
+
+Bekçiler (ikinci savunma; birinci `LedgerService`): `ledger_entries_guard` (BEFORE INSERT): bağlam satıcı (`seller_id = app.business_id`, platform değil), `created_by = app.user_id`; çiftin en az bir `connections` kaydı var (iptal dahil; `connections` çift başına tekil olmadığından bileşik FK yok); `opening_balance` / `adjustment` / `reversal` gerekçeli; `reversal` → hedef aynı çift ve para birimi, hedef `reversal` değil, borç↔alacak yer değiştirmiş ve tutar eşit; `order_delivered` ve `payment` bu adımda `23514` (F5.3a / F5.7a açar). `ledger_entries_immutable` (BEFORE UPDATE OR DELETE): her zaman `42501` (yetkili rol için de).
+
+`business_has_history` ve `dormant_eligible` `ledger_entries`'i (alıcı) sayar; `business_purge_rows` cari satırını silmez (geçmişi olan işletme kalıcı silinmez, arşivlenir; R40, R64).
+
+DEFINER `ledger_counterparties(p_ids uuid[])` (yalnız işletme bağlamı): çağıranla karşı taraf arasında en az bir bağlantı kaydı varsa karşı tarafın `legal_name`'i, satıcının `timezone`'u ve çiftin **son** bağlantısının (`started_at` en yeni) `status`, `payment_term_days`, `sales_rep_membership_id`'si (alıcı satıcının `businesses` satırını RLS ile göremez). `connection_counterpart_admins` K2 bildirim alıcıları için kullanılır.
 
 #### `payments` (P)
 
