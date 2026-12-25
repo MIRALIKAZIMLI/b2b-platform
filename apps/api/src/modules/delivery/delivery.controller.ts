@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   Inject,
   Param,
@@ -12,6 +13,8 @@ import {
 } from '@nestjs/common';
 import {
   courierDeliveryListQuerySchema,
+  deliveryDeliveredSchema,
+  deliveryFailedSchema,
   type CourierDeliveryListView,
   type CourierListView,
   deliveryAssignSchema,
@@ -26,6 +29,8 @@ import { CurrentTenant, type TenantContext } from '../../core/tenant-context';
 import { DeliveryService } from './delivery.service';
 
 const idSchema = z.uuid();
+// openapi `IdempotencyKey` (16–64); "Teslim ettim"de zorunlu (çevrimdışı kuyruk tekrar gönderir).
+const idempotencyKeySchema = z.string().min(16).max(64);
 
 /** Yanıt durum kodunu ayarlayan en küçük arayüz (Fastify reply). */
 interface StatusReply {
@@ -101,5 +106,41 @@ export class DeliveriesController {
     @Param('id') id: string,
   ): Promise<DeliveryView> {
     return await this.deliveries.depart(tenant, idSchema.parse(id));
+  }
+
+  /** US-047 AC1–AC3: "Teslim ettim" (kanıt; sipariş onay bekler). `Idempotency-Key` zorunlu. */
+  @Post(':id/delivered')
+  @HttpCode(200)
+  @RequirePermission('delivery.update_own')
+  async delivered(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body() body: unknown,
+  ): Promise<DeliveryView> {
+    z.object({ 'Idempotency-Key': idempotencyKeySchema }).parse({
+      'Idempotency-Key': idempotencyKey,
+    });
+    return await this.deliveries.delivered(
+      tenant,
+      idSchema.parse(id),
+      deliveryDeliveredSchema.parse(body ?? {}),
+    );
+  }
+
+  /** US-047 AC4: "Teslim edilemedi" (deneme kaydı; sipariş `shipped` kalır). */
+  @Post(':id/failed')
+  @HttpCode(200)
+  @RequirePermission('delivery.update_own')
+  async failed(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<DeliveryView> {
+    return await this.deliveries.failed(
+      tenant,
+      idSchema.parse(id),
+      deliveryFailedSchema.parse(body),
+    );
   }
 }

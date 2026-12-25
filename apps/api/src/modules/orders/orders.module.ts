@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { OutboxModule } from '../../core/outbox';
 import { BillingModule } from '../billing';
 import { BusinessesModule } from '../businesses';
+import { FilesModule } from '../files';
 import { InventoryModule } from '../inventory';
 import { OrdersConnectionCancelledHandler } from './connection-cancelled.handler';
 import { OrderViewsRepository } from './order-views.repository';
@@ -17,7 +18,7 @@ import { OrdersService } from './orders.service';
  * kaynağı (`OrderViewsService.reorderSourceTx`, çağıran `cart`).
  */
 @Module({
-  imports: [OutboxModule, BillingModule, BusinessesModule, InventoryModule],
+  imports: [OutboxModule, BillingModule, BusinessesModule, InventoryModule, FilesModule],
   controllers: [OrdersController],
   providers: [
     OrdersRepository,

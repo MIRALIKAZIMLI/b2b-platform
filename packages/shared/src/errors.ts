@@ -74,6 +74,11 @@ export const ERROR_CODES = [
   // F5.1a (V2, S7 = A): atanan üye toptancının aktif kargocusu değil; dış kargo F5.5'e kadar kapalı.
   'COURIER_NOT_ELIGIBLE',
   'DELIVERY_PROVIDER_NOT_AVAILABLE',
+  // F5.2a: teslim ettim / iptal yolları.
+  'DELIVERY_TIMESTAMP_IN_FUTURE',
+  'DELIVERY_PHOTO_INVALID',
+  'CASH_COLLECTION_NOT_AVAILABLE',
+  'ORDER_CANCEL_NOT_ALLOWED',
   'INTERNAL_ERROR',
 ] as const;
 

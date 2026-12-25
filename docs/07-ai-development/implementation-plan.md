@@ -576,7 +576,7 @@ Onayımı bekle.
 - **Kabul:** US-046 AC1–AC4.
 - **Test:** Entegrasyon + izolasyon.
 - **Bölündü:** F5.1a API (kart [docs/tasks/F5.1a.md](../tasks/F5.1a.md); migration 0055; faz spesifikasyonu [docs/tasks/F5-faz-spesifikasyonu.md](../tasks/F5-faz-spesifikasyonu.md)) → F5.1b toptancı web → F5.1c kargocu mobil.
-- **Durum:** F5.1a ✅ #122; F5.1b ✅ #123; F5.1c 🔄 PR açık (kargocu mobil, API değişikliği yok).
+- **Durum:** F5.1a ✅ #122; F5.1b ✅ #123; F5.1c ✅ #124.
 
 ### F5.2 — "Teslim ettim"
 
@@ -584,6 +584,8 @@ Onayımı bekle.
 - **Dosyalar:** `delivery_proofs`, `/deliveries/{id}/delivered`, `/failed`, mesafe hesabı (haversine), mobil teslim ekranı (kamera, konum), çevrimdışı yeniden deneme kuyruğu (yalnızca bu uç).
 - **Kabul:** US-047 AC1–AC4; `deliveredAt` 24 saatten eskiyse `DELIVERY_TIMESTAMP_TOO_OLD`.
 - **Test:** Birim (mesafe) + entegrasyon.
+- **Bölündü:** F5.2a API (kart [docs/tasks/F5.2a.md](../tasks/F5.2a.md); migration 0056; S2 = B yoldaki siparişin iptali, [ADR-0025](../04-decisions/adr-0025-order-delivery-cancel-port.md)) → F5.2b mobil teslim ekranı + çevrimdışı kuyruk.
+- **Durum:** F5.2a 🔄 PR açık.
 
 ### F5.6 — Cari: borç ve bakiyeler
 

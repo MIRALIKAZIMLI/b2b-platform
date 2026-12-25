@@ -28,6 +28,10 @@ import type { TenantContext } from '../../core/tenant-context';
 import { PlanService } from '../billing';
 import { SellerSetupRepository } from '../businesses';
 import { StockService } from '../inventory';
+import {
+  ORDER_DELIVERY_CANCEL_PORT,
+  type OrderDeliveryCancelPort,
+} from './order-delivery-cancel.port';
 import { OrderStateMachine } from './order.state-machine';
 import type { CreatedOrder, OrderCreationContext, OrderDraft } from './order-draft';
 import { orderSide } from './order-scope';
@@ -56,6 +60,7 @@ export class OrdersService {
     @Inject(StockService) private readonly stock: StockService,
     @Inject(SellerSetupRepository) private readonly sellerSetup: SellerSetupRepository,
     @Inject(PlanService) private readonly plans: PlanService,
+    @Inject(ORDER_DELIVERY_CANCEL_PORT) private readonly deliveries: OrderDeliveryCancelPort,
   ) {}
 
   async createFromCartTx(
@@ -333,12 +338,28 @@ export class OrdersService {
         throw new DomainError('NOT_FOUND');
       }
       OrderStateMachine.assertTransition(order.status, 'cancelled', side);
+      // F5.2a (S2 = B, ADR-0025): kargocu atanmış / yoldaki siparişin teslimatı aynı işlemde iptal.
+      const delivery =
+        side === 'seller' && (order.status === 'ready_to_ship' || order.status === 'shipped')
+          ? await this.deliveries.lockForCancelTx(tx, { sellerId: order.sellerId, orderId })
+          : undefined;
+      if (order.status === 'shipped' && (delivery === undefined || delivery.attemptCount === 0)) {
+        throw new DomainError('ORDER_CANCEL_NOT_ALLOWED');
+      }
       if (side === 'seller') {
-        // Güncellemeden önce: hareket bekçisi `release`'i yalnız approved/preparing siparişte kabul eder.
-        await this.stock.releaseTx(tx, {
+        // Güncellemeden önce: hareket bekçisi `release`'i yalnız approved/preparing/ready_to_ship,
+        // `return`'ü yalnız teslim edilemeyen `shipped` siparişte kabul eder (E5).
+        const input = { sellerId: order.sellerId, orderId, userId: tenant.userId, now };
+        if (order.status === 'shipped') {
+          await this.stock.returnTx(tx, input);
+        } else {
+          await this.stock.releaseTx(tx, input);
+        }
+      }
+      if (delivery !== undefined) {
+        await this.deliveries.cancelTx(tx, {
           sellerId: order.sellerId,
-          orderId,
-          userId: tenant.userId,
+          deliveryId: delivery.deliveryId,
           now,
         });
       }
@@ -366,6 +387,21 @@ export class OrdersService {
             buyerId: order.buyerId,
             userId,
             by: side,
+          },
+        });
+      }
+      // F5.2a: kargocuya ayrı bildirim (konu teslimat; gerekçe bildirime girmez).
+      if (delivery?.courierUserId != null) {
+        await this.outbox.write(tx, {
+          type: 'delivery.cancelled',
+          aggregateType: 'delivery',
+          aggregateId: delivery.deliveryId,
+          businessIds: [order.sellerId],
+          payload: {
+            deliveryId: delivery.deliveryId,
+            orderId,
+            sellerId: order.sellerId,
+            userId: delivery.courierUserId,
           },
         });
       }
@@ -435,6 +471,36 @@ export class OrdersService {
     }
   }
 
+  /**
+   * F5.2a "Teslim ettim" (US-047 AC1; E6): `shipped → delivered_pending_confirmation`, geçmiş
+   * (kargocu adına), `order.delivered_pending` olayı (şubenin `cart.approve` onaylayıcıları, kapsam
+   * dahil). Çağıran kanıtı ve teslimatı önce yazar (`orders_guard` teslimatı oradan denetler).
+   */
+  async markDeliveredPendingTx(
+    tx: Tx,
+    order: DecisionOrderRow,
+    input: { readonly userId: string; readonly now: Date; readonly autoConfirmHours: number },
+  ): Promise<void> {
+    OrderStateMachine.assertTransition(order.status, 'delivered_pending_confirmation', 'seller');
+    await this.repository.updateStatusTx(tx, order.id, 'delivered_pending_confirmation', input.now);
+    await this.transitionTx(tx, order, 'delivered_pending_confirmation', input.userId, input.now);
+    for (const recipient of await this.repository.confirmRecipientsTx(tx, order.id)) {
+      await this.outbox.write(tx, {
+        type: 'order.delivered_pending',
+        aggregateType: 'order',
+        aggregateId: order.id,
+        businessIds: [order.sellerId, order.buyerId],
+        payload: {
+          orderId: order.id,
+          sellerId: order.sellerId,
+          buyerId: order.buyerId,
+          userId: recipient,
+          hours: input.autoConfirmHours,
+        },
+      });
+    }
+  }
+
   private async lockedOrderTx(
     tx: Tx,
     sellerId: string,
@@ -448,7 +514,13 @@ export class OrdersService {
   private async transitionTx(
     tx: Tx,
     order: DecisionOrderRow,
-    to: 'approved' | 'rejected' | 'preparing' | 'ready_to_ship' | 'shipped',
+    to:
+      | 'approved'
+      | 'rejected'
+      | 'preparing'
+      | 'ready_to_ship'
+      | 'shipped'
+      | 'delivered_pending_confirmation',
     userId: string,
     now: Date,
   ): Promise<void> {

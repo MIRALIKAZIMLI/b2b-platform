@@ -4,6 +4,9 @@
 // `OrdersService` üzerinden (c4: `delivery → orders`, `delivery → inventory` yok). Salt-okunur
 // abonelik atamayı ve yola çıkışı engellemez (E3). Bağlantı iptali akışı kesmez (R68): bağlantı
 // durumuna bakılmaz. 🔒 Adres, telefon log / audit / outbox'a girmez.
+// F5.2a (US-047; SF-06; R60, R61; Mimar V5–V8, V13, E3–E6): "Teslim ettim" (kanıt, konum, zaman,
+// fotoğraf) ve "Teslim edilemedi" (deneme). 🔒 Konum ve fotoğraf kimliği log / audit / outbox'a
+// girmez; mesafe ve uyuşmazlık yalnız toptancı bakışında (V7).
 import { Inject, Injectable } from '@nestjs/common';
 import {
   COURIER_OPEN_DELIVERY_STATUSES,
@@ -12,6 +15,8 @@ import {
   type CourierDeliveryView,
   type CourierListView,
   type DeliveryAssign,
+  type DeliveryDelivered,
+  type DeliveryFailed,
   type DeliveryListQuery,
   type DeliveryListView,
   type DeliveryView,
@@ -23,6 +28,8 @@ import { DomainError } from '../../core/errors/domain-error';
 import { IdGenerator } from '../../core/id-generator';
 import { OutboxWriter } from '../../core/outbox';
 import type { TenantContext } from '../../core/tenant-context';
+import { SellerSetupRepository } from '../businesses';
+import { FilesService } from '../files';
 import {
   type DecisionOrderRow,
   type DeliveryOrderInfo,
@@ -30,8 +37,10 @@ import {
   OrderStateMachine,
   OrderViewsService,
 } from '../orders';
+import { SettingsService } from '../settings';
 import { DeliveryStateMachine } from './delivery.state-machine';
 import { DeliveryRepository, type DeliveryRow } from './delivery.repository';
+import { branchPoint, checkLocation } from './geo';
 import { deliveryProvider } from './providers';
 
 export interface AssignResult {
@@ -49,6 +58,9 @@ export class DeliveryService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(IdGenerator) private readonly ids: IdGenerator,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(SettingsService) private readonly settings: SettingsService,
+    @Inject(SellerSetupRepository) private readonly sellerSetup: SellerSetupRepository,
+    @Inject(FilesService) private readonly files: Pick<FilesService, 'readyFile'>,
   ) {}
 
   /**
@@ -87,6 +99,7 @@ export class DeliveryService {
           provider: provider.code,
           status: provider.initialStatus,
           courierMembershipId: body.courierMembershipId,
+          assignedBy: tenant.userId,
           now,
         });
         await this.orders.markReadyToShipTx(tx, order, tenant.userId, now);
@@ -108,7 +121,20 @@ export class DeliveryService {
       if (order.status !== 'ready_to_ship') throw new DomainError('INVALID_STATE_TRANSITION');
       const courierUserId = await this.eligibleCourierTx(tx, tenant, body.courierMembershipId);
       if (existing.courierMembershipId !== body.courierMembershipId) {
-        await this.repository.reassignTx(tx, existing.id, body.courierMembershipId, now);
+        // Müfettiş #122 N2: eski kargocu hâlâ uygunsa "teslimat başkasına verildi" bildirimi.
+        const previousUserId =
+          existing.courierMembershipId === null
+            ? null
+            : await this.repository.courierUserTx(
+                tx,
+                tenant.businessId,
+                existing.courierMembershipId,
+              );
+        await this.repository.reassignTx(tx, existing.id, {
+          courierMembershipId: body.courierMembershipId,
+          assignedBy: tenant.userId,
+          now,
+        });
         await this.audit.record(tx, {
           actor: { type: 'user', userId: tenant.userId },
           businessId: tenant.businessId,
@@ -120,6 +146,9 @@ export class DeliveryService {
           context,
         });
         await this.notifyAssignedTx(tx, order, existing.id, courierUserId);
+        if (previousUserId !== null) {
+          await this.notifyCourierTx(tx, 'delivery.unassigned', order, existing.id, previousUserId);
+        }
       }
       return { created: false, delivery: await this.viewTx(tx, tenant, existing.id) };
     });
@@ -147,6 +176,118 @@ export class DeliveryService {
       await this.orders.shipStockTx(tx, order, tenant.userId, now);
       await this.repository.departTx(tx, deliveryId, now);
       await this.orders.markShippedTx(tx, order, tenant.userId, now);
+      return await this.viewTx(tx, tenant, deliveryId);
+    });
+  }
+
+  /**
+   * `POST /deliveries/{id}/delivered` (US-047 AC1–AC3; SF-06; V5–V8). Yalnız kendi `in_transit`
+   * teslimatı (başkasınınki `404`, başka durum `409`). Sıra: `cashCollected` (F5.7a'ya kadar `422`,
+   * hiçbir şey yazılmaz) → kilitler → geçiş → zaman → fotoğraf → konum → kanıt → teslimat
+   * `delivered_pending` → sipariş `delivered_pending_confirmation` + geçmiş + bildirim. Aynı
+   * `Idempotency-Key` aynı yanıtı döner (interceptor); farklı anahtarla ikinci çağrı `409`.
+   */
+  async delivered(
+    tenant: TenantContext,
+    deliveryId: string,
+    body: DeliveryDelivered,
+  ): Promise<DeliveryView> {
+    if (body.cashCollected !== undefined) throw new DomainError('CASH_COLLECTION_NOT_AVAILABLE');
+    const now = this.clock.now();
+    // Ayarlar ve dosya denetimi kendi bağlantısıyla okunur: işlem açılmadan önce (iç içe işlem yok).
+    const deliveredAt = await this.reportedAt(tenant, body.deliveredAt, now);
+    if (body.photoFileId !== undefined) await this.assertPhotoFile(tenant, body.photoFileId);
+    const threshold = await this.settings.get(
+      'delivery.location_mismatch_meters',
+      tenant.businessId,
+    );
+    const autoHours = await this.settings.get('delivery.auto_confirm_hours', tenant.businessId);
+    return await withTenantTx(tenant, async (tx) => {
+      const { order, delivery } = await this.lockOwnTx(tx, tenant, deliveryId);
+      DeliveryStateMachine.assertTransition(delivery.status, 'delivered_pending', 'courier');
+      OrderStateMachine.assertTransition(order.status, 'delivered_pending_confirmation', 'seller');
+      const fileId = await this.photoTx(tx, tenant, body.photoFileId);
+
+      const info = (await this.orderViews.deliveryOrdersTx(tx, tenant.businessId, [order.id])).get(
+        order.id,
+      );
+      const courierPoint =
+        body.lat === undefined || body.lng === undefined ? null : { lat: body.lat, lng: body.lng };
+      const location = checkLocation(
+        courierPoint,
+        branchPoint(info?.geoLat ?? null, info?.geoLng ?? null),
+        threshold,
+      );
+      const autoConfirmAt = new Date(deliveredAt.getTime() + autoHours * 3_600_000);
+
+      await this.repository.insertProofTx(tx, {
+        id: this.ids.next(),
+        deliveryId,
+        sellerId: order.sellerId,
+        buyerId: order.buyerId,
+        fileId,
+        geoLat: courierPoint === null ? null : courierPoint.lat.toFixed(6),
+        geoLng: courierPoint === null ? null : courierPoint.lng.toFixed(6),
+        distanceM: location.distanceM,
+        userId: tenant.userId,
+        reportedAt: deliveredAt,
+        now,
+      });
+      await this.repository.markDeliveredTx(tx, deliveryId, {
+        deliveredAt,
+        autoConfirmAt,
+        locationMismatch: location.mismatch,
+        now,
+      });
+      await this.orders.markDeliveredPendingTx(tx, order, {
+        userId: tenant.userId,
+        now,
+        autoConfirmHours: autoHours,
+      });
+      return await this.viewTx(tx, tenant, deliveryId);
+    });
+  }
+
+  /**
+   * `POST /deliveries/{id}/failed` (US-047 AC4; V13). Yalnız kendi `in_transit` teslimatı; durum
+   * değişmez, deneme kaydı yazılır; toptancının `orders.approve` yetkilileri + atayana bildirim.
+   * Her çağrı ayrı denemedir (E4).
+   */
+  async failed(
+    tenant: TenantContext,
+    deliveryId: string,
+    body: DeliveryFailed,
+  ): Promise<DeliveryView> {
+    const now = this.clock.now();
+    return await withTenantTx(tenant, async (tx) => {
+      const { order, delivery } = await this.lockOwnTx(tx, tenant, deliveryId);
+      // Deneme yalnız yoldaki teslimatta (in_transit → in_transit); `assigned → in_transit` "yola
+      // çıktım" geçişidir, burada geçerli değildir.
+      if (delivery.status !== 'in_transit') {
+        throw new DomainError('INVALID_STATE_TRANSITION');
+      }
+      DeliveryStateMachine.assertTransition(delivery.status, 'in_transit', 'courier');
+      await this.repository.insertAttemptTx(tx, {
+        id: this.ids.next(),
+        deliveryId,
+        sellerId: order.sellerId,
+        buyerId: order.buyerId,
+        reason: body.reason,
+        note: body.note ?? null,
+        geoLat: body.lat === undefined ? null : body.lat.toFixed(6),
+        geoLng: body.lng === undefined ? null : body.lng.toFixed(6),
+        userId: tenant.userId,
+        now,
+      });
+      for (const userId of await this.repository.failedRecipientsTx(tx, deliveryId)) {
+        await this.outbox.write(tx, {
+          type: 'delivery.failed',
+          aggregateType: 'delivery',
+          aggregateId: deliveryId,
+          businessIds: [order.sellerId],
+          payload: { deliveryId, orderId: order.id, sellerId: order.sellerId, userId },
+        });
+      }
       return await this.viewTx(tx, tenant, deliveryId);
     });
   }
@@ -218,6 +359,86 @@ export class DeliveryService {
     }));
   }
 
+  /**
+   * Kargocu uçlarının ortak girişi: yalnız kendi teslimatı (başkasınınki ve başka işletmeninki
+   * `404`), kilit sırası sipariş → teslimat; kilitten sonra kargocu yeniden denetlenir (eşzamanlı
+   * yeniden atama).
+   */
+  private async lockOwnTx(
+    tx: Tx,
+    tenant: TenantContext,
+    deliveryId: string,
+  ): Promise<{ order: DecisionOrderRow; delivery: DeliveryRow }> {
+    const found = await this.repository.findTx(tx, tenant.businessId, deliveryId);
+    if (found?.courierMembershipId !== tenant.membershipId) throw new DomainError('NOT_FOUND');
+    const order = await this.orders.lockForDeliveryTx(tx, tenant.businessId, found.orderId);
+    if (order === undefined) throw new DomainError('NOT_FOUND');
+    const delivery = await this.repository.lockByOrderTx(tx, tenant.businessId, found.orderId);
+    if (delivery?.id !== deliveryId || delivery.courierMembershipId !== tenant.membershipId) {
+      throw new DomainError('NOT_FOUND');
+    }
+    return { order, delivery };
+  }
+
+  /**
+   * R60 / V5: bildirilen teslim anı (yoksa sunucu zamanı). `delivery.offline_max_age_hours`'tan eski
+   * `DELIVERY_TIMESTAMP_TOO_OLD`, `delivery.client_clock_skew_minutes`'tan ileri
+   * `DELIVERY_TIMESTAMP_IN_FUTURE`.
+   */
+  private async reportedAt(
+    tenant: TenantContext,
+    reported: string | undefined,
+    now: Date,
+  ): Promise<Date> {
+    if (reported === undefined) return now;
+    const at = new Date(reported);
+    const maxAgeHours = await this.settings.get(
+      'delivery.offline_max_age_hours',
+      tenant.businessId,
+    );
+    const skewMinutes = await this.settings.get(
+      'delivery.client_clock_skew_minutes',
+      tenant.businessId,
+    );
+    if (at.getTime() < now.getTime() - maxAgeHours * 3_600_000) {
+      throw new DomainError('DELIVERY_TIMESTAMP_TOO_OLD');
+    }
+    if (at.getTime() > now.getTime() + skewMinutes * 60_000) {
+      throw new DomainError('DELIVERY_TIMESTAMP_IN_FUTURE');
+    }
+    return at;
+  }
+
+  /**
+   * US-047 AC2: toptancı fotoğrafı zorunlu tuttuysa fotoğrafsız `DELIVERY_PHOTO_REQUIRED`; verilen
+   * dosya bu işletmenin `delivery_photo` amaçlı `ready` dosyası değilse `DELIVERY_PHOTO_INVALID`
+   * (başka işletmenin dosyası RLS ile görünmez). Veritabanı bekçisi aynı kuralı ikinci kez denetler.
+   */
+  private async photoTx(
+    tx: Tx,
+    tenant: TenantContext,
+    photoFileId: string | undefined,
+  ): Promise<string | null> {
+    if (photoFileId === undefined) {
+      const profile = await this.sellerSetup.findSellerProfileTx(tx, tenant.businessId);
+      if (profile?.requireDeliveryPhoto === true) throw new DomainError('DELIVERY_PHOTO_REQUIRED');
+      return null;
+    }
+    return photoFileId;
+  }
+
+  /** Verilen dosya bu işletmenin `delivery_photo` amaçlı `ready` dosyası mı (işlemden önce). */
+  private async assertPhotoFile(tenant: TenantContext, photoFileId: string): Promise<void> {
+    try {
+      await this.files.readyFile(tenant, photoFileId, 'delivery_photo');
+    } catch (error) {
+      if (error instanceof DomainError && ['NOT_FOUND', 'FILE_INVALID'].includes(error.code)) {
+        throw new DomainError('DELIVERY_PHOTO_INVALID');
+      }
+      throw error;
+    }
+  }
+
   private async eligibleCourierTx(
     tx: Tx,
     tenant: TenantContext,
@@ -235,8 +456,19 @@ export class DeliveryService {
     deliveryId: string,
     courierUserId: string,
   ): Promise<void> {
+    await this.notifyCourierTx(tx, 'delivery.assigned', order, deliveryId, courierUserId);
+  }
+
+  /** Kargocuya teslimat bildirimi (atama / başkasına verildi); yükte yalnız kimlik. */
+  private async notifyCourierTx(
+    tx: Tx,
+    type: 'delivery.assigned' | 'delivery.unassigned',
+    order: DecisionOrderRow,
+    deliveryId: string,
+    courierUserId: string,
+  ): Promise<void> {
     await this.outbox.write(tx, {
-      type: 'delivery.assigned',
+      type,
       aggregateType: 'delivery',
       aggregateId: deliveryId,
       businessIds: [order.sellerId],
@@ -262,26 +494,17 @@ export class DeliveryService {
     tenant: TenantContext,
     rows: readonly DeliveryRow[],
   ): Promise<DeliveryView[]> {
-    const infos = await this.orderViews.deliveryOrdersTx(
-      tx,
-      tenant.businessId,
-      rows.map((row) => row.orderId),
-    );
-    const names = await this.repository.courierNamesTx(
-      tx,
-      rows.map((row) => row.id),
-    );
+    const orderIds = rows.map((row) => row.orderId);
+    const infos = await this.orderViews.deliveryOrdersTx(tx, tenant.businessId, orderIds);
+    // Özet (kargocu adı, F5.2a teslim/deneme alanları, V7 toptancı alanları) sipariş görünümüyle ortak.
+    const summaries = await this.orderViews.deliverySummariesTx(tx, tenant.businessId, orderIds);
     return rows.flatMap((row) => {
       const info = infos.get(row.orderId);
-      if (info === undefined) return [];
+      const summary = summaries.get(row.orderId);
+      if (info === undefined || summary === undefined) return [];
       return [
         {
-          id: row.id,
-          provider: row.provider,
-          status: row.status,
-          courierName: names.get(row.id) ?? null,
-          assignedAt: row.assignedAt.toISOString(),
-          departedAt: row.departedAt?.toISOString() ?? null,
+          ...summary,
           orderId: row.orderId,
           orderNumber: info.number,
           orderStatus: info.status,

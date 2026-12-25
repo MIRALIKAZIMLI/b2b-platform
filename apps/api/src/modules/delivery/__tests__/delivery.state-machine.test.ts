@@ -18,6 +18,9 @@ const TABLE: Readonly<Record<string, readonly DeliveryActor[]>> = {
   'delivered_pending>confirmed': ['buyer', 'system'],
   'delivered_pending>disputed': ['buyer'],
   'disputed>resolved': ['seller'],
+  // F5.2a (S2 = B): sipariş iptaliyle teslimat da iptal (toptancı, aynı işlemde).
+  'assigned>cancelled': ['seller'],
+  'in_transit>cancelled': ['seller'],
 };
 const ACTORS: readonly DeliveryActor[] = ['seller', 'courier', 'buyer', 'system'];
 
@@ -26,8 +29,8 @@ describe('F5.1a-AC5 DeliveryStateMachine', () => {
     DELIVERY_STATUSES.map((to) => [from, to] as [DeliveryStatus, DeliveryStatus]),
   );
 
-  it('F5.1a-AC5 tabloda 7 geçiş; ilk durum own_courier assigned, manual_carrier in_transit', () => {
-    expect(Object.keys(TABLE)).toHaveLength(7);
+  it('F5.1a-AC5 tabloda 9 geçiş; ilk durum own_courier assigned, manual_carrier in_transit', () => {
+    expect(Object.keys(TABLE)).toHaveLength(9);
     expect(DeliveryStateMachine.initial).toEqual({
       own_courier: 'assigned',
       manual_carrier: 'in_transit',
@@ -56,7 +59,7 @@ describe('F5.1a-AC5 DeliveryStateMachine', () => {
   });
 
   it('F5.1a-AC5 bitiş durumlarından çıkış yok; izinsiz geçiş INVALID_STATE_TRANSITION', () => {
-    for (const end of ['confirmed', 'resolved'] as const) {
+    for (const end of ['confirmed', 'resolved', 'cancelled'] as const) {
       for (const to of DELIVERY_STATUSES) {
         expect(DeliveryStateMachine.canTransition(end, to)).toBe(false);
       }
@@ -81,7 +84,8 @@ describe('F5.1a-AC5 DeliveryStateMachine', () => {
       expect(OrderStateMachine.canTransition('preparing', 'ready_to_ship', actor)).toBe(false);
       expect(OrderStateMachine.canTransition('ready_to_ship', 'shipped', actor)).toBe(false);
     }
-    // Kargo atanmış sipariş iptal edilemez (state-machines §3'te `ready_to_ship → cancelled` yok).
-    expect(OrderStateMachine.canTransition('ready_to_ship', 'cancelled', 'seller')).toBe(false);
+    // F5.2a (S2 = B): kargocu atanmış sipariş artık toptancı tarafından iptal edilebilir (yalnız satıcı).
+    expect(OrderStateMachine.canTransition('ready_to_ship', 'cancelled', 'seller')).toBe(true);
+    expect(OrderStateMachine.canTransition('ready_to_ship', 'cancelled', 'buyer')).toBe(false);
   });
 });

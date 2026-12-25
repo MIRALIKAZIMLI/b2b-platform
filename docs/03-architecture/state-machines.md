@@ -63,8 +63,10 @@ stateDiagram-v2
     preparing --> ready_to_ship: kargocu atandı
     preparing --> cancelled: toptancı iptal eder
     ready_to_ship --> shipped: kargocu yola çıktı / dış kargoya verildi
+    ready_to_ship --> cancelled: toptancı iptal eder
     preparing --> shipped: dış kargoya verildi
     shipped --> delivered_pending_confirmation: kargocu "teslim ettim"
+    shipped --> cancelled: toptancı iptal eder (teslim edilemedi kaydı varsa)
     delivered_pending_confirmation --> delivered: perakendeci onaylar / otomatik onay
     delivered_pending_confirmation --> disputed: perakendeci itiraz eder
     disputed --> delivered: toptancı itirazı çözer
@@ -80,11 +82,13 @@ stateDiagram-v2
 | submitted → rejected | Satıcı, `orders.approve` | Gerekçe zorunlu | Olay `order.rejected` |
 | submitted → cancelled | Alıcı (`orders.cancel_own`) veya sistem (bağlantı iptali) | — | Olay `order.cancelled` |
 | approved/preparing → cancelled | Satıcı, `orders.cancel` | Gerekçe zorunlu | Stok `release`; olay `order.cancelled` |
+| ready_to_ship → cancelled | Satıcı, `orders.cancel` | Gerekçe zorunlu | Stok `release`; teslimat `assigned → cancelled`; olay `order.cancelled` (alıcıya) + `delivery.cancelled` (kargocuya) |
+| shipped → cancelled | Satıcı, `orders.cancel` | Gerekçe zorunlu; teslimatın en az bir "teslim edilemedi" kaydı var (yoksa `409 ORDER_CANCEL_NOT_ALLOWED`) | Stok `return` (miktarlı modda, siparişin `ship` hareketleri kadar ve aynı depoya); teslimat `in_transit → cancelled`; olaylar aynı |
 | approved → preparing | Satıcı, `orders.prepare` | — | — |
 | preparing → ready_to_ship | Satıcı, `delivery.assign` | Kargocu üyeliği aktif | `deliveries` (`own_courier`, `assigned`) |
 | ready_to_ship → shipped | Kargocu, `delivery.update_own` | — | Stok `ship`; `deliveries.departed_at`; olay `order.shipped` |
 | preparing → shipped | Satıcı, `delivery.assign` | Dış kargo firması ve takip no | `deliveries` (`manual_carrier`, `in_transit`); stok `ship` |
-| shipped → delivered_pending_confirmation | Kargocu (`delivery.update_own`) veya satıcı (manuel kargoda) | Fotoğraf zorunluysa var | `delivery_proofs`; `auto_confirm_at`; konum uyuşmazlığı hesabı; olay `order.delivered_pending` |
+| shipped → delivered_pending_confirmation | Kargocu (`delivery.update_own`) veya satıcı (manuel kargoda) | Fotoğraf zorunluysa var | `delivery_proofs`; `auto_confirm_at`; konum uyuşmazlığı hesabı; olay `order.delivered_pending` (şube onaylayıcılarına) |
 | delivered_pending_confirmation → delivered | Alıcı (`orders.confirm_delivery`) veya sistem (`auto_confirm_at < now()`) | — | `delivered_at`; `auto_confirmed`; **aynı işlemde** cari borç kaydı; olay `order.delivered` |
 | delivered_pending_confirmation → disputed | Alıcı, `orders.confirm_delivery` | Tür ve açıklama | `disputes` (`open`); olay `order.disputed` |
 | disputed → delivered | Satıcı, `orders.resolve_dispute` | Çözüm notu | Kabulde satır miktarları düzeltilir; `delivered_at`; cari borç düzeltilmiş tutarla; olay `order.delivered` |
@@ -97,6 +101,8 @@ stateDiagram-v2
 
 **Not — F5.1a (`0055_deliveries.sql`):** `preparing → ready_to_ship` `POST /orders/{id}/delivery` (`own_courier`) ile, teslimat `assigned` aynı işlemde oluşur; `ready_to_ship` iken aynı uç kargocuyu değiştirir (`assigned → assigned`). `ready_to_ship → shipped` `POST /deliveries/{id}/depart` ile: önce stok `ship` (sipariş hâlâ `ready_to_ship`), sonra teslimat `in_transit`, sonra sipariş `shipped` ve olay `order.shipped` (alıcıya). Kilit sırası sipariş → teslimat. Stok `ship` artık yalnız `preparing`/`ready_to_ship`. Salt-okunur abonelik atamayı ve yola çıkışı engellemez (E3). `manual_carrier` (`preparing → shipped`) F5.5'te; uç şimdilik 422 `DELIVERY_PROVIDER_NOT_AVAILABLE`.
 
+**Not — F5.2a (`0056_delivery_proofs.sql`):** `shipped → delivered_pending_confirmation` `POST /deliveries/{id}/delivered` ile (kargocu); sıra: kanıt → teslimat `delivered_pending` → sipariş → geçmiş → `order.delivered_pending`. Toptancı iptali (S2 = B) `POST /orders/{id}/cancel` ile `ready_to_ship` ve (yalnız teslim edilemedi kaydı varsa) `shipped` siparişe genişler: önce stok (`release` / `return`, sipariş durumu değişmeden), sonra teslimat `cancelled`, sonra sipariş `cancelled`. Teslimat iptali `orders`'ın tanımladığı `OrderDeliveryCancelPort` ile `delivery` modülünde yapılır (c4 §3 madde 9, ADR-0025). `delivered_pending_confirmation` ve sonrası iptal edilemez (`409 INVALID_STATE_TRANSITION`).
+
 ## 4. Teslimat (`deliveries.status`)
 
 ```mermaid
@@ -106,11 +112,14 @@ stateDiagram-v2
     assigned --> in_transit: kargocu yola çıktı
     in_transit --> in_transit: teslim edilemedi (deneme kaydı)
     in_transit --> delivered_pending: teslim ettim
+    assigned --> cancelled: sipariş iptal edildi (yola çıkmadan)
+    in_transit --> cancelled: sipariş iptal edildi (teslim edilemedi sonrası)
     delivered_pending --> confirmed: perakendeci onayı / otomatik onay
     delivered_pending --> disputed: perakendeci itirazı
     disputed --> resolved: toptancı çözer
     confirmed --> [*]
     resolved --> [*]
+    cancelled --> [*]
 ```
 
 Teslimat durumu sipariş durumuyla aynı işlemde güncellenir. Eşleşme:
@@ -123,8 +132,11 @@ Teslimat durumu sipariş durumuyla aynı işlemde güncellenir. Eşleşme:
 | confirmed | delivered |
 | disputed | disputed |
 | resolved | delivered |
+| cancelled | cancelled |
 
 F5.1a: `DeliveryStateMachine` geçişleri aktörle tanımlar: `assigned → assigned` (satıcı, yeniden atama), `assigned → in_transit` (kargocu), `in_transit → in_transit` (kargocu, deneme), `in_transit → delivered_pending` (kargocu / satıcı), `delivered_pending → confirmed` (alıcı / sistem), `delivered_pending → disputed` (alıcı), `disputed → resolved` (satıcı). F5.1a yalnız ilk ikisini kullanır; ilk durum `own_courier` → `assigned`, `manual_carrier` → `in_transit`. Ekipten çıkarılan kargocu yola çıkamaz; teslimat `assigned` iken yeniden atanabilir.
+
+F5.2a: `in_transit → in_transit` ("teslim edilemedi", `delivery_attempts` satırı; teslimat satırı değişmez), `in_transit → delivered_pending` (kargocu), `assigned → cancelled` ve `in_transit → cancelled` (satıcı, sipariş iptaliyle aynı işlemde; `in_transit` iptali en az bir deneme ister) uygulanır. `cancelled` son durumdur.
 
 ## 5. İtiraz (`disputes.status`)
 

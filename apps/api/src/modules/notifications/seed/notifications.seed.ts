@@ -412,6 +412,62 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Siparişiniz yola çıktı. Teslim aldığınızda teslimatı uygulamada onaylayın.',
     },
   },
+  order_delivered_pending: {
+    az: {
+      title: 'Çatdırılmanı təsdiqləyin',
+      body: 'Kuryer sifarişi təhvil verdiyini bildirdi. {hours} saat ərzində cavab verməsəniz, təhvil təsdiqlənmiş sayılacaq.',
+    },
+    ru: {
+      title: 'Подтвердите доставку',
+      body: 'Курьер отметил заказ как доставленный. Если вы не ответите в течение {hours} ч, доставка будет считаться подтверждённой.',
+    },
+    tr: {
+      title: 'Teslimatı onaylayın',
+      body: 'Kargocu siparişi teslim ettiğini bildirdi. {hours} saat içinde yanıt vermezseniz teslim onaylanmış sayılır.',
+    },
+  },
+  delivery_failed: {
+    az: {
+      title: 'Təhvil verilə bilmədi',
+      body: 'Kuryer sifarişi təhvil verə bilmədi. Səbəbi çatdırılma siyahısındadır.',
+    },
+    ru: {
+      title: 'Не удалось доставить',
+      body: 'Курьер не смог доставить заказ. Причина указана в списке доставок.',
+    },
+    tr: {
+      title: 'Teslim edilemedi',
+      body: 'Kargocu siparişi teslim edemedi. Nedeni teslimat listesinde.',
+    },
+  },
+  delivery_unassigned: {
+    az: {
+      title: 'Çatdırılma başqasına verildi',
+      body: 'Sizə təyin edilmiş çatdırılma başqa kuryerə verildi.',
+    },
+    ru: {
+      title: 'Доставка передана другому',
+      body: 'Назначенная вам доставка передана другому курьеру.',
+    },
+    tr: {
+      title: 'Teslimat başkasına verildi',
+      body: 'Size atanan teslimat başka bir kargocuya verildi.',
+    },
+  },
+  delivery_cancelled: {
+    az: {
+      title: 'Çatdırılma ləğv edildi',
+      body: 'Topdançı bu çatdırılmanın sifarişini ləğv etdi. Malı anbara qaytarın.',
+    },
+    ru: {
+      title: 'Доставка отменена',
+      body: 'Поставщик отменил заказ этой доставки. Верните товар на склад.',
+    },
+    tr: {
+      title: 'Teslimat iptal edildi',
+      body: 'Toptancı bu teslimatın siparişini iptal etti. Malı depoya geri getirin.',
+    },
+  },
 };
 
 export interface NotificationsSeedResult {

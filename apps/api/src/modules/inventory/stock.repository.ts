@@ -120,7 +120,7 @@ export interface NewOrderStockMovement {
   readonly id: string;
   readonly warehouseId: string;
   readonly variantId: string;
-  readonly type: Extract<StockMovementType, 'reserve' | 'release' | 'ship'>;
+  readonly type: Extract<StockMovementType, 'reserve' | 'release' | 'ship' | 'return'>;
   readonly onHandDelta: string;
   readonly reservedDelta: string;
 }
@@ -311,6 +311,34 @@ export class StockRepository {
         createdAt: input.now,
       })),
     );
+  }
+
+  /**
+   * F5.2a (S2 = B): siparişin kendi hareketlerinden (depo, varyant) başına sevk edilip henüz geri
+   * girmemiş miktar (`−Σ ship.on_hand_delta − Σ return.on_hand_delta` > 0), temel birimde.
+   */
+  async orderReturnableTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+  ): Promise<OrderReservationRow[]> {
+    const result = await tx.execute<{ warehouse_id: string; variant_id: string; qty: string }>(
+      sql`select warehouse_id, variant_id,
+                 (coalesce(-sum(on_hand_delta) filter (where type = 'ship'), 0)
+                  - coalesce(sum(on_hand_delta) filter (where type = 'return'), 0))::text as qty
+            from stock_movements
+           where seller_id = ${sellerId} and order_id = ${orderId}::uuid
+             and type in ('ship', 'return')
+           group by warehouse_id, variant_id
+          having coalesce(-sum(on_hand_delta) filter (where type = 'ship'), 0)
+                 - coalesce(sum(on_hand_delta) filter (where type = 'return'), 0) > 0
+           order by variant_id, warehouse_id`,
+    );
+    return result.rows.map((row) => ({
+      warehouseId: row.warehouse_id,
+      variantId: row.variant_id,
+      reserved: row.qty,
+    }));
   }
 
   /**

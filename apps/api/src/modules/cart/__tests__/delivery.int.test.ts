@@ -160,6 +160,8 @@ describe('F5.1a teslimat çekirdeği (entegrasyon)', () => {
       const api = await o.w.as(businessId, userId);
       const detail = await api.get(`/api/v1/orders/${placed.orderId}`);
       expect(detail.status, JSON.stringify(detail.body)).toBe(200);
+      // F5.2a: teslim/deneme alanları iki tarafa; V7 konum alanları yalnız toptancıya.
+      const sellerSide = businessId === placed.seller.businessId;
       expect((detail.body as OrderDetailView).delivery).toEqual({
         id: view.id,
         provider: 'own_courier',
@@ -167,6 +169,11 @@ describe('F5.1a teslimat çekirdeği (entegrasyon)', () => {
         courierName: view.courierName,
         assignedAt: NOW.toISOString(),
         departedAt: null,
+        deliveredAt: null,
+        autoConfirmAt: null,
+        attemptCount: 0,
+        photoUrl: null,
+        ...(sellerSide ? { locationMismatch: false, distanceM: null } : {}),
       });
       const list = await api.get('/api/v1/orders');
       const row = (list.body as OrderListView).items.find((item) => item.id === placed.orderId);

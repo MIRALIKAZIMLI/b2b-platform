@@ -410,6 +410,40 @@ export class StockService {
     await this.settleTx(tx, input, 'ship');
   }
 
+  /**
+   * F5.2a (S2 = B; R58): teslim edilemeyen yoldaki siparişin iptalinde mal depoya geri girer:
+   * siparişin kendi `ship` hareketlerinden (depo, varyant) başına sevk edilen kadar `return`
+   * (`on_hand` artar, `reserved` değişmez). Sevk hareketi yoksa (miktarsız mod, S6) no-op. Çağıran
+   * sipariş durumunu değiştirmeden önce çağırır (bekçi `shipped` arar).
+   */
+  async returnTx(
+    tx: Tx,
+    input: { sellerId: string; orderId: string; userId: string; now: Date },
+  ): Promise<void> {
+    const open = await this.repository.orderReturnableTx(tx, input.sellerId, input.orderId);
+    if (open.length === 0) return;
+    await this.inventory.lockVariantsTx(
+      tx,
+      input.sellerId,
+      [...new Set(open.map((row) => row.variantId))].sort(),
+    );
+    const fresh = await this.repository.orderReturnableTx(tx, input.sellerId, input.orderId);
+    await this.repository.insertOrderMovementsTx(tx, {
+      sellerId: input.sellerId,
+      orderId: input.orderId,
+      createdBy: input.userId,
+      now: input.now,
+      movements: fresh.map((row) => ({
+        id: this.ids.next(),
+        warehouseId: row.warehouseId,
+        variantId: row.variantId,
+        type: 'return',
+        onHandDelta: new Decimal(row.reserved).toFixed(),
+        reservedDelta: '0',
+      })),
+    });
+  }
+
   private async settleTx(
     tx: Tx,
     input: { sellerId: string; orderId: string; userId: string; now: Date },

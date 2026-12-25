@@ -30,6 +30,10 @@ export const NOTIFICATION_TYPES = [
   'order_cancelled_by_seller',
   'delivery_assigned',
   'order_shipped',
+  'order_delivered_pending',
+  'delivery_failed',
+  'delivery_unassigned',
+  'delivery_cancelled',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -165,6 +169,27 @@ const deliveryAssignedPayload = z.object({
   sellerId: z.uuid(),
   userId: z.uuid(),
 });
+const orderDeliveredPendingPayload = orderSubmittedPayload.extend({
+  hours: z.number().int().positive(),
+});
+
+/** F5.2a: toptancı tarafındaki teslimat bildirimleri (konu teslimat; yükte yalnız kimlik). */
+function deliveryIntent(
+  type: 'delivery_failed' | 'delivery_unassigned' | 'delivery_cancelled',
+): (payload: unknown) => NotificationIntent[] {
+  return (payload) => {
+    const event = deliveryAssignedPayload.parse(payload);
+    return [
+      {
+        userId: event.userId,
+        businessId: event.sellerId,
+        type,
+        subjectId: event.deliveryId,
+        params: {},
+      },
+    ];
+  };
+}
 
 /** Outbox olay türü → bildirimler. Yük outbox'ta zaten doğrulanmıştır; burada yeniden okunur. */
 const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = new Map([
@@ -433,6 +458,28 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
       ];
     },
   ],
+  [
+    // F5.2a (US-047 AC1, US-048 AC5; E6): şubenin onaylayıcılarına; konu sipariş. Süre (saat) ayardan.
+    'order.delivered_pending',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderDeliveredPendingPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'order_delivered_pending',
+          subjectId: event.orderId,
+          params: { hours: event.hours },
+        },
+      ];
+    },
+  ],
+  // F5.2a (US-047 AC4, V13): toptancının `orders.approve` yetkilileri + atayana. Konum bildirime girmez.
+  ['delivery.failed', deliveryIntent('delivery_failed')],
+  // F5.2a (Müfettiş #122 N2): yeniden atamada eski kargocuya.
+  ['delivery.unassigned', deliveryIntent('delivery_unassigned')],
+  // F5.2a (S2 = B): sipariş iptal edilince kargocuya (gerekçe bildirime girmez).
+  ['delivery.cancelled', deliveryIntent('delivery_cancelled')],
   [
     // F4.2a (US-041 AC1, US-054): şube onaylayıcısına; konu şube kimliği (uygulama o şubenin
     // sepetini açar). Tutar ve gönderen adı bildirime girmez.

@@ -217,6 +217,10 @@ describe('F1.11 bildirim uç noktaları (entegrasyon)', () => {
       order_cancelled_by_seller: true,
       delivery_assigned: true,
       order_shipped: true,
+      order_delivered_pending: true,
+      delivery_failed: true,
+      delivery_unassigned: true,
+      delivery_cancelled: true,
     });
     expect(unknown.status).toBe(422);
     const stored = await withUserTx({ userId: a.id }, (tx) => repo.pushEnabled(tx, 'test'));

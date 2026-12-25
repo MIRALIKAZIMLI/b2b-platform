@@ -64,6 +64,8 @@ flowchart LR
     orders --> connections
     orders --> businesses
     orders --> billing
+    orders --> files
+    delivery -.->|"OrderDeliveryCancelPort (ADR-0025)"| orders
     cart --> catalog
     cart --> pricing
     cart --> inventory
@@ -77,6 +79,8 @@ flowchart LR
     delivery --> orders
     delivery --> ledger
     delivery --> files
+    delivery --> businesses
+    delivery --> settings
     documents --> orders
     documents --> ledger
     documents --> files
@@ -144,13 +148,14 @@ flowchart LR
 5. **Ertelenebilir yan etkiler olaydır:** Bildirim, arama indeksi, PDF üretimi ve gelecekteki entegrasyonlar outbox olayından tetiklenir ve worker'da çalışır. API isteği bunları beklemez.
 6. **`reporting` istisnası:** `reporting` diğer modüllerin tablolarını salt-okunur sorgulayabilir; yazma yapamaz. Bu sorgular da RLS altında çalışır.
 7. **`platform-admin` istisnası:** Platform rolleri RLS'i aşan bir bağlamla (`app.is_platform = true`) çalışır. Bu bağlam yalnızca `platform-admin` modülündeki uç noktalarda ve yalnızca platform rolü olan kullanıcılar için açılır. Platform admini fiyat, sipariş ve cari tablolarına yazamaz (US-016 AC5); bu kural bu tabloların RLS politikalarında da yazılıdır.
-8. **`orders` → `deliveries` okuma istisnası (F5.1a):** `orders`, sipariş kapsamı (`orders.view` `assigned` kargocu) ve sipariş görünümündeki teslimat özeti için `deliveries` tablosunu yalnız salt-okunur SQL ile ve yalnız `orders/delivery-read.ts` dosyasında okur; `delivery` modülünden TypeScript içe aktarması yoktur.
+8. **`orders` → `deliveries` okuma istisnası (F5.1a):** `orders`, sipariş kapsamı (`orders.view` `assigned` kargocu) ve sipariş görünümündeki teslimat özeti için `deliveries` tablosunu yalnız salt-okunur SQL ile ve yalnız `orders/delivery-read.ts` dosyasında okur; `delivery` modülünden TypeScript içe aktarması yoktur. F5.2a: aynı dosya teslim özetini (`delivered_at`, `auto_confirm_at`, deneme sayısı; toptancıya mesafe ve uyuşmazlık) ve DEFINER `delivery_proof_file_ref` ile kanıt fotoğrafı nesnesini okur; okuma adresini `files` üretir (`orders → files`). Teslimat yazımı (iptal dahil) yalnız `delivery`'de, `OrderDeliveryCancelPort` ile (madde 9).
 8. **Adaptörler `core` ya da ilgili modülde arayüz, `infrastructure/` altında uygulama:** Uygulama kodu yalnızca arayüzü bilir (`SmsSender`, `PushSender`, `FileStorage`, `DeliveryProvider`).
 9. **Port (bağımlılığın tersine çevrilmesi) istisnası:** Bir modülün durum değişikliği, ona bağımlı bir modülde **aynı işlemde** yan etki gerektiriyorsa (olay yeterli değilse), üst modül bir port arayüzü tanımlar ve bağımlı modül bu arayüzü uygulayıp kaydeder. Üst modül uygulamayı tanımaz. Bu istisna yalnızca aşağıdaki listedeki portlar için kullanılır; yeni port eklemek ADR gerektirir.
 
 | Port | Tanımlayan | Uygulayan | Neden aynı işlem |
 | --- | --- | --- | --- |
 | `ConnectionCancelledHandler` | `connections` | `cart` (sepet kalemlerini sil), `orders` (`submitted` siparişleri iptal et) | İptal anında onay bekleyen bir siparişin onaylanması yarışını önlemek (US-025 AC3) |
+| `OrderDeliveryCancelPort` | `orders` | `delivery` (siparişin teslimatını `cancelled` yapar; deneme sayısı ve kargocuyu döner) | Toptancı iptalinde sipariş ve teslimat aynı işlemde değişir; `shipped` iptali deneme kaydına bağlı (S2 = B, [ADR-0025](../04-decisions/adr-0025-order-delivery-cancel-port.md)) |
 | `BusinessLogoPort` | `businesses` | `files` (logo dosyası doğrulama, okuma adresi) | Aynı işlem değil, eşzamanlı sorgu: `PATCH /business` logo dosyasının sahipliğini, amacını ve hazır durumunu yazmadan önce doğrular; yanıt okuma adresini taşır. `files → access → businesses` yönü nedeniyle doğrudan çağrı döngü olur ([ADR-0024](../04-decisions/adr-0024-business-logo-port.md)) |
 
 ## 4. Kritik servisler

@@ -15,13 +15,20 @@ const TRANSITIONS: Readonly<
   Record<DeliveryStatus, Readonly<Partial<Record<DeliveryStatus, readonly DeliveryActor[]>>>>
 > = {
   // V3: `assigned` iken kargocu değiştirilebilir (yeniden atama, aynı durum).
-  assigned: { assigned: ['seller'], in_transit: ['courier'] },
+  // F5.2a (S2 = B): sipariş iptaliyle teslimat da `cancelled` (toptancı, aynı işlemde).
+  assigned: { assigned: ['seller'], in_transit: ['courier'], cancelled: ['seller'] },
   // US-047 AC4 "teslim edilemedi" deneme kaydı durumu değiştirmez (F5.2a); manuel kargoda toptancı teslim eder (F5.5).
-  in_transit: { in_transit: ['courier'], delivered_pending: ['courier', 'seller'] },
+  // `in_transit → cancelled` yalnız deneme kaydından sonra (servis ve `deliveries_guard` denetler).
+  in_transit: {
+    in_transit: ['courier'],
+    delivered_pending: ['courier', 'seller'],
+    cancelled: ['seller'],
+  },
   delivered_pending: { confirmed: ['buyer', 'system'], disputed: ['buyer'] },
   disputed: { resolved: ['seller'] },
   confirmed: {},
   resolved: {},
+  cancelled: {},
 };
 
 export const DeliveryStateMachine = {
