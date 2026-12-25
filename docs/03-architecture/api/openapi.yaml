@@ -2925,8 +2925,10 @@ paths:
         F5.1a: yalnız `own_courier`. `preparing` siparişte teslimat (`assigned`) oluşur ve sipariş `ready_to_ship` olur (201);
         `ready_to_ship` iken aynı uç kargocuyu değiştirir (200). Kapsam: `delivery.assign` `all` ya da `warehouse`
         (siparişin `fulfillment_warehouse_id`'si), kapsam dışı 404. Kargocu satıcının ekibinden, aktif ve `delivery.update_own` izinli
-        olmalı (aksi 422 `COURIER_NOT_ELIGIBLE`). `manual_carrier` F5.5'e kadar 422 `DELIVERY_PROVIDER_NOT_AVAILABLE`.
-        Salt-okunur abonelik engellemez.
+        olmalı (aksi 422 `COURIER_NOT_ELIGIBLE`). Salt-okunur abonelik engellemez.
+        F5.5 (US-049): `manual_carrier` yalnız teslimatı olmayan `preparing` siparişte; aynı işlemde teslimat `in_transit`
+        (`departedAt` = şimdi), stok `ship` (miktarlı modda), sipariş `shipped`, olay `order.shipped` (201). Firma ve takip no
+        kırpılır (1–100); biçim denetimi yok. Teslimatı olan sipariş (ör. `ready_to_ship`) ya da ikinci çağrı 409.
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       requestBody:
         required: true
@@ -2949,7 +2951,7 @@ paths:
                     trackingNo: { type: string, minLength: 1, maxLength: 100 }
       responses:
         '201':
-          description: Teslimat oluştu, sipariş `ready_to_ship`
+          description: Teslimat oluştu, sipariş `ready_to_ship` (`own_courier`) ya da `shipped` (`manual_carrier`)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Delivery' }
@@ -2960,8 +2962,8 @@ paths:
               schema: { $ref: '#/components/schemas/Delivery' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: '`INVALID_STATE_TRANSITION` (sipariş `preparing`/`ready_to_ship` değil ya da teslimat yola çıkmış)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '422': { description: '`VALIDATION_FAILED`, `COURIER_NOT_ELIGIBLE`, `DELIVERY_PROVIDER_NOT_AVAILABLE`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: '`INVALID_STATE_TRANSITION` (sipariş `preparing`/`ready_to_ship` değil, teslimat yola çıkmış ya da dış kargoda teslimat zaten var)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: '`VALIDATION_FAILED`, `COURIER_NOT_ELIGIBLE` (`DELIVERY_PROVIDER_NOT_AVAILABLE` F5.5''ten beri dönmez; kod listede kalır)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /api/v1/deliveries:
     get:
       tags: [delivery]
@@ -3112,6 +3114,28 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/deliveries/{id}/carrier-delivered:
+    post:
+      tags: [delivery]
+      summary: Dış kargo teslim edildi (US-049 AC2)
+      description: |
+        F5.5 (Mimar E1, E3). İzin `delivery.assign`; kapsam `all` ya da `warehouse` (siparişin deposu), kapsam dışı ve
+        başka işletmenin teslimatı 404. Yalnız `manual_carrier` + `in_transit` teslimat (aksi `409 INVALID_STATE_TRANSITION`).
+        Gövde yok. Teslim anı sunucu zamanıdır (`Clock`); `autoConfirmAt = şimdi + delivery.auto_confirm_hours`; konum ve
+        fotoğraf yok, `locationMismatch` false. Sıra: kanıt (`seller_delivered`) → teslimat `delivered_pending` → sipariş
+        `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları). İsteğe bağlı
+        `Idempotency-Key`: aynı anahtar aynı yanıtı döner; anahtarsız ikinci çağrı 409.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      responses:
+        '200':
+          description: Onay bekliyor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Delivery' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   # ---------------------------------------------------------------- ledger
   /api/v1/ledger/balances:
@@ -6019,12 +6043,14 @@ components:
       enum: [assigned, in_transit, delivered_pending, confirmed, disputed, resolved, cancelled]
     DeliverySummary:
       type: object
-      required: [id, provider, status, courierName, assignedAt, departedAt, deliveredAt, autoConfirmAt, attemptCount]
+      required: [id, provider, status, courierName, carrierName, trackingNo, assignedAt, departedAt, deliveredAt, autoConfirmAt, attemptCount]
       properties:
         id: { type: string, format: uuid }
         provider: { type: string, enum: [own_courier, manual_carrier] }
         status: { $ref: '#/components/schemas/DeliveryStatus' }
         courierName: { type: [string, 'null'] }
+        carrierName: { type: [string, 'null'], description: F5.5 dış kargo firması (`manual_carrier`); iki tarafa (K1 = A) }
+        trackingNo: { type: [string, 'null'], description: F5.5 dış kargo takip numarası (`manual_carrier`); iki tarafa (K1 = A) }
         assignedAt: { type: string, format: date-time }
         departedAt: { type: [string, 'null'], format: date-time }
         deliveredAt: { type: [string, 'null'], format: date-time, description: F5.2a "Teslim ettim" anı (çevrimdışıysa istemcinin bildirdiği) }

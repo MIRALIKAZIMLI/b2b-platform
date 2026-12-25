@@ -18,6 +18,8 @@
 import {
   approveErrorLines,
   canAssignCourier,
+  carrierDeliveredAllowed,
+  manualCarrierCancelAllowed,
   type ApproveEdit,
   buildApproveLines,
   checkApproveForm,
@@ -35,6 +37,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ApiError } from '../admin-sellers/api';
+import { useCarrierDelivered } from '../deliveries/api';
 import { AssignCourierDialog } from '../deliveries/assign-dialog';
 import { DEFAULT_TIMEZONE } from '../admin-sellers/form';
 import { useUnits } from '../products/api';
@@ -52,6 +55,7 @@ import {
 import {
   ApproveDialog,
   CancelDialog,
+  CarrierDeliveredDialog,
   ChangedBanner,
   OrderCourierCard,
   OrderDeliveryCard,
@@ -156,7 +160,13 @@ function LoadedOrder({
   const shell = useShell();
   const permissions = shell.me?.activeBusiness?.permissions ?? [];
   const actions = orderActions(side, order.status, permissions);
-  const canCancel = orderCancelAllowed(side, order.status, permissions);
+  // F5.5 K2 = A: dış kargodaki yoldaki sipariş de gerekçeyle iptal edilir.
+  const canCancel =
+    orderCancelAllowed(side, order.status, permissions) ||
+    manualCarrierCancelAllowed(side, order, permissions);
+  const canCarrierDeliver = carrierDeliveredAllowed(side, order, permissions);
+  const carrierDelivered = useCarrierDelivered(businessId);
+  const [markingDelivered, setMarkingDelivered] = useState(false);
   const canDocument = orderDocumentVisible(order.status, permissions);
   const canReorder = reorderVisible(side, permissions);
   const courierAction = canAssignCourier(side, order, permissions);
@@ -175,7 +185,12 @@ function LoadedOrder({
     initialApproveEdits(order.items),
   );
   const check = checkApproveForm(order.items, edits);
-  const busy = approve.isPending || reject.isPending || prepare.isPending || cancel.isPending;
+  const busy =
+    approve.isPending ||
+    reject.isPending ||
+    prepare.isPending ||
+    cancel.isPending ||
+    carrierDelivered.isPending;
   const approveError = approve.error instanceof ApiError ? approve.error : null;
   const serverErrors = (
     approveError === null ? [] : approveErrorLines(approveError.code, approveError.details)
@@ -237,6 +252,7 @@ function LoadedOrder({
           canCancel ||
           canDocument ||
           canReorder ||
+          canCarrierDeliver ||
           courierAction !== null) &&
           !editing && (
             <div
@@ -289,6 +305,18 @@ function LoadedOrder({
                   }}
                 >
                   {t('actions.approve')}
+                </Button>
+              )}
+              {canCarrierDeliver && (
+                <Button
+                  disabled={busy}
+                  data-testid="order-carrier-delivered"
+                  onClick={() => {
+                    carrierDelivered.reset();
+                    setMarkingDelivered(true);
+                  }}
+                >
+                  {t('carrier_delivered.action')}
                 </Button>
               )}
               {courierAction !== null && (
@@ -413,6 +441,32 @@ function LoadedOrder({
           mode={courierAction}
           onClose={() => {
             setAssigning(false);
+          }}
+        />
+      )}
+      {markingDelivered && order.delivery !== null && (
+        <CarrierDeliveredDialog
+          busy={carrierDelivered.isPending}
+          error={
+            carrierDelivered.error === null
+              ? null
+              : tErrors(
+                  carrierDelivered.error instanceof ApiError
+                    ? carrierDelivered.error.code
+                    : 'INTERNAL_ERROR',
+                )
+          }
+          onClose={() => {
+            setMarkingDelivered(false);
+          }}
+          onConfirm={() => {
+            const deliveryId = order.delivery?.id;
+            if (deliveryId === undefined) return;
+            carrierDelivered.mutate(deliveryId, {
+              onSuccess: () => {
+                setMarkingDelivered(false);
+              },
+            });
           }}
         />
       )}

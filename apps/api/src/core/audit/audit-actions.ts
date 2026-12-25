@@ -95,6 +95,8 @@ export const AUDIT_ACTIONS = [
   // F5.1a (US-046 AC1, V3): kargocu atandı / değişti; before/after yalnız kargocu üyelik kimliği.
   'delivery.assigned',
   'delivery.reassigned',
+  // F5.5 (US-049 AC1): dış kargoya verildi; after yalnız sipariş kimliği ve sağlayıcı (firma/takip no yok).
+  'delivery.shipped_manual',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

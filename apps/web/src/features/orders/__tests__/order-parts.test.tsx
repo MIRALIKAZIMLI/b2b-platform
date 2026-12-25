@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { Order, OrderItem } from '../api';
 import {
   ChangedBanner,
+  OrderCourierCard,
   OrderHistoryCard,
   OrderItemsCard,
   OrderTotalsCard,
@@ -174,5 +175,52 @@ describe('order-parts', () => {
     const totals = wrap(<OrderTotalsCard order={order([item('a', '1', null)])} />);
     expect(totals).toContain('data-testid="order-total"');
     expect(totals).toMatch(/200[.,]00/);
+  });
+
+  it('F5.5-AC6 K1 = A: dış kargoda firma ve takip no görünür, kargocu adı yok; kendi kargocuda kargocu adı', () => {
+    const base = {
+      id: 'd1',
+      status: 'in_transit' as const,
+      courierName: null,
+      assignedAt: '2026-12-25T08:00:00Z',
+      departedAt: '2026-12-25T08:00:00Z',
+      deliveredAt: null,
+      autoConfirmAt: null,
+      attemptCount: 0,
+    };
+    const manual = wrap(
+      <OrderCourierCard
+        order={order([item('a', '1', null)], {
+          status: 'shipped',
+          delivery: {
+            ...base,
+            provider: 'manual_carrier',
+            carrierName: 'AzərPoçt',
+            trackingNo: 'AZ123',
+          },
+        })}
+        formatAt={(iso) => iso}
+      />,
+    );
+    expect(manual).toContain('data-testid="order-carrier-name">AzərPoçt<');
+    expect(manual).toContain('data-testid="order-tracking-no">AZ123<');
+    expect(manual).not.toContain('order-courier-name');
+    const own = wrap(
+      <OrderCourierCard
+        order={order([item('a', '1', null)], {
+          status: 'shipped',
+          delivery: {
+            ...base,
+            provider: 'own_courier',
+            courierName: 'Əli',
+            carrierName: null,
+            trackingNo: null,
+          },
+        })}
+        formatAt={(iso) => iso}
+      />,
+    );
+    expect(own).toContain('data-testid="order-courier-name">Əli<');
+    expect(own).not.toContain('order-carrier');
   });
 });

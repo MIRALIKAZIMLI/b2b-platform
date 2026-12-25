@@ -350,6 +350,44 @@ export function canAssignCourier(
   return null;
 }
 
+type ProviderDeliveryRef = { readonly status: string; readonly provider: string } | null;
+
+/**
+ * F5.5 (US-049 AC2): dış kargoda toptancının "Teslim edildi" düğmesi (yalnız görünüm; kapsam ve kesin
+ * kural sunucuda). Toptancı tarafı, `delivery.assign`, sipariş `shipped`, teslimat `manual_carrier` yolda.
+ */
+export function carrierDeliveredAllowed(
+  side: 'seller' | 'buyer',
+  order: { readonly status: OrderStatus; readonly delivery: ProviderDeliveryRef },
+  permissions: readonly { readonly code: string }[],
+): boolean {
+  return (
+    side === 'seller' &&
+    permissions.some((permission) => permission.code === 'delivery.assign') &&
+    order.status === 'shipped' &&
+    order.delivery?.provider === 'manual_carrier' &&
+    order.delivery.status === 'in_transit'
+  );
+}
+
+/**
+ * F5.5 K2 = A: dış kargodaki yoldaki siparişi toptancı (`orders.cancel`) gerekçeyle iptal edebilir
+ * (kendi kargocuda "teslim edilemedi" kaydı gerekir; o yol F5.2a'da API'de, ekranı ayrı adım).
+ */
+export function manualCarrierCancelAllowed(
+  side: 'seller' | 'buyer',
+  order: { readonly status: OrderStatus; readonly delivery: ProviderDeliveryRef },
+  permissions: readonly { readonly code: string }[],
+): boolean {
+  return (
+    side === 'seller' &&
+    permissions.some((permission) => permission.code === 'orders.cancel') &&
+    order.status === 'shipped' &&
+    order.delivery?.provider === 'manual_carrier' &&
+    order.delivery.status === 'in_transit'
+  );
+}
+
 /** Teslimat listesi menüsü ve sayfası (`delivery.view`). */
 export function canViewDeliveries(permissions: readonly { readonly code: string }[]): boolean {
   return permissions.some((permission) => permission.code === 'delivery.view');

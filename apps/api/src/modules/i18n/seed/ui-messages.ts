@@ -10226,4 +10226,56 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'ГГГГ-ММ-ДД',
     tr: 'YYYY-AA-GG',
   },
+  // F5.5: dış kargo (firma + takip no) ve toptancının "Teslim edildi"si (çeviri onayı bekliyor).
+  'deliveries.assign.method': { az: 'Göndərmə üsulu', ru: 'Способ отправки', tr: 'Gönderim yolu' },
+  'deliveries.assign.method_own': { az: 'Öz kuryerim', ru: 'Свой курьер', tr: 'Kendi kargocum' },
+  'deliveries.assign.method_carrier': {
+    az: 'Kargo şirkəti',
+    ru: 'Транспортная компания',
+    tr: 'Kargo firması',
+  },
+  'deliveries.assign.carrier_name': {
+    az: 'Şirkətin adı',
+    ru: 'Название компании',
+    tr: 'Firma adı',
+  },
+  'deliveries.assign.tracking_no': { az: 'İzləmə nömrəsi', ru: 'Трек-номер', tr: 'Takip numarası' },
+  'deliveries.assign.carrier_hint': {
+    az: 'Göndərdikdə sifariş dərhal "yolda" olur və stok azalır.',
+    ru: 'После отправки заказ сразу будет «в пути», остаток уменьшится.',
+    tr: 'Gönderince sipariş hemen "yolda" olur ve stok düşer.',
+  },
+  'deliveries.assign.submit_carrier': {
+    az: 'Kargoya ver',
+    ru: 'Передать в доставку',
+    tr: 'Kargoya ver',
+  },
+  'deliveries.provider.manual_carrier': { az: 'Kargo', ru: 'Доставка', tr: 'Kargo' },
+  'orders.delivery.carrier_title': {
+    az: 'Kargo şirkəti',
+    ru: 'Транспортная компания',
+    tr: 'Kargo firması',
+  },
+  'orders.delivery.tracking_no': { az: 'İzləmə nömrəsi:', ru: 'Трек-номер:', tr: 'Takip no:' },
+  'orders.carrier_delivered.action': {
+    az: 'Təhvil verildi',
+    ru: 'Доставлено',
+    tr: 'Teslim edildi',
+  },
+  'orders.carrier_delivered.title': {
+    az: 'Kargo təhvil verildi?',
+    ru: 'Груз доставлен?',
+    tr: 'Kargo teslim edildi mi?',
+  },
+  'orders.carrier_delivered.body': {
+    az: 'Pərakəndə satıcının təsdiq müddəti indidən başlayır. Bu addım geri qaytarılmır.',
+    ru: 'Срок подтверждения для розничного покупателя начнётся сейчас. Это действие нельзя отменить.',
+    tr: 'Perakendecinin onay süresi şimdi başlar. Bu adım geri alınmaz.',
+  },
+  'orders.carrier_delivered.confirm': {
+    az: 'Bəli, təhvil verildi',
+    ru: 'Да, доставлено',
+    tr: 'Evet, teslim edildi',
+  },
+  'orders.carrier_delivered.cancel': { az: 'İmtina', ru: 'Отмена', tr: 'Vazgeç' },
 };

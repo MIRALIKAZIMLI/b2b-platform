@@ -105,7 +105,7 @@ interface FileStorage {
 | --- | --- | --- |
 | `PaymentProvider` | `createPaymentIntent(order|balance)`, `handleWebhook(payload, signature)` → `payments` (`provider ≠ manual`) | `ledger.balance_due` |
 | `EInvoiceProvider` | `issue(orderId)`, `getStatus(externalId)`, `cancel(externalId)`; sonuç `orders.einvoice_number` | `order.delivered` |
-| `DeliveryProvider` | `createShipment(order)`, `getStatus(trackingNo)`, `handleWebhook` (F5.1a MVP okuması: `{ code, initialStatus }`; `own_courier` uygulandı, `manual_carrier` F5.5) | `order.ready_to_ship` |
+| `DeliveryProvider` | `createShipment(order)`, `getStatus(trackingNo)`, `handleWebhook` (F5.1a MVP okuması: `{ code, initialStatus }`; `own_courier` F5.1a, `manual_carrier` F5.5: firma + takip no serbest metin, dış API ve takip bağlantısı yok) | `order.ready_to_ship` |
 | `ErpConnector` | `pullProducts`, `pullStock`, `pullPrices`, `pushOrder`; kimlik eşleme `external_refs` tablosunda (Faz 3'te eklenir) | `order.approved`, zamanlanmış |
 | `NotificationChannel` | `send(userId, template, params)`; push, WhatsApp, SMS kanalları aynı arayüz | Tüm bildirim olayları |
 

@@ -324,7 +324,7 @@ export function OrderDeliveryCard({ order }: { order: Order }) {
   );
 }
 
-/** F5.1b: kargocu ve teslimat durumu (iki taraf okur; telefon yok). Teslimat yoksa kart yok. */
+/** F5.1b: kargocu ve teslimat durumu (iki taraf okur; telefon yok). Teslimat yoksa kart yok. F5.5: dış kargo firması + takip no. */
 export function OrderCourierCard({
   order,
   formatAt,
@@ -335,21 +335,44 @@ export function OrderCourierCard({
   const t = useTranslations('orders');
   const delivery = order.delivery;
   if (delivery === null) return null;
+  // F5.5 K1 = A: dış kargoda firma ve takip no iki tarafa (kargocu adı yok).
+  const manual = delivery.provider === 'manual_carrier';
   return (
     <Card className="space-y-3 p-5">
       <div data-testid="order-courier" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-slate-900">{t('delivery.courier_title')}</h2>
+          <h2 className="text-sm font-semibold text-slate-900">
+            {t(manual ? 'delivery.carrier_title' : 'delivery.courier_title')}
+          </h2>
           <DeliveryStatusBadge status={delivery.status} />
         </div>
-        <p className="text-sm font-medium text-slate-800" data-testid="order-courier-name">
-          {delivery.courierName ?? t('delivery.courier_none')}
-        </p>
-        <dl className="space-y-1 text-xs text-slate-500">
-          <div className="flex justify-between gap-3">
-            <dt>{t('delivery.assigned_at')}</dt>
-            <dd className="tabular-nums">{formatAt(delivery.assignedAt)}</dd>
+        {manual ? (
+          <div className="space-y-1" data-testid="order-carrier">
+            <p className="text-sm font-medium text-slate-800" data-testid="order-carrier-name">
+              {delivery.carrierName}
+            </p>
+            <p className="text-xs text-slate-500">
+              {t('delivery.tracking_no')}{' '}
+              <span
+                className="font-mono text-sm text-slate-800 select-all"
+                data-testid="order-tracking-no"
+              >
+                {delivery.trackingNo}
+              </span>
+            </p>
           </div>
+        ) : (
+          <p className="text-sm font-medium text-slate-800" data-testid="order-courier-name">
+            {delivery.courierName ?? t('delivery.courier_none')}
+          </p>
+        )}
+        <dl className="space-y-1 text-xs text-slate-500">
+          {!manual && (
+            <div className="flex justify-between gap-3">
+              <dt>{t('delivery.assigned_at')}</dt>
+              <dd className="tabular-nums">{formatAt(delivery.assignedAt)}</dd>
+            </div>
+          )}
           {delivery.departedAt !== null && (
             <div className="flex justify-between gap-3">
               <dt>{t('delivery.departed_at')}</dt>
@@ -455,6 +478,54 @@ export function ApproveDialog({
           </Button>
           <Button data-autofocus disabled={busy} onClick={onConfirm}>
             {busy ? t('busy') : t('approve_confirm.confirm')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- dış kargo teslim edildi
+
+/** F5.5 (US-049 AC2): "Teslim edildi" onayı; perakendecinin onay süresi bu andan başlar. */
+export function CarrierDeliveredDialog({
+  busy,
+  error,
+  onClose,
+  onConfirm,
+}: {
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations('orders');
+  return (
+    <Dialog
+      labelledBy="order-carrier-delivered-title"
+      describedBy="order-carrier-delivered-body"
+      onClose={onClose}
+    >
+      <div className="space-y-5" data-testid="order-carrier-delivered-dialog">
+        <div className="space-y-1">
+          <h2 id="order-carrier-delivered-title" className="text-lg font-semibold text-slate-900">
+            {t('carrier_delivered.title')}
+          </h2>
+          <p id="order-carrier-delivered-body" className="text-sm text-slate-500">
+            {t('carrier_delivered.body')}
+          </p>
+        </div>
+        {error !== null && (
+          <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            {t('carrier_delivered.cancel')}
+          </Button>
+          <Button data-autofocus disabled={busy} onClick={onConfirm}>
+            {busy ? t('busy') : t('carrier_delivered.confirm')}
           </Button>
         </div>
       </div>

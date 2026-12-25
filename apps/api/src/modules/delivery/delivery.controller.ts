@@ -128,6 +128,20 @@ export class DeliveriesController {
     );
   }
 
+  /**
+   * F5.5 (US-049 AC2): dış kargo "Teslim edildi" (toptancı; `delivery.assign` kapsamı). Gövde yok,
+   * zaman sunucunun. İsteğe bağlı `Idempotency-Key` genel interceptor'la.
+   */
+  @Post(':id/carrier-delivered')
+  @HttpCode(200)
+  @RequirePermission('delivery.assign')
+  async carrierDelivered(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+  ): Promise<DeliveryView> {
+    return await this.deliveries.carrierDelivered(tenant, idSchema.parse(id));
+  }
+
   /** US-047 AC4: "Teslim edilemedi" (deneme kaydı; sipariş `shipped` kalır). */
   @Post(':id/failed')
   @HttpCode(200)

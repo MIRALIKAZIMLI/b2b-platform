@@ -167,6 +167,8 @@ describe('F5.1a teslimat çekirdeği (entegrasyon)', () => {
         provider: 'own_courier',
         status: 'assigned',
         courierName: view.courierName,
+        carrierName: null,
+        trackingNo: null,
         assignedAt: NOW.toISOString(),
         departedAt: null,
         deliveredAt: null,
@@ -316,7 +318,7 @@ describe('F5.1a teslimat çekirdeği (entegrasyon)', () => {
     expect(item?.addressLine).toBe(order?.delivery_snapshot.addressLine);
   });
 
-  it('F5.1a-AC6 approved siparişe ship DB bekçisinde reddedilir; preparing ve ready_to_ship kabul', async () => {
+  it('F5.1a-AC6 approved siparişe ship DB bekçisinde reddedilir; F5.5 (R58): teslimatsız preparing de reddedilir, ready_to_ship kabul', async () => {
     const placed = await o.place({ stock: '100' });
     await o.approve(placed);
     const insert = `insert into stock_movements (id, seller_id, warehouse_id, variant_id, type,
@@ -350,12 +352,13 @@ describe('F5.1a teslimat çekirdeği (entegrasyon)', () => {
     };
     expect(await attempt()).toBe('23514');
     await o.prepare(placed);
-    expect(await attempt()).toBe('ok');
+    // F5.5 (Müfettiş #122): `preparing`'de ship yalnız dış kargo teslimatı yoldayken (manual-carrier.isolation).
+    expect(await attempt()).toBe('23514');
     await o.assign(placed, (await o.courier(placed.seller)).membershipId);
     expect(await attempt()).toBe('ok');
   });
 
-  it('F5.1a-AC7 kargocu uygun değil 422 (başka işletme, pasif, izinsiz); manual_carrier 422; sipariş değişmez', async () => {
+  it('F5.1a-AC7 kargocu uygun değil 422 (başka işletme, pasif, izinsiz); sipariş değişmez', async () => {
     const placed = await o.preparing();
     const stranger = await newSeller(o.w.region);
     const removed = await o.courier(placed.seller);
@@ -373,15 +376,7 @@ describe('F5.1a teslimat çekirdeği (entegrasyon)', () => {
       expect(res.status, membershipId).toBe(422);
       expect(code(res.body)).toBe('COURIER_NOT_ELIGIBLE');
     }
-    const manual = await (
-      await o.w.seller$(placed.seller)
-    ).post(`/api/v1/orders/${placed.orderId}/delivery`, {
-      provider: 'manual_carrier',
-      carrierName: 'Azərpoçt',
-      trackingNo: 'AZ123',
-    });
-    expect(manual.status).toBe(422);
-    expect(code(manual.body)).toBe('DELIVERY_PROVIDER_NOT_AVAILABLE');
+    // F5.5: `manual_carrier` artık geçerli (manual-carrier.int); kargocusuz sipariş değişmez.
     expect(await o.status(placed)).toBe('preparing');
     expect(await deliveryRow(placed)).toBeUndefined();
 

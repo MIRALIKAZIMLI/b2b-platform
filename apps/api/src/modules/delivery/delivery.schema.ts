@@ -4,6 +4,7 @@
 // elle (drizzle/0055_deliveries.sql). F5.2a/F5.3a/F5.5 kolonları tabloyla gelir; bekçi bu adımda boş tutar.
 // F5.2a (drizzle/0056_delivery_proofs.sql): `cancelled` durumu, `assigned_by`, teslim kanıtı ve
 // "teslim edilemedi" denemeleri (P; yalnız ekleme). FK'lar, RLS, bekçiler ve DEFINER'lar elle.
+// F5.5 (drizzle/0057_manual_carrier.sql): dış kargo CHECK'i, `seller_delivered` kanıtı; bekçiler elle.
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -59,11 +60,18 @@ export const deliveries = pgTable(
       'deliveries_courier_check',
       sql`${table.provider} <> 'own_courier' or ${table.courierMembershipId} is not null`,
     ),
+    // F5.5 (US-049): dış kargoda firma ve takip no dolu (kırpılmış, 1–100), kargocu yok.
+    check(
+      'deliveries_manual_carrier_check',
+      sql`${table.provider} <> 'manual_carrier' or (${table.courierMembershipId} is null and ${table.carrierName} is not null and ${table.trackingNo} is not null and char_length(${table.carrierName}) between 1 and 100 and char_length(${table.trackingNo}) between 1 and 100 and ${table.carrierName} = btrim(${table.carrierName}) and ${table.trackingNo} = btrim(${table.trackingNo}))`,
+    ),
   ],
 );
 
 export const DELIVERY_PROOF_KINDS = [
   'courier_delivered',
+  // F5.5 (Mimar E1): dış kargoda toptancının "Teslim edildi" kaydı (dosya/konum yok).
+  'seller_delivered',
   'buyer_confirmed',
   'auto_confirmed',
   'buyer_disputed',
@@ -89,12 +97,13 @@ export const deliveryProofs = pgTable(
   },
   (table) => [
     index('delivery_proofs_delivery_idx').on(table.deliveryId),
-    uniqueIndex('delivery_proofs_courier_delivered_uq')
+    // F5.5: teslimat başına tek teslim kanıtı (kargocu ya da toptancı).
+    uniqueIndex('delivery_proofs_delivered_uq')
       .on(table.deliveryId)
-      .where(sql`${table.kind} = 'courier_delivered'`),
+      .where(sql`${table.kind} in ('courier_delivered', 'seller_delivered')`),
     check(
       'delivery_proofs_kind_check',
-      sql`${table.kind} in ('courier_delivered', 'buyer_confirmed', 'auto_confirmed', 'buyer_disputed')`,
+      sql`${table.kind} in ('courier_delivered', 'seller_delivered', 'buyer_confirmed', 'auto_confirmed', 'buyer_disputed')`,
     ),
     check(
       'delivery_proofs_geo_pair_check',

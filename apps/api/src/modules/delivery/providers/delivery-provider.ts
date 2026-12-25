@@ -1,5 +1,5 @@
 // Teslimat sağlayıcısı (integrations §6 MVP okuması; F5.1a). MVP'de dış API yok: arayüz + iki yerel
-// sağlayıcı. `own_courier` (toptancının kargocusu) F5.1a'da, `manual_carrier` (firma + takip no) F5.5'te.
+// sağlayıcı: `own_courier` (toptancının kargocusu, F5.1a) ve `manual_carrier` (firma + takip no, F5.5).
 // Sağlayıcı yalnız teslimatın ilk durumunu ve atama kuralını taşır; yazım `DeliveryService`'te.
 import type { DeliveryProviderCode } from '@b2b/shared';
 import type { DeliveryInitial } from '../delivery.state-machine';

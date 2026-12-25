@@ -335,10 +335,19 @@ export function OrderDeliveryCard({ order }: { readonly order: Order }) {
       {contact !== '' && <Text style={styles.body}>{contact}</Text>}
       {order.delivery !== null && (
         <View style={styles.deliveryRow} testID="order-delivery-row">
-          <Text style={styles.hint}>
-            {t('orders.delivery.courier')}:{' '}
-            {order.delivery.courierName ?? t('orders.delivery.no_courier')}
-          </Text>
+          {order.delivery.provider === 'manual_carrier' ? (
+            // F5.5 K1 = A: dış kargo firması ve takip no (yalnız gösterim; seçilip kopyalanabilir).
+            <Text style={styles.hint} selectable testID="order-carrier">
+              {t('orders.delivery.carrier_title')}: {order.delivery.carrierName}
+              {'\n'}
+              {t('orders.delivery.tracking_no')} {order.delivery.trackingNo}
+            </Text>
+          ) : (
+            <Text style={styles.hint}>
+              {t('orders.delivery.courier')}:{' '}
+              {order.delivery.courierName ?? t('orders.delivery.no_courier')}
+            </Text>
+          )}
           <Text style={styles.strong}>{t(`deliveries.status.${order.delivery.status}`)}</Text>
         </View>
       )}

@@ -7,6 +7,8 @@
 // F5.2a (US-047; SF-06; R60, R61; Mimar V5–V8, V13, E3–E6): "Teslim ettim" (kanıt, konum, zaman,
 // fotoğraf) ve "Teslim edilemedi" (deneme). 🔒 Konum ve fotoğraf kimliği log / audit / outbox'a
 // girmez; mesafe ve uyuşmazlık yalnız toptancı bakışında (V7).
+// F5.5 (US-049; K1 = A, K2 = A; Mimar E1–E4): dış kargo (`manual_carrier`) firma + takip no ile
+// `preparing → shipped`; toptancı "Teslim edildi" (`seller_delivered` kanıtı, sunucu zamanı).
 import { Inject, Injectable } from '@nestjs/common';
 import {
   COURIER_OPEN_DELIVERY_STATUSES,
@@ -66,8 +68,9 @@ export class DeliveryService {
   /**
    * `POST /orders/{id}/delivery` (US-046 AC1; V2, V3). `preparing` siparişe kargocu atanır: teslimat
    * `assigned` + sipariş `ready_to_ship` (`201`). Teslimat `assigned` iken aynı uç kargocuyu değiştirir
-   * (`200`, audit). `in_transit` ve sonrası / başka sipariş durumu `409`; kargocu uygun değil `422`;
-   * `manual_carrier` F5.5'e kadar `422`. Depo kapsamlı üye yalnız kendi deposunun siparişi (değilse 404).
+   * (`200`, audit). `in_transit` ve sonrası / başka sipariş durumu `409`; kargocu uygun değil `422`.
+   * F5.5: `manual_carrier` ayrı dal (`assignManual`). Depo kapsamlı üye yalnız kendi deposunun
+   * siparişi (değilse 404).
    */
   async assign(
     tenant: TenantContext,
@@ -76,8 +79,9 @@ export class DeliveryService {
     context: AuditRequestContext,
   ): Promise<AssignResult> {
     const provider = deliveryProvider(body.provider);
-    if (provider === undefined || body.provider !== 'own_courier') {
-      throw new DomainError('DELIVERY_PROVIDER_NOT_AVAILABLE');
+    if (provider === undefined) throw new DomainError('DELIVERY_PROVIDER_NOT_AVAILABLE');
+    if (body.provider === 'manual_carrier') {
+      return await this.assignManual(tenant, orderId, body, context);
     }
     const now = this.clock.now();
     return await withTenantTx(tenant, async (tx) => {
@@ -151,6 +155,105 @@ export class DeliveryService {
         }
       }
       return { created: false, delivery: await this.viewTx(tx, tenant, existing.id) };
+    });
+  }
+
+  /**
+   * F5.5 `POST /orders/{id}/delivery` `manual_carrier` (US-049 AC1; R58, R59; Mimar E2). Yalnız
+   * teslimatı olmayan `preparing` sipariş (teslimat varsa ya da başka durum `409`). Sıra: sipariş +
+   * teslimat kilidi → teslimat `in_transit` (çıkış anı şimdi) → stok `ship` (sipariş hâlâ `preparing`;
+   * bekçi dış kargo teslimatı arar) → sipariş `shipped` + geçmiş + `order.shipped`. Firma ve takip no
+   * audit'e girmez (teslimat satırında).
+   */
+  private async assignManual(
+    tenant: TenantContext,
+    orderId: string,
+    body: Extract<DeliveryAssign, { provider: 'manual_carrier' }>,
+    context: AuditRequestContext,
+  ): Promise<AssignResult> {
+    const now = this.clock.now();
+    return await withTenantTx(tenant, async (tx) => {
+      const order = await this.orders.lockForDeliveryTx(tx, tenant.businessId, orderId);
+      if (order === undefined || !assignScopeCovers(tenant, order)) {
+        throw new DomainError('NOT_FOUND');
+      }
+      const existing = await this.repository.lockByOrderTx(tx, tenant.businessId, orderId);
+      if (existing !== undefined) throw new DomainError('INVALID_STATE_TRANSITION');
+      OrderStateMachine.assertTransition(order.status, 'shipped', 'seller');
+      const id = this.ids.next();
+      await this.repository.insertManualTx(tx, {
+        id,
+        orderId,
+        sellerId: order.sellerId,
+        buyerId: order.buyerId,
+        carrierName: body.carrierName,
+        trackingNo: body.trackingNo,
+        assignedBy: tenant.userId,
+        now,
+      });
+      await this.orders.shipStockTx(tx, order, tenant.userId, now);
+      await this.orders.markShippedTx(tx, order, tenant.userId, now);
+      await this.audit.record(tx, {
+        actor: { type: 'user', userId: tenant.userId },
+        businessId: tenant.businessId,
+        action: 'delivery.shipped_manual',
+        targetType: 'delivery',
+        targetId: id,
+        after: { orderId, provider: 'manual_carrier' },
+        context,
+      });
+      return { created: true, delivery: await this.viewTx(tx, tenant, id) };
+    });
+  }
+
+  /**
+   * F5.5 `POST /deliveries/{id}/carrier-delivered` (US-049 AC2; Mimar E1, E3). Toptancı dış kargonun
+   * ulaştığını kaydeder: yalnız `manual_carrier` + `in_transit` (aksi `409`); kapsam `delivery.assign`
+   * (dışı `404`). Teslim anı sunucu `Clock`'u, konum yok. Sıra: kanıt `seller_delivered` → teslimat
+   * `delivered_pending` → sipariş `delivered_pending_confirmation` + geçmiş + `order.delivered_pending`.
+   */
+  async carrierDelivered(tenant: TenantContext, deliveryId: string): Promise<DeliveryView> {
+    const now = this.clock.now();
+    // Ayar kendi bağlantısıyla okunur: işlem açılmadan önce (iç içe işlem yok).
+    const autoHours = await this.settings.get('delivery.auto_confirm_hours', tenant.businessId);
+    return await withTenantTx(tenant, async (tx) => {
+      const found = await this.repository.findTx(tx, tenant.businessId, deliveryId);
+      if (found === undefined) throw new DomainError('NOT_FOUND');
+      const order = await this.orders.lockForDeliveryTx(tx, tenant.businessId, found.orderId);
+      if (order === undefined || !assignScopeCovers(tenant, order)) {
+        throw new DomainError('NOT_FOUND');
+      }
+      const delivery = await this.repository.lockByOrderTx(tx, tenant.businessId, found.orderId);
+      if (delivery?.id !== deliveryId) throw new DomainError('NOT_FOUND');
+      if (delivery.provider !== 'manual_carrier') throw new DomainError('INVALID_STATE_TRANSITION');
+      DeliveryStateMachine.assertTransition(delivery.status, 'delivered_pending', 'seller');
+      OrderStateMachine.assertTransition(order.status, 'delivered_pending_confirmation', 'seller');
+      await this.repository.insertProofTx(tx, {
+        id: this.ids.next(),
+        deliveryId,
+        sellerId: order.sellerId,
+        buyerId: order.buyerId,
+        kind: 'seller_delivered',
+        fileId: null,
+        geoLat: null,
+        geoLng: null,
+        distanceM: null,
+        userId: tenant.userId,
+        reportedAt: now,
+        now,
+      });
+      await this.repository.markDeliveredTx(tx, deliveryId, {
+        deliveredAt: now,
+        autoConfirmAt: new Date(now.getTime() + autoHours * 3_600_000),
+        locationMismatch: false,
+        now,
+      });
+      await this.orders.markDeliveredPendingTx(tx, order, {
+        userId: tenant.userId,
+        now,
+        autoConfirmHours: autoHours,
+      });
+      return await this.viewTx(tx, tenant, deliveryId);
     });
   }
 
