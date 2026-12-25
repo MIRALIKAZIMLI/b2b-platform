@@ -8,11 +8,11 @@ import { assertLedgerAmount } from '../ledger.service';
 
 const TODAY = '2026-12-25';
 
-function debits(rows: readonly [string, string][]): DebitBucket[] {
+function debits(rows: readonly (readonly [string, string])[]): DebitBucket[] {
   return rows.map(([dueDay, amount]) => ({ dueDay, amount: fromDecimalString(amount) }));
 }
 
-function aged(rows: readonly [string, string][], credit: string) {
+function aged(rows: readonly (readonly [string, string])[], credit: string) {
   const result = ageFifo(debits(rows), fromDecimalString(credit), TODAY);
   return {
     balance: toDecimalString(result.balance, LINE_TOTAL_SCALE),

@@ -543,7 +543,7 @@ describe('F5.6a cari (entegrasyon)', () => {
     );
     expect(second.body.items).toHaveLength(1);
     expect(second.body.nextCursor).toBeNull();
-    const seen = [first.body.items[0].counterpartyId, second.body.items[0].counterpartyId].sort();
+    const seen = [first.body.items[0]?.counterpartyId, second.body.items[0]?.counterpartyId].sort();
     expect(seen).toEqual(
       buyers
         .slice(0, 2)
@@ -894,7 +894,9 @@ describe('F5.6a cari (entegrasyon)', () => {
     );
     const entriesMs = performance.now() - entriesStarted;
     expect(page.status).toBe(200);
-    expect(fromDecimalString(page.body.openingCarry[0].amount).isFinite()).toBe(true);
+    const carry = page.body.openingCarry[0];
+    expect(carry).toBeDefined();
+    expect(fromDecimalString(carry?.amount ?? '0').isFinite()).toBe(true);
     process.stdout.write(
       `F5.6a-PERF 10.000 hareket: bakiye ${balanceMs.toFixed(0)} ms, hareket sayfası ${entriesMs.toFixed(0)} ms\n`,
     );
