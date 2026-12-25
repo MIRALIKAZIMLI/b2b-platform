@@ -431,6 +431,19 @@ export class OrdersRepository {
       .where(eq(orders.id, orderId));
   }
 
+  /** F5.2a: yalnız durum (guard `shipped → delivered_pending_confirmation`'da başka kolona izin vermez). */
+  async updateStatusTx(tx: Tx, orderId: string, status: OrderStatus, now: Date): Promise<void> {
+    await tx.update(orders).set({ status, updatedAt: now }).where(eq(orders.id, orderId));
+  }
+
+  /** F5.2a (E6): "Teslimatı onaylayın" alıcıları (DEFINER `order_confirm_recipients`). */
+  async confirmRecipientsTx(tx: Tx, orderId: string): Promise<string[]> {
+    const rows = await tx.execute<{ user_id: string }>(
+      sql`select user_id from order_confirm_recipients(${orderId}::uuid)`,
+    );
+    return rows.rows.map((row) => row.user_id);
+  }
+
   /** F4.5: iptal; guard yalnız `status`, `cancelled_at`, `updated_at` değişimine izin verir. */
   async cancelTx(tx: Tx, orderId: string, now: Date): Promise<void> {
     await tx

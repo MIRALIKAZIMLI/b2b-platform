@@ -2,14 +2,19 @@
 // tablosu: siparişin satıcısı veya alıcısı okur; yalnız satıcı ekler ve günceller (kolon izinli).
 // Siparişe ve kargocu üyeliğine bileşik FK'lar, RLS, `deliveries_guard` ve DEFINER'lar migration'da
 // elle (drizzle/0055_deliveries.sql). F5.2a/F5.3a/F5.5 kolonları tabloyla gelir; bekçi bu adımda boş tutar.
+// F5.2a (drizzle/0056_delivery_proofs.sql): `cancelled` durumu, `assigned_by`, teslim kanıtı ve
+// "teslim edilemedi" denemeleri (P; yalnız ekleme). FK'lar, RLS, bekçiler ve DEFINER'lar elle.
 import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
   index,
+  integer,
+  numeric,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -32,11 +37,13 @@ export const deliveries = pgTable(
     autoConfirmAt: timestamp('auto_confirm_at', { withTimezone: true }),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     locationMismatch: boolean('location_mismatch').notNull().default(false),
+    assignedBy: uuid('assigned_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [
     uniqueIndex('deliveries_order_uq').on(table.orderId),
+    unique('deliveries_id_parties_uq').on(table.id, table.sellerId, table.buyerId),
     index('deliveries_courier_status_idx').on(table.courierMembershipId, table.status),
     index('deliveries_seller_status_idx').on(table.sellerId, table.status, table.assignedAt),
     index('deliveries_buyer_idx').on(table.buyerId),
@@ -46,11 +53,96 @@ export const deliveries = pgTable(
     check('deliveries_provider_check', sql`${table.provider} in ('own_courier', 'manual_carrier')`),
     check(
       'deliveries_status_check',
-      sql`${table.status} in ('assigned', 'in_transit', 'delivered_pending', 'confirmed', 'disputed', 'resolved')`,
+      sql`${table.status} in ('assigned', 'in_transit', 'delivered_pending', 'confirmed', 'disputed', 'resolved', 'cancelled')`,
     ),
     check(
       'deliveries_courier_check',
       sql`${table.provider} <> 'own_courier' or ${table.courierMembershipId} is not null`,
+    ),
+  ],
+);
+
+export const DELIVERY_PROOF_KINDS = [
+  'courier_delivered',
+  'buyer_confirmed',
+  'auto_confirmed',
+  'buyer_disputed',
+] as const;
+
+/** Teslim kanıtı (US-047 AC1–AC3). 🔒 Konum log/outbox/audit'e girmez; mesafe yalnız toptancıya. */
+export const deliveryProofs = pgTable(
+  'delivery_proofs',
+  {
+    id: uuid('id').primaryKey(),
+    deliveryId: uuid('delivery_id').notNull(),
+    sellerId: uuid('seller_id').notNull(),
+    buyerId: uuid('buyer_id').notNull(),
+    kind: text('kind').notNull(),
+    fileId: uuid('file_id'),
+    geoLat: numeric('geo_lat', { precision: 9, scale: 6 }),
+    geoLng: numeric('geo_lng', { precision: 9, scale: 6 }),
+    distanceM: integer('distance_m'),
+    // F5.3a `auto_confirmed` sistem kaydında boş.
+    userId: uuid('user_id'),
+    reportedAt: timestamp('reported_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('delivery_proofs_delivery_idx').on(table.deliveryId),
+    uniqueIndex('delivery_proofs_courier_delivered_uq')
+      .on(table.deliveryId)
+      .where(sql`${table.kind} = 'courier_delivered'`),
+    check(
+      'delivery_proofs_kind_check',
+      sql`${table.kind} in ('courier_delivered', 'buyer_confirmed', 'auto_confirmed', 'buyer_disputed')`,
+    ),
+    check(
+      'delivery_proofs_geo_pair_check',
+      sql`(${table.geoLat} is null) = (${table.geoLng} is null)`,
+    ),
+    check(
+      'delivery_proofs_distance_check',
+      sql`${table.distanceM} is null or ${table.distanceM} >= 0`,
+    ),
+  ],
+);
+
+export const DELIVERY_FAILURE_REASONS = [
+  'closed',
+  'not_reachable',
+  'refused',
+  'address_wrong',
+  'other',
+] as const;
+
+/** "Teslim edilemedi" denemesi (US-047 AC4). Teslimat `in_transit` kalır; yalnız ekleme. */
+export const deliveryAttempts = pgTable(
+  'delivery_attempts',
+  {
+    id: uuid('id').primaryKey(),
+    deliveryId: uuid('delivery_id').notNull(),
+    sellerId: uuid('seller_id').notNull(),
+    buyerId: uuid('buyer_id').notNull(),
+    reason: text('reason').notNull(),
+    note: text('note'),
+    geoLat: numeric('geo_lat', { precision: 9, scale: 6 }),
+    geoLng: numeric('geo_lng', { precision: 9, scale: 6 }),
+    userId: uuid('user_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('delivery_attempts_delivery_idx').on(table.deliveryId, table.createdAt),
+    check(
+      'delivery_attempts_reason_check',
+      sql`${table.reason} in ('closed', 'not_reachable', 'refused', 'address_wrong', 'other')`,
+    ),
+    check(
+      'delivery_attempts_note_check',
+      sql`${table.note} is null or char_length(${table.note}) between 1 and 500`,
+    ),
+    check(
+      'delivery_attempts_geo_pair_check',
+      sql`(${table.geoLat} is null) = (${table.geoLng} is null)`,
     ),
   ],
 );

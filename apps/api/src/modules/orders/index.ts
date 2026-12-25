@@ -7,6 +7,11 @@ export {
 } from './order-views.service';
 export type { DecisionOrderRow } from './orders.repository';
 export { OrdersConnectionCancelledHandler } from './connection-cancelled.handler';
+export {
+  ORDER_DELIVERY_CANCEL_PORT,
+  type OrderDeliveryCancelPort,
+  type OrderDeliveryState,
+} from './order-delivery-cancel.port';
 export { type OrderActor, OrderStateMachine } from './order.state-machine';
 export type {
   CreatedOrder,

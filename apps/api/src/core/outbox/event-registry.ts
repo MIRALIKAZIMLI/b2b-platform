@@ -128,6 +128,28 @@ export const OUTBOX_EVENTS = {
     queue: 'notifications',
     fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
   },
+  // F5.2a (US-047 AC1, US-048 AC5; E6): "Teslimatı onaylayın"; şubenin `cart.approve` onaylayıcılarının
+  // her biri için bir olay (`order_confirm_recipients`). `hours` = `delivery.auto_confirm_hours`.
+  'order.delivered_pending': {
+    queue: 'notifications',
+    fields: { orderId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id', hours: 'integer' },
+  },
+  // F5.2a (US-047 AC4, V13): teslim edilemedi; toptancının `orders.approve` yetkilileri + atayan
+  // (`delivery_failed_recipients`). Neden ve konum yüke girmez (🔒 R61).
+  'delivery.failed': {
+    queue: 'notifications',
+    fields: { deliveryId: 'id', orderId: 'id', sellerId: 'id', userId: 'id' },
+  },
+  // F5.2a (Müfettiş #122 N2): yeniden atamada eski kargocu.
+  'delivery.unassigned': {
+    queue: 'notifications',
+    fields: { deliveryId: 'id', orderId: 'id', sellerId: 'id', userId: 'id' },
+  },
+  // F5.2a (S2 = B): sipariş toptancı tarafından iptal edildi; teslimatın kargocusu.
+  'delivery.cancelled': {
+    queue: 'notifications',
+    fields: { deliveryId: 'id', orderId: 'id', sellerId: 'id', userId: 'id' },
+  },
   // F4.7 (US-044): belge isteği (`pending` belge açıldı veya `failed` yeniden kuyruğa alındı).
   // Tüketici `documents` (worker PDF üretimi). `businessIds` = [isteyen işletme]; iş kiracı
   // bağlamını oradan, `userId` (isteyen) ile kurar (dosya satırının sahibi bu ikili).

@@ -123,6 +123,9 @@ export const SETTING_DEFINITIONS = {
   'connection.request_expiry_lock_seconds': intSetting(600, 60, 3600),
   'delivery.auto_confirm_hours': intSetting(48, 1, 720),
   'delivery.location_mismatch_meters': intSetting(300, 10, 10_000),
+  // F5.2a (V5, SF-06): "Teslim ettim" istemci zamanı penceresi (ileri kayma dk, geriye en çok saat).
+  'delivery.client_clock_skew_minutes': intSetting(5, 0, 60),
+  'delivery.offline_max_age_hours': intSetting(24, 1, 168),
   // F2.17: en fazla 2 hatırlatma (aşamalar `reminded_7`, `reminded_30`; data-model `buyer_profiles`).
   'dormant.reminder_days': increasingIntListSetting([7, 30], 1, 3650, 2),
   'dormant.warning_day': intSetting(90, 1, 3650),

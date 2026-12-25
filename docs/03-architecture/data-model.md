@@ -37,7 +37,7 @@ Her istek işleminin başında uygulama `SET LOCAL app.business_id = '<uuid>'` �
 **Ek RLS kuralları:**
 
 - `withSystemTx` yalnızca bağlamsız sistem okumaları (ayar, worker) içindir; kiracı verisi göremez: `app.business_id`, `app.user_id` ve `app.is_platform` boştur, T/P/U tablolarında 0 satır döner. S tablolarına yalnızca `SECURITY DEFINER` fonksiyonlarla erişir (F1.4a).
-- Platform bağlamı (`app.is_platform = true`) `orders`, `order_items`, `ledger_entries`, `payments`, `price_lists`, `price_list_items`, `customer_prices`, `branch_discounts` (F3.8), `tier_prices` (F3.9) tablolarında **yazma** iznine sahip değildir (US-016 AC5). F3.3a (R39): `products`, `product_variants`, `product_packaging`, `product_visibility` ve F3.4a'da `product_images`, F3.5a'da `import_jobs`, F4.3a'da `order_status_history` ve `seller_sequences`, F4.4a'da `order_item_changes`, F4.7'de `documents`, F5.1a'da `deliveries` da bu listededir (platform yalnız okur).
+- Platform bağlamı (`app.is_platform = true`) `orders`, `order_items`, `ledger_entries`, `payments`, `price_lists`, `price_list_items`, `customer_prices`, `branch_discounts` (F3.8), `tier_prices` (F3.9) tablolarında **yazma** iznine sahip değildir (US-016 AC5). F3.3a (R39): `products`, `product_variants`, `product_packaging`, `product_visibility` ve F3.4a'da `product_images`, F3.5a'da `import_jobs`, F4.3a'da `order_status_history` ve `seller_sequences`, F4.4a'da `order_item_changes`, F4.7'de `documents`, F5.1a'da `deliveries`, F5.2a'da `delivery_proofs` ve `delivery_attempts` da bu listededir (platform yalnız okur).
 - T tablolarında kiracı politikasının yanında ayrı bir platform politikası bulunur: `current_setting('app.is_platform', true) = 'true'` iken USING ve WITH CHECK (c4-component §7; `withPlatformTx` `app.business_id`'yi boş bıraktığı için kiracı politikası platforma 0 satır gösterir). İlk uygulama F1.7 (`businesses` grubu). US-016 AC5 listesindeki tablolara bu politika **asla** eklenmez. F2.18: `pnpm check-rls` bu listeyi (`PLATFORM_WRITE_FORBIDDEN_TABLES`, `check-rls.ts`) denetler: listedeki tabloda `app.is_platform` geçen veya kiracı koşulu taşımayan yazma politikası (INSERT, UPDATE, DELETE, FOR ALL) CI'ı kırar; tablo henüz yoksa kural atlanır.
 - Alıcı, satıcının ürün ve fiyat tablolarını yalnızca **aktif bağlantı** varsa okuyabilir: bu sorgular `catalog` modülünün `buyer_visible_products` fonksiyonu (ve F3.12a fiyat girdileri için `buyer_price_inputs`) üzerinden yapılır; perakendeci bağlamdan alınır, fonksiyon aktif bağlantıyı kontrol eder.
 
@@ -917,6 +917,8 @@ Miktarlı moda geçiş (S5 = B, iki adım; yeni kolon yok): stok her modda yazı
 
 **F4.4a (`0051_order_approval.sql`; US-039 AC2–AC5, US-043).** Sipariş hareketleri CHECK ile biçimlenir: `reserve` → `on_hand_delta = 0`, `reserved_delta > 0`, `order_id` dolu; `release` → `on_hand_delta = 0`, `reserved_delta < 0`, `order_id` dolu; `ship` → `on_hand_delta < 0`, `reserved_delta = on_hand_delta`, `order_id` dolu. Rezervasyon yalnız `quantity` modunda ve siparişin `fulfillment_warehouse_id` deposundan (S3 = A, toptancının varsayılan deposu); depo `FOR SHARE`, varyantlar id sırasıyla `FOR NO KEY UPDATE` kilitlenir (kilitlenme yok), satılabilir = `on_hand − reserved` taze okunur; yetmeyen satır varsa hiç hareket yazılmaz (`409 STOCK_INSUFFICIENT`). `release` ve `ship` siparişin depo/varyant başına kalan rezervasyonunu (Σ `reserved_delta` > 0) kapatır; rezervasyon yoksa hareket yazmaz.
 
+**F5.2a (`0056_delivery_proofs.sql`; S2 = B, R58).** CHECK `stock_movements_return_check`: `return` → `on_hand_delta > 0`, `reserved_delta = 0`, `order_id` dolu. Siparişli `return` yalnız yoldaki siparişin toptancı iptalinde yazılır: `stock_movements_order_guard` sipariş `shipped`, teslimatı `in_transit` ve en az bir `delivery_attempts` kaydı arar; depo/varyant başına toplam `return` siparişin `ship` toplamını (mutlak değer) aşamaz (çift iade yok). Hareket sipariş güncellenmeden önce yazılır (F4.5 `release` sırası). `release` artık `ready_to_ship` siparişte de kabul edilir (kargocu atanmış ama yola çıkmamış siparişin iptali).
+
 ### 4.11 `cart`
 
 #### `carts` (T: `buyer_id`)
@@ -1063,6 +1065,8 @@ F4.5 (`0053_order_cancel.sql`): `order_status_history_guard` iptal çiftlerini e
 
 F5.1a (`0055_deliveries.sql`): `orders_guard` iki geçişi ekler: `preparing → ready_to_ship` (yalnız `status`, `updated_at`; `assigned` teslimat şart) ve `ready_to_ship → shipped` (yalnız `status`, `shipped_at` dolu, `updated_at`; teslimat `in_transit` ve yazan kargocunun kullanıcısı). `app_user`'a `UPDATE (shipped_at)`. `order_status_history_guard` çiftleri `(preparing, ready_to_ship)`, `(ready_to_ship, shipped)` ekler (yazan satıcı bağlamındaki kullanıcı) ve alıcı iptalinde `(submitted, cancelled)` için `note` 1–500 zorunlu olur (#117 L1). `stock_movements_order_guard`: `ship` yalnız `preparing`/`ready_to_ship` (R58; `approved`'da artık yok). `order_decision_recipients` `shipped` siparişi de kabul eder (olay `order.shipped`).
 
+F5.2a (`0056_delivery_proofs.sql`): `orders_guard` üç geçiş ekler: `shipped → delivered_pending_confirmation` (yalnız `status`, `updated_at`; teslimat `delivered_pending` ve yazan kargocunun kullanıcısı), `ready_to_ship → cancelled` ve `shipped → cancelled` (satıcı iptali, yalnız `status`, `cancelled_at`, `updated_at`; teslimat önce `cancelled` olmalı). `order_status_history_guard` çiftleri `(shipped, delivered_pending_confirmation)` (satıcı bağlamında kargocu), `(ready_to_ship, cancelled)` ve `(shipped, cancelled)` (satıcı, gerekçe `note` 1–500 zorunlu) ekler. Teslim anı `deliveries.delivered_at`'tadır; `orders.delivered_at` F5.3a'da (perakendeci onayı) dolar.
+
 DEFINER `order_submitted_recipients(p_order_id uuid)` (US-054 "Yeni sipariş"): siparişin satıcısında `orders.approve` izinli rolü olan aktif üyeler; yalnız siparişin alıcısı (`connection_assert_buyer_caller`) çağırır, yalnız `submitted` sipariş; yalnız kullanıcı kimliği döner.
 
 #### `favorites` (T: `buyer_id`) — `buyer_id`, `user_id`, `product_id`, `created_at`; PK `(buyer_id, user_id, product_id)`
@@ -1088,6 +1092,7 @@ F3.14 (US-045 AC2). Favori kullanıcıya ve işletmeye özeldir: RLS `buyer_id =
 | auto_confirm_at | timestamptz | null | +48 saat |
 | confirmed_at | timestamptz | null | |
 | location_mismatch | boolean | default false | |
+| assigned_by | uuid | null | F5.2a: son atayan kullanıcı (teslim edilemedi bildirimi) |
 
 İndeks: `(auto_confirm_at) WHERE status = 'delivered_pending'`, `(courier_membership_id, status)`.
 
@@ -1095,7 +1100,22 @@ F5.1a (`0055_deliveries.sql`): `id`, `created_at`, `updated_at` eklenir. CHECK: 
 
 DEFINER'lar (migrator sahipli, `search_path` sabit, yalnız `app_user`): `delivery_courier_user(p_seller_id, p_membership_id)` uygun kargocunun kullanıcı kimliği (bağlam o satıcı olmalı); `delivery_couriers()` çağıran satıcının uygun kargocuları (`membership_id`, `user_id`, `full_name`; telefon yok); `delivery_courier_names(p_delivery_ids uuid[])` çağıranın taraf olduğu teslimatların kargocu adı (en çok 100 kimlik, aksi `22023`). Platform bağlamı `42501`.
 
-#### `delivery_attempts` (P) — `delivery_id`, `seller_id`, `buyer_id`, `reason`, `geo_lat`, `geo_lng`
+F5.2a (`0056_delivery_proofs.sql`; US-047, S2 = B, Mimar V5–V8, E2, E3): `status` CHECK'e `cancelled` eklenir (state-machines §4: `assigned → cancelled`, `in_transit → cancelled`, sipariş iptaliyle aynı işlemde). Yeni kolon `assigned_by` (atayan kullanıcı; INSERT ve yeniden atamada `app.user_id` olmalı; F5.1a satırlarında boş). Benzersiz `(id, seller_id, buyer_id)` (kanıt/deneme FK'sı için). `app_user`'a ek `UPDATE (delivered_at, auto_confirm_at, location_mismatch, assigned_by)`. `deliveries_guard` dalları: `in_transit → delivered_pending` (yalnız `status`, `delivered_at` dolu, `auto_confirm_at` dolu, `location_mismatch`, `updated_at`; siparişin `courier_delivered` kanıtı var; yazan kargocu; sipariş `shipped`); `assigned → cancelled` (sipariş `ready_to_ship`) ve `in_transit → cancelled` (sipariş `shipped`, en az bir deneme) yalnız `status`, `updated_at` değişir, yazan satıcının kullanıcısı. `delivered_at` kayıtlı teslim anıdır (çevrimdışıysa istemcinin bildirdiği; sunucu en çok `delivery.offline_max_age_hours` geri, `delivery.client_clock_skew_minutes` ileri kabul eder); `auto_confirm_at = delivered_at + delivery.auto_confirm_hours` (V8). Sunucu kayıt anı `delivery_proofs.created_at`'tadır (E3). `delivery_courier_user` artık kullanıcı hesabının da `active` olmasını ister (Müfettiş #122 N4).
+
+#### `delivery_attempts` (P) — F5.2a
+
+| Alan | Tip | Kısıt | Not |
+| --- | --- | --- | --- |
+| id | uuid | PK | |
+| delivery_id | uuid | | |
+| seller_id, buyer_id | uuid | | Bileşik FK `(delivery_id, seller_id, buyer_id)` → `deliveries` |
+| reason | text | `closed` / `not_reachable` / `refused` / `address_wrong` / `other` | US-047 AC4 |
+| note | text | null, 1–500 | |
+| geo_lat, geo_lng | numeric(9,6) | null, ikisi birlikte | 🔒 Log/outbox/audit'e girmez (R61) |
+| user_id | uuid | | Yazan kargocu |
+| created_at | timestamptz | | `Clock` |
+
+İndeks `(delivery_id, created_at)`. Yalnız ekleme (UPDATE/DELETE izni yok).
 
 #### `delivery_proofs` (P)
 
@@ -1108,6 +1128,12 @@ DEFINER'lar (migrator sahipli, `search_path` sabit, yalnız `app_user`): `delive
 | geo_lat, geo_lng | numeric(9,6) | null | |
 | distance_m | int | null | Şubeye uzaklık |
 | user_id | uuid | null | |
+| reported_at | timestamptz | | F5.2a: bildirilen teslim anı (`deliveries.delivered_at` ile aynı) |
+| created_at | timestamptz | | F5.2a: sunucu kayıt anı (`Clock`; E3) |
+
+F5.2a (`0056_delivery_proofs.sql`): `id` PK; `kind` CHECK dört değer (F5.2a yalnız `courier_delivered` yazar); bileşik FK `(delivery_id, seller_id, buyer_id)` → `deliveries`, `(seller_id, file_id)` → `files(owner_business_id, id)` (fotoğraf toptancının dosyası); konum çifti birlikte; `distance_m ≥ 0`; benzersiz `(delivery_id) WHERE kind = 'courier_delivered'` (tek teslim kanıtı). 🔒 Konum log/outbox/audit'e girmez; mesafe ve uyuşmazlık yalnız toptancıya döner (V7).
+
+**Kanıt ve deneme RLS (P, F5.2a):** iki tablo `rls:P`, ENABLE + FORCE; `*_party_select` (taraflardan biri), `*_seller_insert` (yalnız satıcı), `*_platform_select`, `*_definer_select` (migrator); `app_user` yalnız SELECT + INSERT (UPDATE/DELETE yok). INSERT bekçileri `delivery_proofs_guard` / `delivery_attempts_guard`: bağlam satıcı, teslimat `in_transit`, yazan teslimatın kargocusu (`user_id = app.user_id`), taraflar teslimatla aynı; kanıtta dosya varsa `delivery_photo`, `ready`. DEFINER'lar: `delivery_proof_file_ref(p_delivery_id)` teslim kanıtı fotoğrafının nesnesi (`bucket`, `object_key`), yalnız çağıran teslimatın tarafıysa (F4.7 `document_file_ref` kalıbı; adı genel, F5.3a itiraz fotoğrafı için `kind` süzgeciyle genişler); `delivery_failed_recipients(p_delivery_id)` toptancının `orders.approve` yetkilileri + `assigned_by` (aktif üyelik); `order_confirm_recipients(p_order_id)` "onaylayın" alıcıları (şubenin `cart.approve` onaylayıcıları, kapsam dahil; gönderen değil, E6). Platform bağlamı `42501`.
 
 #### `disputes` (P)
 

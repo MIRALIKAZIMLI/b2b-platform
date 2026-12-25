@@ -393,6 +393,13 @@
       "when": 1798120460914,
       "tag": "0055_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798191104388,
+      "tag": "0056_delivery_proofs",
+      "breakpoints": true
     }
   ]
 }

@@ -15,6 +15,9 @@ const TABLE: Readonly<Record<string, readonly OrderActor[]>> = {
   'preparing>ready_to_ship': ['seller'],
   'preparing>cancelled': ['seller'],
   'ready_to_ship>shipped': ['seller'],
+  // F5.2a (S2 = B): toptancı kargocu atanmış / teslim edilemeyen yoldaki siparişi iptal eder.
+  'ready_to_ship>cancelled': ['seller'],
+  'shipped>cancelled': ['seller'],
   'preparing>shipped': ['seller'],
   'shipped>delivered_pending_confirmation': ['seller'],
   'delivered_pending_confirmation>delivered': ['buyer', 'system'],
@@ -30,8 +33,8 @@ describe('F4.3a-SM OrderStateMachine', () => {
     ),
   );
 
-  it('F4.3a-SM tabloda 13 geçiş + başlangıç (submitted) var', () => {
-    expect(Object.keys(TABLE)).toHaveLength(13);
+  it('F4.3a-SM tabloda 15 geçiş + başlangıç (submitted) var', () => {
+    expect(Object.keys(TABLE)).toHaveLength(15);
     expect(OrderStateMachine.initial).toBe('submitted');
   });
 

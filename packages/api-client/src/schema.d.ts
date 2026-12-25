@@ -5014,7 +5014,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * İptal (buyer yalnızca submitted; seller approved/preparing)
+         * İptal (buyer yalnızca submitted; seller approved/preparing/ready_to_ship, teslim edilemeyen shipped)
          * @description F4.5 (state-machines §3). Taraf üyeliğin yeteneğinden: perakendeci `orders.cancel_own`
          *     (`branch` kapsamı yalnız kendi şubesinin siparişi; diğeri `404`) ile yalnız `submitted`;
          *     toptancı `orders.cancel` ile `approved` / `preparing` siparişi iptal eder; başka durum
@@ -5024,6 +5024,14 @@ export interface paths {
          *     iptali engellemez. Bildirim karşı tarafa: `order_cancelled_by_buyer` (toptancının onay
          *     yetkilileri) / `order_cancelled_by_seller` (gönderen + şube onaylayıcıları). Idempotency-Key
          *     gerekmez (ikinci çağrı `409`).
+         *
+         *     F5.2a (S2 = B, ADR-0025): toptancı ayrıca `ready_to_ship` siparişi (kargocu atanmış, yola
+         *     çıkmamış; rezervasyon bırakılır, teslimat `cancelled`) ve `shipped` siparişi iptal eder. `shipped`
+         *     iptali yalnız teslimatın en az bir "teslim edilemedi" kaydı varsa (`POST
+         *     /deliveries/{id}/failed`); yoksa `409 ORDER_CANCEL_NOT_ALLOWED`. Miktarlı modda mal `return`
+         *     hareketiyle siparişin `ship` hareketleri kadar ve aynı depoya geri girer. Kargocuya
+         *     `delivery_cancelled` bildirimi. `delivered_pending_confirmation` ve sonrası `409
+         *     INVALID_STATE_TRANSITION`.
          */
         post: {
             parameters: {
@@ -5695,7 +5703,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Teslim ettim (US-047) */
+        /**
+         * Teslim ettim (US-047)
+         * @description F5.2a (SF-06; R60, R61; Mimar V5–V8). İzin `delivery.update_own` (`assigned`); yalnız kendi
+         *     teslimatı (başkasınınki `404`), teslimat `in_transit` değilse `409 INVALID_STATE_TRANSITION`.
+         *     `Idempotency-Key` zorunlu (aynı anahtar aynı yanıtı döner; tek kanıt). Sıra: `cashCollected`
+         *     varsa `422 CASH_COLLECTION_NOT_AVAILABLE` (F5.7a'ya kadar; hiçbir şey yazılmaz) → zaman →
+         *     fotoğraf → konum → kanıt → teslimat `delivered_pending` → sipariş
+         *     `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları).
+         *     **Zaman:** `deliveredAt` yoksa sunucu zamanı; `delivery.offline_max_age_hours`'tan (24) eski
+         *     `422 DELIVERY_TIMESTAMP_TOO_OLD`, `delivery.client_clock_skew_minutes`'tan (5) ileri `422
+         *     DELIVERY_TIMESTAMP_IN_FUTURE`. `autoConfirmAt = deliveredAt + delivery.auto_confirm_hours`.
+         *     **Fotoğraf:** toptancı `requireDeliveryPhoto` açıksa zorunlu (`422 DELIVERY_PHOTO_REQUIRED`);
+         *     verilen dosya bu işletmenin `delivery_photo` amaçlı `ready` dosyası değilse `422
+         *     DELIVERY_PHOTO_INVALID`. **Konum:** `lat` ve `lng` birlikte; yoksa `locationMismatch = true`;
+         *     şubenin konumu varsa mesafe hesaplanır ve `delivery.location_mismatch_meters`'tan (300) uzaksa
+         *     `locationMismatch = true`; şube konumu yoksa mesafe boş, işaret yok. 🔒 Konum log, audit ve
+         *     outbox'a girmez; mesafe ve uyuşmazlık yalnız toptancıya döner.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5720,6 +5745,7 @@ export interface paths {
                          * @description Çevrimdışı gönderimde istemci zamanı
                          */
                         deliveredAt?: string;
+                        /** @description F5.7a'ya kadar `422 CASH_COLLECTION_NOT_AVAILABLE` */
                         cashCollected?: {
                             amount?: components["schemas"]["Decimal"];
                             currency?: components["schemas"]["CurrencyCode"];
@@ -5733,8 +5759,13 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Delivery"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
                 422: components["responses"]["Error"];
             };
         };
@@ -5753,7 +5784,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Teslim edilemedi (US-047 AC4) */
+        /**
+         * Teslim edilemedi (US-047 AC4)
+         * @description F5.2a. İzin `delivery.update_own` (`assigned`); yalnız kendi `in_transit` teslimatı (aksi `404` /
+         *     `409`). Teslimat ve sipariş durumu değişmez (`shipped` kalır); bir deneme kaydı yazılır ve
+         *     toptancının `orders.approve` yetkilileri ile atayan kullanıcıya `delivery_failed` bildirimi
+         *     gider. Her çağrı ayrı denemedir (Idempotency-Key gerekmez; Mimar E4). 🔒 Konum log, audit ve
+         *     outbox'a girmez. Deneme kaydı toptancının siparişi iptal edebilmesinin ön koşuludur (S2 = B).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5770,6 +5808,7 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         reason: "closed" | "not_reachable" | "refused" | "address_wrong" | "other";
+                        note?: string;
                         lat?: number;
                         lng?: number;
                     };
@@ -5781,8 +5820,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Delivery"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -8863,7 +8908,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "ORDER_DOCUMENT_NOT_AVAILABLE" | "COURIER_NOT_ELIGIBLE" | "DELIVERY_PROVIDER_NOT_AVAILABLE" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "CAPABILITY_REQUIRED" | "NOT_FOUND" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_CONFLICT" | "RATE_LIMITED" | "CONFIRMATION_REQUIRED" | "OTP_RATE_LIMITED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_LOCKED" | "SMS_UNAVAILABLE" | "SEARCH_UNAVAILABLE" | "TOTP_REQUIRED" | "TOTP_INVALID" | "REFRESH_TOKEN_REUSED" | "USER_DISABLED" | "BUSINESS_SUSPENDED" | "SUBSCRIPTION_READ_ONLY" | "ENTITLEMENT_LIMIT_REACHED" | "VOEN_INVALID" | "VOEN_ALREADY_REGISTERED" | "VOEN_REQUIRED" | "SELLER_APPLICATION_ALREADY_PENDING" | "PHONE_ALREADY_REGISTERED" | "LAST_ADMIN_PROTECTED" | "MEMBER_ALREADY_EXISTS" | "CONNECTION_ALREADY_ACTIVE" | "CONNECTION_REQUEST_ALREADY_PENDING" | "CONNECTION_REQUEST_EXPIRED" | "CONNECTION_BLOCKED" | "CONNECTION_COOLDOWN_ACTIVE" | "CONNECTION_DAILY_QUOTA_EXCEEDED" | "CONNECTION_NOT_ACTIVE" | "PRICE_NOT_AVAILABLE" | "QTY_NOT_MULTIPLE" | "BELOW_MIN_ORDER_QTY" | "BELOW_MIN_ORDER_AMOUNT" | "VARIANT_UNAVAILABLE" | "CURRENCY_MISMATCH" | "STOCK_INSUFFICIENT" | "ORDER_QTY_INCREASE_NOT_ALLOWED" | "ORDER_EMPTY_USE_REJECT" | "DELIVERY_PHOTO_REQUIRED" | "DELIVERY_TIMESTAMP_TOO_OLD" | "FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "SETTING_OUT_OF_RANGE" | "SETTING_SCOPE_NOT_ALLOWED" | "JOB_TITLE_IN_USE" | "PRICE_LIST_IN_USE" | "PRICE_LIST_DEFAULT_PROTECTED" | "STOCK_MODE_MISMATCH" | "STOCK_UNCOUNTED_VARIANTS" | "CART_NOT_OPEN" | "CART_ITEM_LIMIT" | "BRANCH_INACTIVE" | "CART_EMPTY" | "BRANCH_ADDRESS_REQUIRED" | "ORDER_DOCUMENT_NOT_AVAILABLE" | "COURIER_NOT_ELIGIBLE" | "DELIVERY_PROVIDER_NOT_AVAILABLE" | "DELIVERY_TIMESTAMP_IN_FUTURE" | "DELIVERY_PHOTO_INVALID" | "CASH_COLLECTION_NOT_AVAILABLE" | "ORDER_CANCEL_NOT_ALLOWED" | "INTERNAL_ERROR";
         /** @example +994501234567 */
         PhoneE164: string;
         Voen: string;
@@ -10147,7 +10192,7 @@ export interface components {
             priceChangedPackagingIds: string[];
         };
         /** @enum {string} */
-        DeliveryStatus: "assigned" | "in_transit" | "delivered_pending" | "confirmed" | "disputed" | "resolved";
+        DeliveryStatus: "assigned" | "in_transit" | "delivered_pending" | "confirmed" | "disputed" | "resolved" | "cancelled";
         DeliverySummary: {
             /** Format: uuid */
             id: string;
@@ -10159,6 +10204,24 @@ export interface components {
             assignedAt: string;
             /** Format: date-time */
             departedAt: string | null;
+            /**
+             * Format: date-time
+             * @description F5.2a "Teslim ettim" anı (çevrimdışıysa istemcinin bildirdiği)
+             */
+            deliveredAt: string | null;
+            /**
+             * Format: date-time
+             * @description F5.2a (V8) teslim anı + `delivery.auto_confirm_hours`
+             */
+            autoConfirmAt: string | null;
+            /** @description F5.2a "teslim edilemedi" kayıt sayısı */
+            attemptCount: number;
+            /** @description F5.2a; yalnız toptancıya (V7) */
+            locationMismatch?: boolean;
+            /** @description F5.2a teslim konumunun şubeye uzaklığı (m); yalnız toptancıya (V7) */
+            distanceM?: number | null;
+            /** @description F5.2a teslim fotoğrafı */
+            photoUrl?: string | null;
         };
         Delivery: components["schemas"]["DeliverySummary"] & {
             /** Format: uuid */
@@ -10275,7 +10338,7 @@ export interface components {
             deliveredAt: string | null;
             /**
              * Format: date-time
-             * @description F5'te dolar
+             * @description F5.2a teslimatın `autoConfirmAt` değeri (V8)
              */
             autoConfirmAt?: string | null;
             autoConfirmed: boolean;

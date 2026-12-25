@@ -97,6 +97,11 @@ export const stockMovements = pgTable(
       'stock_movements_ship_check',
       sql`${table.type} <> 'ship' or (${table.onHandDelta} < 0 and ${table.reservedDelta} = ${table.onHandDelta} and ${table.orderId} is not null)`,
     ),
+    // F5.2a (S2 = B): yoldaki siparişin iptalinde mal depoya geri girer.
+    check(
+      'stock_movements_return_check',
+      sql`${table.type} <> 'return' or (${table.onHandDelta} > 0 and ${table.reservedDelta} = 0 and ${table.orderId} is not null)`,
+    ),
     check(
       'stock_movements_lot_no_check',
       sql`${table.lotNo} is null or char_length(${table.lotNo}) between 1 and 64`,

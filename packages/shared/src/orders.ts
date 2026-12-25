@@ -286,6 +286,8 @@ export interface OrderDetailView extends Omit<OrderSummaryView, 'itemCount' | 't
   readonly total: string;
   readonly paymentTermDays: number;
   readonly deliveredAt: string | null;
+  /** F5.2a (V8): teslimatın otomatik onay anı (`deliveries.auto_confirm_at`). */
+  readonly autoConfirmAt: string | null;
   readonly autoConfirmed: boolean;
   readonly rejectReason: string | null;
   readonly deliverySnapshot: OrderDeliverySnapshotView;

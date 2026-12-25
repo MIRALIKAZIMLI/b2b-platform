@@ -13,8 +13,10 @@ const TRANSITIONS: Readonly<
   submitted: { approved: ['seller'], rejected: ['seller'], cancelled: ['buyer', 'system'] },
   approved: { preparing: ['seller'], cancelled: ['seller'] },
   preparing: { ready_to_ship: ['seller'], shipped: ['seller'], cancelled: ['seller'] },
-  ready_to_ship: { shipped: ['seller'] },
-  shipped: { delivered_pending_confirmation: ['seller'] },
+  // F5.2a (S2 = B): toptancı kargocu atanmış / teslim edilemeyen yoldaki siparişi iptal eder
+  // (`shipped` iptali yalnız deneme kaydı varsa; servis ve `orders_guard` denetler).
+  ready_to_ship: { shipped: ['seller'], cancelled: ['seller'] },
+  shipped: { delivered_pending_confirmation: ['seller'], cancelled: ['seller'] },
   delivered_pending_confirmation: { delivered: ['buyer', 'system'], disputed: ['buyer'] },
   disputed: { delivered: ['seller'] },
   delivered: {},

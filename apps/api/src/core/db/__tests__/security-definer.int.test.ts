@@ -51,6 +51,9 @@ const EXPECTED_FUNCTIONS = [
   'delivery_courier_names',
   'delivery_courier_user',
   'delivery_couriers',
+  // F5.2a (V7, V13, E6): kanıt fotoğrafı nesnesi, teslim edilemedi ve "onaylayın" alıcıları.
+  'delivery_failed_recipients',
+  'delivery_proof_file_ref',
   'dev_sms_outbox_insert',
   'dev_sms_outbox_list',
   'directory_buyer_cards',
@@ -77,6 +80,8 @@ const EXPECTED_FUNCTIONS = [
   'list_my_memberships',
   // F4.4a (US-054): onay/red bildirimi alıcıları (gönderen + şube onaylayıcıları).
   'order_cancel_recipients',
+  // F5.2a (E6): "Teslimatı onaylayın" alıcıları (şube onaylayıcıları, kapsam dahil).
+  'order_confirm_recipients',
   'order_decision_recipients',
   // F4.3a: sipariş satırı ambalajı varyantın ambalajı mı (guard yardımcısı).
   'order_item_packaging_matches',

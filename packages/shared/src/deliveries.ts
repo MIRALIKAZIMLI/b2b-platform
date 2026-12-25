@@ -12,6 +12,8 @@ export const DELIVERY_STATUSES = [
   'confirmed',
   'disputed',
   'resolved',
+  // F5.2a (S2 = B): sipariş toptancı tarafından iptal edildi (yola çıkmadan / teslim edilemedi sonrası).
+  'cancelled',
 ] as const;
 export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 
@@ -53,6 +55,50 @@ export const deliveryListQuerySchema = z.strictObject({
 });
 export type DeliveryListQuery = z.infer<typeof deliveryListQuerySchema>;
 
+/** F5.2a (US-047 AC4): "teslim edilemedi" nedenleri (openapi `/deliveries/{id}/failed`). */
+export const DELIVERY_FAILURE_REASONS = [
+  'closed',
+  'not_reachable',
+  'refused',
+  'address_wrong',
+  'other',
+] as const;
+export type DeliveryFailureReason = (typeof DELIVERY_FAILURE_REASONS)[number];
+
+const latitude = z.number().min(-90).max(90);
+const longitude = z.number().min(-180).max(180);
+
+/** Konum çifti birlikte gelir (ikisi de var ya da ikisi de yok). */
+function geoPair(value: { lat?: number | undefined; lng?: number | undefined }): boolean {
+  return (value.lat === undefined) === (value.lng === undefined);
+}
+
+/**
+ * `POST /deliveries/{id}/delivered` (US-047 AC1–AC3; SF-06). `cashCollected` sözleşmede var ama
+ * F5.7a'ya kadar servis `422 CASH_COLLECTION_NOT_AVAILABLE` döner (biçimi burada denetlenmez).
+ */
+export const deliveryDeliveredSchema = z
+  .strictObject({
+    photoFileId: z.uuid().optional(),
+    lat: latitude.optional(),
+    lng: longitude.optional(),
+    deliveredAt: z.iso.datetime({ offset: true }).optional(),
+    cashCollected: z.unknown().optional(),
+  })
+  .refine(geoPair, { path: ['lat'], message: 'geo_pair' });
+export type DeliveryDelivered = z.infer<typeof deliveryDeliveredSchema>;
+
+/** `POST /deliveries/{id}/failed` (US-047 AC4). */
+export const deliveryFailedSchema = z
+  .strictObject({
+    reason: z.enum(DELIVERY_FAILURE_REASONS),
+    note: z.string().trim().min(1).max(500).optional(),
+    lat: latitude.optional(),
+    lng: longitude.optional(),
+  })
+  .refine(geoPair, { path: ['lat'], message: 'geo_pair' });
+export type DeliveryFailed = z.infer<typeof deliveryFailedSchema>;
+
 /** openapi `DeliverySummary`: sipariş liste/detayındaki teslimat özeti (iki taraf). */
 export interface DeliverySummaryView {
   readonly id: string;
@@ -62,6 +108,17 @@ export interface DeliverySummaryView {
   readonly courierName: string | null;
   readonly assignedAt: string;
   readonly departedAt: string | null;
+  /** F5.2a "Teslim ettim" anı (çevrimdışıysa istemcinin bildirdiği). */
+  readonly deliveredAt: string | null;
+  /** F5.2a (V8) teslim anı + `delivery.auto_confirm_hours`. */
+  readonly autoConfirmAt: string | null;
+  /** F5.2a "teslim edilemedi" kayıt sayısı. */
+  readonly attemptCount: number;
+  /** F5.2a (V7) yalnız toptancıya: konum uyuşmazlığı ve şubeye uzaklık (m). */
+  readonly locationMismatch?: boolean;
+  readonly distanceM?: number | null;
+  /** F5.2a yalnız sipariş detayında: teslim fotoğrafının süreli okuma adresi (iki taraf). */
+  readonly photoUrl?: string | null;
 }
 
 /** openapi `Delivery`: toptancı listesi satırı ve atama / yola çıkış yanıtı. */

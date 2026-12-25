@@ -334,6 +334,26 @@ export const ERROR_MESSAGES: Readonly<Record<ErrorCode, ErrorMessageText>> = {
     ru: 'Этот способ доставки пока недоступен.',
     tr: 'Bu teslimat yöntemi henüz kullanılamıyor.',
   },
+  DELIVERY_TIMESTAMP_IN_FUTURE: {
+    az: 'Təhvil vaxtı gələcəkdədir. Telefonun saatını yoxlayın.',
+    ru: 'Время доставки в будущем. Проверьте часы телефона.',
+    tr: 'Teslim zamanı ileri tarihli. Telefonun saatini kontrol edin.',
+  },
+  DELIVERY_PHOTO_INVALID: {
+    az: 'Foto bu çatdırılma üçün istifadə edilə bilməz. Yenidən çəkin.',
+    ru: 'Это фото нельзя использовать для доставки. Сделайте снимок заново.',
+    tr: 'Bu fotoğraf teslim için kullanılamaz. Yeniden çekin.',
+  },
+  CASH_COLLECTION_NOT_AVAILABLE: {
+    az: 'Qapıda ödənişin qeydi hələ mövcud deyil.',
+    ru: 'Отметка оплаты при доставке пока недоступна.',
+    tr: 'Kapıda tahsilat kaydı henüz kullanılamıyor.',
+  },
+  ORDER_CANCEL_NOT_ALLOWED: {
+    az: 'Yoldakı sifariş yalnız "Təhvil verilə bilmədi" qeydindən sonra ləğv edilə bilər.',
+    ru: 'Заказ в пути можно отменить только после отметки «Не удалось доставить».',
+    tr: 'Yoldaki sipariş yalnız "Teslim edilemedi" kaydından sonra iptal edilebilir.',
+  },
   INTERNAL_ERROR: {
     az: 'Gözlənilməz xəta baş verdi. Bir az sonra yenidən cəhd edin.',
     ru: 'Произошла непредвиденная ошибка. Повторите попытку позже.',

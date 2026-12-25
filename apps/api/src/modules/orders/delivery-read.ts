@@ -1,7 +1,8 @@
 // F5.1a okuma istisnası (Mimar E1; c4-component §3): `orders`, `delivery` modülünün tablosunu
 // yalnız burada ve yalnız salt okuma SQL'iyle okur (TS içe aktarma yok; bağımlılık yönü
 // `delivery → orders` korunur). İki kullanım: kargocunun `orders.view (assigned)` kapsamı (V1) ve
-// sipariş liste/detayındaki `delivery` özeti. Teslimat yazımı yalnız `delivery` modülündedir.
+// sipariş liste/detayındaki `delivery` özeti (F5.2a: kanıt/deneme özeti ve kanıt fotoğrafı nesnesi).
+// Teslimat yazımı (iptal dahil, ADR-0025) yalnız `delivery` modülündedir.
 import type { DeliveryProviderCode, DeliveryStatus, DeliverySummaryView } from '@b2b/shared';
 import { type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
@@ -15,9 +16,14 @@ export function courierAssignedCondition(membershipId: string): SQL {
   return sql`exists (select 1 from deliveries d where d.order_id = ${orders.id} and d.courier_membership_id = ${membershipId})`;
 }
 
-/** Siparişlerin teslimat özeti (yoksa haritada yok). Kargocu adları 100'lük parçalarla. */
+/**
+ * Siparişlerin teslimat özeti (yoksa haritada yok). Kargocu adları 100'lük parçalarla. F5.2a: teslim
+ * anı, otomatik onay anı, deneme sayısı; V7 konum uyuşmazlığı ve mesafe yalnız toptancı bakışında
+ * (`viewerBusinessId` teslimatın satıcısıysa). Ham konum hiç okunmaz.
+ */
 export async function deliverySummariesTx(
   tx: Tx,
+  viewerBusinessId: string,
   orderIds: readonly string[],
 ): Promise<Map<string, DeliverySummaryView>> {
   const result = new Map<string, DeliverySummaryView>();
@@ -25,29 +31,72 @@ export async function deliverySummariesTx(
   const rows = await tx.execute<{
     id: string;
     order_id: string;
+    seller_id: string;
     provider: DeliveryProviderCode;
     status: DeliveryStatus;
     assigned_at: Date | string;
     departed_at: Date | string | null;
+    delivered_at: Date | string | null;
+    auto_confirm_at: Date | string | null;
+    location_mismatch: boolean;
+    attempt_count: number | string;
+    distance_m: number | null;
   }>(
-    sql`select id, order_id, provider, status, assigned_at, departed_at from deliveries
-         where order_id = any(${`{${orderIds.join(',')}}`}::uuid[])`,
+    sql`select d.id, d.order_id, d.seller_id, d.provider, d.status, d.assigned_at, d.departed_at,
+               d.delivered_at, d.auto_confirm_at, d.location_mismatch,
+               (select count(*) from delivery_attempts a where a.delivery_id = d.id) as attempt_count,
+               (select p.distance_m from delivery_proofs p
+                 where p.delivery_id = d.id and p.kind = 'courier_delivered') as distance_m
+          from deliveries d
+         where d.order_id = any(${`{${orderIds.join(',')}}`}::uuid[])`,
   );
   const names = await courierNamesTx(
     tx,
     rows.rows.map((row) => row.id),
   );
   for (const row of rows.rows) {
-    result.set(row.order_id, {
+    const base: DeliverySummaryView = {
       id: row.id,
       provider: row.provider,
       status: row.status,
       courierName: names.get(row.id) ?? null,
-      assignedAt: new Date(row.assigned_at).toISOString(),
-      departedAt: row.departed_at === null ? null : new Date(row.departed_at).toISOString(),
-    });
+      assignedAt: iso(row.assigned_at),
+      departedAt: isoOrNull(row.departed_at),
+      deliveredAt: isoOrNull(row.delivered_at),
+      autoConfirmAt: isoOrNull(row.auto_confirm_at),
+      attemptCount: Number(row.attempt_count),
+    };
+    result.set(
+      row.order_id,
+      row.seller_id === viewerBusinessId
+        ? { ...base, locationMismatch: row.location_mismatch, distanceM: row.distance_m }
+        : base,
+    );
   }
   return result;
+}
+
+/**
+ * F5.2a (V7): teslim kanıtı fotoğrafının depo nesnesi (DEFINER `delivery_proof_file_ref`; yalnız
+ * teslimatın taraflarına). Fotoğraf yoksa undefined.
+ */
+export async function deliveryProofFileTx(
+  tx: Tx,
+  deliveryId: string,
+): Promise<{ bucket: 'public' | 'private'; objectKey: string } | undefined> {
+  const rows = await tx.execute<{ bucket: 'public' | 'private'; object_key: string }>(
+    sql`select bucket, object_key from delivery_proof_file_ref(${deliveryId}::uuid)`,
+  );
+  const row = rows.rows[0];
+  return row === undefined ? undefined : { bucket: row.bucket, objectKey: row.object_key };
+}
+
+function iso(value: Date | string): string {
+  return new Date(value).toISOString();
+}
+
+function isoOrNull(value: Date | string | null): string | null {
+  return value === null ? null : iso(value);
 }
 
 /** Teslimat kimliği → kargocu adı (DEFINER `delivery_courier_names`; yalnız taraflara). */

@@ -14,7 +14,8 @@ import type {
 import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import type { TenantContext } from '../../core/tenant-context';
-import { deliverySummariesTx } from './delivery-read';
+import { FilesService } from '../files';
+import { deliveryProofFileTx, deliverySummariesTx } from './delivery-read';
 import { historyActor, orderScope } from './order-scope';
 import { type OrderRow, OrderViewsRepository } from './order-views.repository';
 
@@ -49,7 +50,22 @@ export interface ReorderSource {
 
 @Injectable()
 export class OrderViewsService {
-  constructor(@Inject(OrderViewsRepository) private readonly repository: OrderViewsRepository) {}
+  constructor(
+    @Inject(OrderViewsRepository) private readonly repository: OrderViewsRepository,
+    @Inject(FilesService) private readonly files: Pick<FilesService, 'objectReadUrl'>,
+  ) {}
+
+  /**
+   * F5.2a (`delivery` modülü çağırır): siparişlerin teslimat özeti, çağıranın işleminde. V7 mesafe ve
+   * uyuşmazlık yalnız toptancı bakışında.
+   */
+  async deliverySummariesTx(
+    tx: Tx,
+    viewerBusinessId: string,
+    orderIds: readonly string[],
+  ): Promise<Map<string, DeliverySummaryView>> {
+    return await deliverySummariesTx(tx, viewerBusinessId, orderIds);
+  }
 
   async list(tenant: TenantContext, query: OrderListQuery): Promise<OrderListView> {
     const scope = orderScope(tenant);
@@ -79,6 +95,7 @@ export class OrderViewsService {
       );
       const deliveries = await deliverySummariesTx(
         tx,
+        tenant.businessId,
         page.map((row) => row.id),
       );
       return {
@@ -157,7 +174,7 @@ export class OrderViewsService {
 
   async detail(tenant: TenantContext, orderId: string): Promise<OrderDetailView> {
     const scope = orderScope(tenant);
-    return await withTenantTx(tenant, async (tx) => {
+    const { view, photo } = await withTenantTx(tenant, async (tx) => {
       const row = await this.repository.findTx(tx, tenant.businessId, scope, orderId);
       if (row === undefined) throw new DomainError('NOT_FOUND');
       const [items, reasons, history, names, deliveries] = [
@@ -165,11 +182,15 @@ export class OrderViewsService {
         await this.repository.changeReasonsTx(tx, orderId),
         await this.repository.historyTx(tx, orderId),
         await this.repository.partyNamesTx(tx, [row.sellerId, row.buyerId]),
-        await deliverySummariesTx(tx, [orderId]),
+        await deliverySummariesTx(tx, tenant.businessId, [orderId]),
       ];
-      const base = header(row, names, deliveries.get(orderId) ?? null);
+      const delivery = deliveries.get(orderId) ?? null;
+      // F5.2a (V7): teslim fotoğrafı iki tarafa, süreli okuma adresiyle (fotoğraf toptancının dosyası).
+      // Okuma adresi ayar okur (kendi bağlantısı): işlem kapandıktan sonra üretilir.
+      const proofFile = delivery === null ? undefined : await deliveryProofFileTx(tx, delivery.id);
+      const base = header(row, names, delivery === null ? null : { ...delivery, photoUrl: null });
       const snapshot = row.deliverySnapshot;
-      return {
+      const detailView: OrderDetailView = {
         ...base,
         vatIncluded: row.vatIncluded,
         subtotal: row.subtotal,
@@ -178,6 +199,7 @@ export class OrderViewsService {
         total: row.total,
         paymentTermDays: row.paymentTermDays,
         deliveredAt: row.deliveredAt?.toISOString() ?? null,
+        autoConfirmAt: delivery?.autoConfirmAt ?? null,
         autoConfirmed: row.autoConfirmed,
         rejectReason: row.rejectReason,
         deliverySnapshot: {
@@ -216,7 +238,11 @@ export class OrderViewsService {
           note: entry.note,
         })),
       };
+      return { view: detailView, photo: proofFile };
     });
+    if (photo === undefined || view.delivery === null) return view;
+    const photoUrl = await this.files.objectReadUrl(photo, tenant.businessId);
+    return { ...view, delivery: { ...view.delivery, photoUrl } };
   }
 }
 

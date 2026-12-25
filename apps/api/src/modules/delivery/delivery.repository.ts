@@ -3,13 +3,10 @@
 // karşılama deposundan (izinli yön `delivery → orders`).
 import { Injectable } from '@nestjs/common';
 import type { DeliveryProviderCode, DeliveryStatus } from '@b2b/shared';
-import { and, desc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
 import { orders } from '../orders';
-import { deliveries } from './delivery.schema';
-
-/** `delivery_courier_names` kimlik sınırı (22023); sayfa boyu (≤ 100) bunu aşmaz. */
-export const COURIER_NAMES_MAX = 100;
+import { deliveries, deliveryAttempts, deliveryProofs } from './delivery.schema';
 
 export interface DeliveryRow {
   readonly id: string;
@@ -21,6 +18,7 @@ export interface DeliveryRow {
   readonly courierMembershipId: string | null;
   readonly assignedAt: Date;
   readonly departedAt: Date | null;
+  readonly assignedBy: string | null;
 }
 
 export interface CourierRow {
@@ -39,6 +37,7 @@ const deliveryColumns = {
   courierMembershipId: deliveries.courierMembershipId,
   assignedAt: deliveries.assignedAt,
   departedAt: deliveries.departedAt,
+  assignedBy: deliveries.assignedBy,
 };
 
 @Injectable()
@@ -73,10 +72,12 @@ export class DeliveryRepository {
       provider: DeliveryProviderCode;
       status: DeliveryStatus;
       courierMembershipId: string;
+      assignedBy: string;
       now: Date;
     },
   ): Promise<void> {
     await tx.insert(deliveries).values({
+      assignedBy: input.assignedBy,
       id: input.id,
       orderId: input.orderId,
       sellerId: input.sellerId,
@@ -90,16 +91,20 @@ export class DeliveryRepository {
     });
   }
 
-  /** V3: yalnız kargocu ve atama anı (guard yalnız bu kolonlara izin verir). */
+  /** V3: yalnız kargocu, atama anı ve atayan (guard yalnız bu kolonlara izin verir). */
   async reassignTx(
     tx: Tx,
     deliveryId: string,
-    courierMembershipId: string,
-    now: Date,
+    input: { courierMembershipId: string; assignedBy: string; now: Date },
   ): Promise<void> {
     await tx
       .update(deliveries)
-      .set({ courierMembershipId, assignedAt: now, updatedAt: now })
+      .set({
+        courierMembershipId: input.courierMembershipId,
+        assignedBy: input.assignedBy,
+        assignedAt: input.now,
+        updatedAt: input.now,
+      })
       .where(eq(deliveries.id, deliveryId));
   }
 
@@ -111,7 +116,118 @@ export class DeliveryRepository {
       .where(eq(deliveries.id, deliveryId));
   }
 
-  /** US-046 AC3: kargocuya atanmış, verilen durumlardaki teslimatlar (en yeni atama önce, imleç id). */
+  /**
+   * F5.2a "Teslim ettim": `in_transit → delivered_pending` + teslim anı, otomatik onay anı, konum
+   * işareti (guard yalnız bu kolonlara izin verir; kanıt önce yazılır).
+   */
+  async markDeliveredTx(
+    tx: Tx,
+    deliveryId: string,
+    input: { deliveredAt: Date; autoConfirmAt: Date; locationMismatch: boolean; now: Date },
+  ): Promise<void> {
+    await tx
+      .update(deliveries)
+      .set({
+        status: 'delivered_pending',
+        deliveredAt: input.deliveredAt,
+        autoConfirmAt: input.autoConfirmAt,
+        locationMismatch: input.locationMismatch,
+        updatedAt: input.now,
+      })
+      .where(eq(deliveries.id, deliveryId));
+  }
+
+  /** F5.2a (S2 = B): sipariş iptaliyle teslimat `cancelled` (yalnız durum). */
+  async cancelTx(tx: Tx, deliveryId: string, now: Date): Promise<void> {
+    await tx
+      .update(deliveries)
+      .set({ status: 'cancelled', updatedAt: now })
+      .where(eq(deliveries.id, deliveryId));
+  }
+
+  /** F5.2a teslim kanıtı (🔒 konum yalnız tabloya; log/outbox/audit'e girmez). */
+  async insertProofTx(
+    tx: Tx,
+    input: {
+      id: string;
+      deliveryId: string;
+      sellerId: string;
+      buyerId: string;
+      fileId: string | null;
+      geoLat: string | null;
+      geoLng: string | null;
+      distanceM: number | null;
+      userId: string;
+      reportedAt: Date;
+      now: Date;
+    },
+  ): Promise<void> {
+    await tx.insert(deliveryProofs).values({
+      id: input.id,
+      deliveryId: input.deliveryId,
+      sellerId: input.sellerId,
+      buyerId: input.buyerId,
+      kind: 'courier_delivered',
+      fileId: input.fileId,
+      geoLat: input.geoLat,
+      geoLng: input.geoLng,
+      distanceM: input.distanceM,
+      userId: input.userId,
+      reportedAt: input.reportedAt,
+      createdAt: input.now,
+    });
+  }
+
+  /** F5.2a "teslim edilemedi" denemesi (yalnız ekleme). */
+  async insertAttemptTx(
+    tx: Tx,
+    input: {
+      id: string;
+      deliveryId: string;
+      sellerId: string;
+      buyerId: string;
+      reason: string;
+      note: string | null;
+      geoLat: string | null;
+      geoLng: string | null;
+      userId: string;
+      now: Date;
+    },
+  ): Promise<void> {
+    await tx.insert(deliveryAttempts).values({
+      id: input.id,
+      deliveryId: input.deliveryId,
+      sellerId: input.sellerId,
+      buyerId: input.buyerId,
+      reason: input.reason,
+      note: input.note,
+      geoLat: input.geoLat,
+      geoLng: input.geoLng,
+      userId: input.userId,
+      createdAt: input.now,
+    });
+  }
+
+  async attemptCountTx(tx: Tx, deliveryId: string): Promise<number> {
+    const rows = await tx
+      .select({ value: count() })
+      .from(deliveryAttempts)
+      .where(eq(deliveryAttempts.deliveryId, deliveryId));
+    return rows[0]?.value ?? 0;
+  }
+
+  /** V13: "teslim edilemedi" alıcıları (DEFINER `delivery_failed_recipients`). */
+  async failedRecipientsTx(tx: Tx, deliveryId: string): Promise<string[]> {
+    const rows = await tx.execute<{ user_id: string }>(
+      sql`select user_id from delivery_failed_recipients(${deliveryId}::uuid)`,
+    );
+    return rows.rows.map((row) => row.user_id);
+  }
+
+  /**
+   * US-046 AC3 (Müfettiş #122 N1): kargocuya atanmış, verilen durumlardaki teslimatlar; atama sırası
+   * (en eski önce, eşitlikte id). İmleç son satırın kimliği; o satırın (atama anı, id) çiftinden sonrası.
+   */
   async listMineTx(
     tx: Tx,
     input: {
@@ -127,12 +243,16 @@ export class DeliveryRepository {
       eq(deliveries.courierMembershipId, input.membershipId),
       inArray(deliveries.status, [...input.statuses]),
     ];
-    if (input.cursor !== undefined) conditions.push(lt(deliveries.id, input.cursor));
+    if (input.cursor !== undefined) {
+      conditions.push(
+        sql`(${deliveries.assignedAt}, ${deliveries.id}) > (select c.assigned_at, c.id from deliveries c where c.id = ${input.cursor}::uuid)`,
+      );
+    }
     return await tx
       .select(deliveryColumns)
       .from(deliveries)
       .where(and(...conditions))
-      .orderBy(desc(deliveries.id))
+      .orderBy(asc(deliveries.assignedAt), asc(deliveries.id))
       .limit(input.limit);
   }
 
@@ -196,18 +316,5 @@ export class DeliveryRepository {
       userId: row.user_id,
       fullName: row.full_name,
     }));
-  }
-
-  /** Teslimat kimliği → kargocu adı (100'lük parçalarla). */
-  async courierNamesTx(tx: Tx, deliveryIds: readonly string[]): Promise<Map<string, string>> {
-    const result = new Map<string, string>();
-    for (let start = 0; start < deliveryIds.length; start += COURIER_NAMES_MAX) {
-      const chunk = deliveryIds.slice(start, start + COURIER_NAMES_MAX);
-      const rows = await tx.execute<{ delivery_id: string; full_name: string }>(
-        sql`select delivery_id, full_name from delivery_courier_names(${`{${chunk.join(',')}}`}::uuid[])`,
-      );
-      for (const row of rows.rows) result.set(row.delivery_id, row.full_name);
-    }
-    return result;
   }
 }

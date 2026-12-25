@@ -4423,6 +4423,16 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Порог несовпадения адреса (м)',
     tr: 'Konum uyuşmazlığı eşiği (metre)',
   },
+  'adminSettings.key.delivery.client_clock_skew_minutes': {
+    az: 'Çatdırılma vaxtı: icazəli saat fərqi (dəq)',
+    ru: 'Время доставки: допустимое расхождение часов (мин)',
+    tr: 'Teslim zamanı: izinli saat kayması (dk)',
+  },
+  'adminSettings.key.delivery.offline_max_age_hours': {
+    az: 'Oflayn çatdırılma: ən çox gecikmə (saat)',
+    ru: 'Офлайн-доставка: максимальная давность (часы)',
+    tr: 'Çevrimdışı teslim: en çok gecikme (saat)',
+  },
   'adminSettings.key.dormant.reminder_days': {
     az: 'Xatırlatma günləri',
     ru: 'Дни напоминаний',
@@ -9863,6 +9873,7 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
   'deliveries.status.confirmed': { az: 'Təsdiqlənib', ru: 'Подтверждена', tr: 'Onaylandı' },
   'deliveries.status.disputed': { az: 'Mübahisəlidir', ru: 'Спорная', tr: 'İtirazlı' },
   'deliveries.status.resolved': { az: 'Həll edilib', ru: 'Урегулирована', tr: 'Çözüldü' },
+  'deliveries.status.cancelled': { az: 'Ləğv edilib', ru: 'Отменена', tr: 'İptal edildi' },
   'deliveries.page.eyebrow': { az: 'Topdançı', ru: 'Поставщик', tr: 'Toptancı' },
   'deliveries.page.title': { az: 'Çatdırılmalar', ru: 'Доставки', tr: 'Teslimatlar' },
   'deliveries.page.description': {
