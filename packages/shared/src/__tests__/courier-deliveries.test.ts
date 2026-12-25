@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { pushRoute } from '../connections';
 import {
   canDepart,
+  canMarkDelivery,
+  canSubmitDelivered,
   canUseCourierScreen,
+  DELIVERY_FAILURE_NOTE_MAX,
+  DELIVERY_FAILURE_REASONS,
+  type DeliveryFailureReason,
+  deliveredRequestBody,
+  deliveryDeliveredSchema,
+  deliveryFailedSchema,
+  failedRequestBody,
+  validateFailureForm,
   type CourierDeliveryView,
   courierAmountText,
   courierDeliverySections,
@@ -31,6 +41,7 @@ function delivery(overrides: Partial<CourierDeliveryView> = {}): CourierDelivery
     currency: 'AZN',
     assignedAt: '2026-12-24T08:00:00.000Z',
     departedAt: null,
+    requireDeliveryPhoto: false,
     ...overrides,
   };
 }
@@ -134,5 +145,66 @@ describe('F5.1c kargocu mobil "Bugün"', () => {
     );
     // Ne konum ne adres: harita yok.
     expect(courierLinks(delivery({ addressLine: '  ' }), 'ios').mapUrl).toBe(null);
+  });
+});
+
+describe('F5.2b kargocu teslim formu', () => {
+  it('US-047-AC2 fotoğraf zorunluyken fotoğrafsız "Teslim ettim" kapalı; istek sürerken kapalı', () => {
+    expect(canSubmitDelivered({ requirePhoto: true, hasPhoto: false, busy: false })).toBe(false);
+    expect(canSubmitDelivered({ requirePhoto: true, hasPhoto: true, busy: false })).toBe(true);
+    expect(canSubmitDelivered({ requirePhoto: false, hasPhoto: false, busy: false })).toBe(true);
+    expect(canSubmitDelivered({ requirePhoto: false, hasPhoto: true, busy: true })).toBe(false);
+  });
+
+  it('US-047-AC1 "Teslim ettim" yalnız yoldaki teslimatta ve izinle; gövdede konum çifti birlikte', () => {
+    const courier = [{ code: 'delivery.update_own' }];
+    expect(canMarkDelivery({ status: 'in_transit' }, courier)).toBe(true);
+    expect(canMarkDelivery({ status: 'assigned' }, courier)).toBe(false);
+    expect(canMarkDelivery({ status: 'in_transit' }, [{ code: 'orders.view' }])).toBe(false);
+    const at = '2026-12-25T09:00:00.000Z';
+    expect(deliveredRequestBody({ deliveredAt: at })).toEqual({ deliveredAt: at });
+    const body = deliveredRequestBody({
+      deliveredAt: at,
+      location: { lat: 40.4, lng: 49.8 },
+      photoFileId: '0190a3b4-0000-7000-8000-0000000000f1',
+    });
+    expect(body).toEqual({
+      deliveredAt: at,
+      lat: 40.4,
+      lng: 49.8,
+      photoFileId: '0190a3b4-0000-7000-8000-0000000000f1',
+    });
+    expect(deliveryDeliveredSchema.safeParse(body).success).toBe(true);
+  });
+
+  it("US-047-AC4 5 neden; other'da not zorunlu; not ≤500; boş not gönderilmez", () => {
+    expect(DELIVERY_FAILURE_REASONS).toEqual([
+      'closed',
+      'not_reachable',
+      'refused',
+      'address_wrong',
+      'other',
+    ]);
+    const rows: [DeliveryFailureReason | undefined, string, string | null][] = [
+      [undefined, '', 'reason_required'],
+      ['closed', '', null],
+      ['refused', '  ', null],
+      ['other', '', 'note_required'],
+      ['other', '   ', 'note_required'],
+      ['other', 'Qapı bağlıdır', null],
+      ['closed', 'x'.repeat(DELIVERY_FAILURE_NOTE_MAX), null],
+      ['other', 'x'.repeat(DELIVERY_FAILURE_NOTE_MAX + 1), 'note_too_long'],
+    ];
+    for (const [reason, note, expected] of rows) {
+      expect(validateFailureForm(reason, note)).toBe(expected);
+    }
+    expect(failedRequestBody({ reason: 'closed', note: '   ' })).toEqual({ reason: 'closed' });
+    const full = failedRequestBody({
+      reason: 'other',
+      note: ' Qapı bağlıdır ',
+      location: { lat: 40.4, lng: 49.8 },
+    });
+    expect(full).toEqual({ reason: 'other', note: 'Qapı bağlıdır', lat: 40.4, lng: 49.8 });
+    expect(deliveryFailedSchema.safeParse(full).success).toBe(true);
   });
 });

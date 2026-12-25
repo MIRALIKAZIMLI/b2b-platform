@@ -597,4 +597,43 @@ describe('F5.2a teslim kanıtı ve iptal yolları (entegrasyon)', () => {
       clock.set(NOW);
     }
   });
+
+  it("US-047-AC2 mine requireDeliveryPhoto toptancı ayarını yansıtır (F5.2b; kargocu 422'den önce bilir)", async () => {
+    const t = await inTransit();
+    const api = await o.w.as(t.placed.seller.businessId, t.courier.userId);
+    const row = async () =>
+      ((await api.get('/api/v1/deliveries/mine')).body as CourierDeliveryListView).items.find(
+        (item) => item.id === t.deliveryId,
+      );
+    expect((await row())?.requireDeliveryPhoto).toBe(false);
+    await requirePhoto(t.placed.seller.businessId, true);
+    try {
+      expect((await row())?.requireDeliveryPhoto).toBe(true);
+    } finally {
+      await requirePhoto(t.placed.seller.businessId, false);
+    }
+  });
+
+  it('F5.2b-AC2 /failed aynı Idempotency-Key ile iki kez → aynı yanıt, tek deneme kaydı ve tek bildirim; farklı anahtar ayrı deneme', async () => {
+    const t = await inTransit();
+    const api = await o.w.as(t.placed.seller.businessId, t.courier.userId);
+    const key = randomUUID();
+    const body = { reason: 'other', note: 'Qapı bağlıdır' };
+    const post = async (k: string) =>
+      await api.post(`/api/v1/deliveries/${t.deliveryId}/failed`, body).set('Idempotency-Key', k);
+    const first = await post(key);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const replay = await post(key);
+    expect(replay.status).toBe(200);
+    expect(replay.body).toEqual(first.body);
+    expect(await attempts(t)).toHaveLength(1);
+    const notified = (await events('delivery.failed', t.deliveryId)).length;
+    expect(notified).toBeGreaterThan(0);
+
+    const other = await post(randomUUID());
+    expect(other.status).toBe(200);
+    expect(await attempts(t)).toHaveLength(2);
+    expect((other.body as DeliveryView).attemptCount).toBe(2);
+    expect((await events('delivery.failed', t.deliveryId)).length).toBe(notified * 2);
+  });
 });

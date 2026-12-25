@@ -5789,14 +5789,17 @@ export interface paths {
          * @description F5.2a. İzin `delivery.update_own` (`assigned`); yalnız kendi `in_transit` teslimatı (aksi `404` /
          *     `409`). Teslimat ve sipariş durumu değişmez (`shipped` kalır); bir deneme kaydı yazılır ve
          *     toptancının `orders.approve` yetkilileri ile atayan kullanıcıya `delivery_failed` bildirimi
-         *     gider. Her çağrı ayrı denemedir (Idempotency-Key gerekmez; Mimar E4). 🔒 Konum log, audit ve
-         *     outbox'a girmez. Deneme kaydı toptancının siparişi iptal edebilmesinin ön koşuludur (S2 = B).
+         *     gider. Anahtarsız her çağrı ayrı denemedir (Mimar E4). F5.2b: isteğe bağlı `Idempotency-Key`
+         *     ile aynı anahtar aynı yanıtı döner, tek deneme kaydı yazılır (mobil çevrimdışı kuyruk). 🔒 Konum
+         *     log, audit ve outbox'a girmez. Deneme kaydı toptancının siparişi iptal edebilmesinin ön
+         *     koşuludur (S2 = B).
          */
         post: {
             parameters: {
                 query?: never;
                 header: {
                     "X-Business-Id": components["parameters"]["BusinessId"];
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
                 path: {
                     id: components["parameters"]["Id"];
@@ -10263,6 +10266,8 @@ export interface components {
             assignedAt: string;
             /** Format: date-time */
             departedAt: string | null;
+            /** @description F5.2b — toptancı teslim fotoğrafını zorunlu tutuyor (US-047 AC2) */
+            requireDeliveryPhoto: boolean;
         };
         CourierDeliveryList: {
             items: components["schemas"]["CourierDelivery"][];

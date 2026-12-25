@@ -289,6 +289,7 @@ describe('F5.1a teslimat çekirdeği (entegrasyon)', () => {
         currency: order?.currency_code,
         assignedAt: NOW.toISOString(),
         departedAt: null,
+        requireDeliveryPhoto: false,
       },
     ]);
     expect(list.items.map((item) => item.id)).not.toContain(foreignId);
