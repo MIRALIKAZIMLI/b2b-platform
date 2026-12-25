@@ -1,4 +1,5 @@
-// E2E-07 (web, F4.6b + F5.1b) — "kısmi onay" kısmı ve kargocu atama (teslim ve cari F5'in sonraki adımlarında).
+// E2E-07 (web, F4.6b + F5.1b + F5.5) — "kısmi onay" kısmı, kargocu atama ve dış kargo dalı (teslim
+// onayı ve cari F5'in sonraki adımlarında).
 // Perakendeci İşletme Admini iki sipariş gönderir (onaylayıcının kendi gönderimi doğrudan gider,
 // F4.2a K1 = A). Toptancı listede görür; birincisini miktarı azaltıp gerekçeyle onaylar ve
 // "Hazırlanır" der; ikincisini gerekçeyle reddeder. Perakendeci listede ikisini, detayda değişen
@@ -266,6 +267,99 @@ test('E2E-07 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b-AC5 F5.1b-AC6 F4.6b-AC1 F4.6b-A
   await buyerPage.goto('/az/buyer/orders');
   await expect(buyerPage.getByTestId('orders-row')).toHaveCount(2);
   await shot(buyerPage, '7-dar-ekran-az');
+
+  await buyerPage.context().close();
+  await sellerPage.context().close();
+});
+
+test('E2E-07 F5.5-AC7 dış kargo: firma + takip no ile gönderim, iki tarafta firma ve takip no, toptancı Teslim edildi', async ({
+  browser,
+}) => {
+  const id = randomUUID().replaceAll('-', '').slice(0, 6);
+  const seller = await createUser('az');
+  const manager = await createUser('az');
+  const buyer = await createUser('az');
+  const { businessId: sellerId } = await addMembership(
+    seller.id,
+    'seller_business_admin',
+    `E2E Kargo Topdan ${id}`,
+  );
+  const { businessId: buyerId } = await addMembership(
+    buyer.id,
+    'buyer_business_admin',
+    `E2E Kargo Market ${id}`,
+  );
+  await addBranchMember(manager.id, sellerId, 'seller_business_admin', null);
+  await addSubscription(sellerId, 'pilot');
+  await createSellerProfile(sellerId);
+  await createActiveConnection(sellerId, buyerId, seller.id, buyer.id);
+  await addSubscription(buyerId, 'buyer_free');
+  await setBusinessVoen(buyerId, randomVoen());
+  await createBranch(buyerId, 'Mərkəz');
+  const product = `Un ${id}`;
+  await sellerWithProduct(browser, seller.phone, `UN-${id}`, product, '4');
+
+  const buyerPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(buyerPage, 'az', buyer.phone);
+  await buyerPage.waitForURL('**/az/buyer');
+  const number = await orderFromCart(buyerPage, product, '2');
+
+  const sellerPage = await (await browser.newContext()).newPage();
+  await loginThroughUi(sellerPage, 'az', manager.phone);
+  await sellerPage.waitForURL('**/az/seller');
+  await sellerPage.goto('/az/seller/orders');
+  await sellerPage.getByTestId('orders-row').filter({ hasText: number }).click();
+  await expect(sellerPage.getByRole('heading', { level: 1 })).toContainText(number);
+  await sellerPage.getByRole('button', { name: 'Təsdiqlə', exact: true }).click();
+  await sellerPage
+    .getByTestId('order-approve-dialog')
+    .getByRole('button', { name: 'Bəli, təsdiqlə' })
+    .click();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Təsdiqlənib/);
+  await sellerPage.getByRole('button', { name: 'Hazırlanır' }).click();
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Hazırlanır/);
+
+  // US-049-AC1: atama penceresinde "Kargo şirkəti"; firma ve takip no dolmadan düğme kapalı.
+  await sellerPage.getByTestId('order-assign-courier').click();
+  const dialog = sellerPage.getByTestId('assign-courier-dialog');
+  await dialog.getByRole('radio', { name: 'Kargo şirkəti' }).click();
+  const submit = dialog.getByRole('button', { name: 'Kargoya ver' });
+  await expect(submit).toBeDisabled();
+  await dialog.getByLabel('Şirkətin adı').fill('AzərPoçt');
+  await dialog.getByLabel('İzləmə nömrəsi').fill(`AZ${id}`);
+  await shot(sellerPage, '14-toptanci-dis-kargo-az');
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Yoldadır/);
+  await expect(sellerPage.getByTestId('order-carrier-name')).toHaveText('AzərPoçt');
+  await expect(sellerPage.getByTestId('order-tracking-no')).toHaveText(`AZ${id}`);
+  await expect(sellerPage.getByTestId('order-assign-courier')).toHaveCount(0);
+
+  // K1 = A: perakendeci firma ve takip noyu görür; "Teslim edildi" düğmesi yok.
+  await buyerPage.goto('/az/buyer/orders');
+  await buyerPage.getByTestId('orders-row').filter({ hasText: number }).click();
+  await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Yoldadır/);
+  await expect(buyerPage.getByTestId('order-carrier-name')).toHaveText('AzərPoçt');
+  await expect(buyerPage.getByTestId('order-tracking-no')).toHaveText(`AZ${id}`);
+  await expect(buyerPage.getByTestId('order-carrier-delivered')).toHaveCount(0);
+  await shot(buyerPage, '15-perakendeci-dis-kargo-az');
+
+  // Teslimat listesinde sağlayıcı rozeti ve firma.
+  await sellerPage.goto('/az/seller/deliveries');
+  await expect(sellerPage.getByTestId('deliveries-carrier')).toContainText('AzərPoçt');
+
+  // US-049-AC2: toptancı "Təhvil verildi" (onay penceresiyle) → onay bekliyor.
+  await sellerPage.goto('/az/seller/orders?tab=in_progress');
+  await sellerPage.getByTestId('orders-row').filter({ hasText: number }).click();
+  await sellerPage.getByTestId('order-carrier-delivered').click();
+  const confirm = sellerPage.getByTestId('order-carrier-delivered-dialog');
+  await confirm.getByRole('button', { name: 'Bəli, təhvil verildi' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Qəbul təsdiqi gözləyir/);
+  await expect(sellerPage.getByTestId('order-carrier-delivered')).toHaveCount(0);
+  await buyerPage.reload();
+  await expect(buyerPage.getByTestId('order-status').first()).toHaveText(/Qəbul təsdiqi gözləyir/);
+  await shot(buyerPage, '16-perakendeci-onay-bekliyor-az');
 
   await buyerPage.context().close();
   await sellerPage.context().close();

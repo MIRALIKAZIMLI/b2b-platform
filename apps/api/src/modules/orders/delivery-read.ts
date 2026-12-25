@@ -1,7 +1,8 @@
 // F5.1a okuma istisnası (Mimar E1; c4-component §3): `orders`, `delivery` modülünün tablosunu
 // yalnız burada ve yalnız salt okuma SQL'iyle okur (TS içe aktarma yok; bağımlılık yönü
 // `delivery → orders` korunur). İki kullanım: kargocunun `orders.view (assigned)` kapsamı (V1) ve
-// sipariş liste/detayındaki `delivery` özeti (F5.2a: kanıt/deneme özeti ve kanıt fotoğrafı nesnesi).
+// sipariş liste/detayındaki `delivery` özeti (F5.2a: kanıt/deneme özeti ve kanıt fotoğrafı nesnesi;
+// F5.5: dış kargo firması ve takip no).
 // Teslimat yazımı (iptal dahil, ADR-0025) yalnız `delivery` modülündedir.
 import type { DeliveryProviderCode, DeliveryStatus, DeliverySummaryView } from '@b2b/shared';
 import { type SQL, sql } from 'drizzle-orm';
@@ -33,6 +34,8 @@ export async function deliverySummariesTx(
     order_id: string;
     seller_id: string;
     provider: DeliveryProviderCode;
+    carrier_name: string | null;
+    tracking_no: string | null;
     status: DeliveryStatus;
     assigned_at: Date | string;
     departed_at: Date | string | null;
@@ -42,7 +45,7 @@ export async function deliverySummariesTx(
     attempt_count: number | string;
     distance_m: number | null;
   }>(
-    sql`select d.id, d.order_id, d.seller_id, d.provider, d.status, d.assigned_at, d.departed_at,
+    sql`select d.id, d.order_id, d.seller_id, d.provider, d.carrier_name, d.tracking_no, d.status, d.assigned_at, d.departed_at,
                d.delivered_at, d.auto_confirm_at, d.location_mismatch,
                (select count(*) from delivery_attempts a where a.delivery_id = d.id) as attempt_count,
                (select p.distance_m from delivery_proofs p
@@ -60,6 +63,9 @@ export async function deliverySummariesTx(
       provider: row.provider,
       status: row.status,
       courierName: names.get(row.id) ?? null,
+      // F5.5 K1 = A: dış kargo firması ve takip no iki tarafa da döner.
+      carrierName: row.carrier_name,
+      trackingNo: row.tracking_no,
       assignedAt: iso(row.assigned_at),
       departedAt: isoOrNull(row.departed_at),
       deliveredAt: isoOrNull(row.delivered_at),

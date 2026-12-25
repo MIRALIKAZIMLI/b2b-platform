@@ -113,7 +113,7 @@ Backlog, uygulama planındaki adımların tek listesidir. **ID**, görev kartın
 | F5.2 | "Teslim ettim": fotoğraf, GPS, konum uyuşmazlığı | US-047 | M | F5.1, F1.10 |
 | F5.3 | Perakendeci onayı / itirazı; otomatik onay işi; teslimde cari borç kaydı | US-048, US-050 AC1, ADR-0016 | M | F5.2, F5.6 |
 | F5.4 | İtiraz çözümü | US-048 AC4 | S | F5.3 |
-| F5.5 | Manuel dış kargo | US-049 | S | F5.1 |
+| F5.5 | Manuel dış kargo | US-049 | S | F5.1, F5.2 |
 | F5.6 | Cari: `LedgerService`, bakiyeler, hareketler (web + mobil) — F5.3'ten önce yapılır | US-050, ADR-0020 | M | F4.4 |
 | F5.7 | Tahsilat, kapıda tahsilat, kargocu nakdi, temsilci tahsilatı onayı | US-051 | M | F5.6 |
 | F5.8 | Ekstre PDF | US-052 | S | F5.6, F4.7 |

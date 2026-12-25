@@ -5434,8 +5434,10 @@ export interface paths {
          * @description F5.1a: yalnız `own_courier`. `preparing` siparişte teslimat (`assigned`) oluşur ve sipariş `ready_to_ship` olur (201);
          *     `ready_to_ship` iken aynı uç kargocuyu değiştirir (200). Kapsam: `delivery.assign` `all` ya da `warehouse`
          *     (siparişin `fulfillment_warehouse_id`'si), kapsam dışı 404. Kargocu satıcının ekibinden, aktif ve `delivery.update_own` izinli
-         *     olmalı (aksi 422 `COURIER_NOT_ELIGIBLE`). `manual_carrier` F5.5'e kadar 422 `DELIVERY_PROVIDER_NOT_AVAILABLE`.
-         *     Salt-okunur abonelik engellemez.
+         *     olmalı (aksi 422 `COURIER_NOT_ELIGIBLE`). Salt-okunur abonelik engellemez.
+         *     F5.5 (US-049): `manual_carrier` yalnız teslimatı olmayan `preparing` siparişte; aynı işlemde teslimat `in_transit`
+         *     (`departedAt` = şimdi), stok `ship` (miktarlı modda), sipariş `shipped`, olay `order.shipped` (201). Firma ve takip no
+         *     kırpılır (1–100); biçim denetimi yok. Teslimatı olan sipariş (ör. `ready_to_ship`) ya da ikinci çağrı 409.
          */
         post: {
             parameters: {
@@ -5473,7 +5475,7 @@ export interface paths {
                         "application/json": components["schemas"]["Delivery"];
                     };
                 };
-                /** @description Teslimat oluştu, sipariş `ready_to_ship` */
+                /** @description Teslimat oluştu, sipariş `ready_to_ship` (`own_courier`) ya da `shipped` (`manual_carrier`) */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -5484,7 +5486,7 @@ export interface paths {
                 };
                 403: components["responses"]["Error"];
                 404: components["responses"]["Error"];
-                /** @description `INVALID_STATE_TRANSITION` (sipariş `preparing`/`ready_to_ship` değil ya da teslimat yola çıkmış) */
+                /** @description `INVALID_STATE_TRANSITION` (sipariş `preparing`/`ready_to_ship` değil, teslimat yola çıkmış ya da dış kargoda teslimat zaten var) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5493,7 +5495,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description `VALIDATION_FAILED`, `COURIER_NOT_ELIGIBLE`, `DELIVERY_PROVIDER_NOT_AVAILABLE` */
+                /** @description `VALIDATION_FAILED`, `COURIER_NOT_ELIGIBLE` (`DELIVERY_PROVIDER_NOT_AVAILABLE` F5.5'ten beri dönmez; kod listede kalır) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -5831,6 +5833,58 @@ export interface paths {
                 404: components["responses"]["Error"];
                 409: components["responses"]["Error"];
                 422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deliveries/{id}/carrier-delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dış kargo teslim edildi (US-049 AC2)
+         * @description F5.5 (Mimar E1, E3). İzin `delivery.assign`; kapsam `all` ya da `warehouse` (siparişin deposu), kapsam dışı ve
+         *     başka işletmenin teslimatı 404. Yalnız `manual_carrier` + `in_transit` teslimat (aksi `409 INVALID_STATE_TRANSITION`).
+         *     Gövde yok. Teslim anı sunucu zamanıdır (`Clock`); `autoConfirmAt = şimdi + delivery.auto_confirm_hours`; konum ve
+         *     fotoğraf yok, `locationMismatch` false. Sıra: kanıt (`seller_delivered`) → teslimat `delivered_pending` → sipariş
+         *     `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları). İsteğe bağlı
+         *     `Idempotency-Key`: aynı anahtar aynı yanıtı döner; anahtarsız ikinci çağrı 409.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Onay bekliyor */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Delivery"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -10203,6 +10257,10 @@ export interface components {
             provider: "own_courier" | "manual_carrier";
             status: components["schemas"]["DeliveryStatus"];
             courierName: string | null;
+            /** @description F5.5 dış kargo firması (`manual_carrier`); iki tarafa (K1 = A) */
+            carrierName: string | null;
+            /** @description F5.5 dış kargo takip numarası (`manual_carrier`); iki tarafa (K1 = A) */
+            trackingNo: string | null;
             /** Format: date-time */
             assignedAt: string;
             /** Format: date-time */

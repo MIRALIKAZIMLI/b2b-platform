@@ -343,7 +343,13 @@ export class OrdersService {
         side === 'seller' && (order.status === 'ready_to_ship' || order.status === 'shipped')
           ? await this.deliveries.lockForCancelTx(tx, { sellerId: order.sellerId, orderId })
           : undefined;
-      if (order.status === 'shipped' && (delivery === undefined || delivery.attemptCount === 0)) {
+      // S2 = B: kendi kargocuda yoldaki sipariş yalnız "teslim edilemedi" kaydından sonra; F5.5 K2 = A:
+      // dış kargoda kayıt aranmaz (gerekçe yine zorunlu, stok `return`).
+      if (
+        order.status === 'shipped' &&
+        (delivery === undefined ||
+          (delivery.provider === 'own_courier' && delivery.attemptCount === 0))
+      ) {
         throw new DomainError('ORDER_CANCEL_NOT_ALLOWED');
       }
       if (side === 'seller') {

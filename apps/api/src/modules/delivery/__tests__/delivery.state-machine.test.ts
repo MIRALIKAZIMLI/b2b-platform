@@ -36,8 +36,8 @@ describe('F5.1a-AC5 DeliveryStateMachine', () => {
       manual_carrier: 'in_transit',
     });
     expect(deliveryProvider('own_courier')?.initialStatus).toBe('assigned');
-    // F5.5'e kadar dış kargo sağlayıcısı yok (`422 DELIVERY_PROVIDER_NOT_AVAILABLE`).
-    expect(deliveryProvider('manual_carrier')).toBeUndefined();
+    // F5.5: dış kargo sağlayıcısı eklendi (ilk durum in_transit).
+    expect(deliveryProvider('manual_carrier')?.initialStatus).toBe('in_transit');
   });
 
   it.each(pairs)('F5.1a-AC5 %s → %s tablo ile aynı', (from, to) => {
@@ -87,5 +87,21 @@ describe('F5.1a-AC5 DeliveryStateMachine', () => {
     // F5.2a (S2 = B): kargocu atanmış sipariş artık toptancı tarafından iptal edilebilir (yalnız satıcı).
     expect(OrderStateMachine.canTransition('ready_to_ship', 'cancelled', 'seller')).toBe(true);
     expect(OrderStateMachine.canTransition('ready_to_ship', 'cancelled', 'buyer')).toBe(false);
+  });
+
+  it('F5.5-AC4 dış kargo: ilk durum in_transit; preparing → shipped ve in_transit → delivered_pending satıcı tarafı; in_transit → cancelled satıcı', () => {
+    expect(DeliveryStateMachine.initial.manual_carrier).toBe('in_transit');
+    expect(OrderStateMachine.canTransition('preparing', 'shipped', 'seller')).toBe(true);
+    expect(OrderStateMachine.canTransition('preparing', 'shipped', 'buyer')).toBe(false);
+    expect(DeliveryStateMachine.canTransition('in_transit', 'delivered_pending', 'seller')).toBe(
+      true,
+    );
+    expect(DeliveryStateMachine.canTransition('in_transit', 'delivered_pending', 'buyer')).toBe(
+      false,
+    );
+    expect(
+      DeliveryStateMachine.canTransition('delivered_pending', 'delivered_pending', 'seller'),
+    ).toBe(false);
+    expect(DeliveryStateMachine.canTransition('in_transit', 'cancelled', 'seller')).toBe(true);
   });
 });

@@ -25,6 +25,7 @@ export class OrderDeliveryCancelAdapter implements OrderDeliveryCancelPort {
     if (delivery === undefined) return undefined;
     return {
       deliveryId: delivery.id,
+      provider: delivery.provider,
       attemptCount: await this.repository.attemptCountTx(tx, delivery.id),
       // Ekipten çıkarılan / izni alınan kargocuya bildirim gitmez (uygunluk DEFINER'ı null döner).
       courierUserId:
@@ -41,9 +42,11 @@ export class OrderDeliveryCancelAdapter implements OrderDeliveryCancelPort {
     const delivery = await this.repository.findTx(tx, input.sellerId, input.deliveryId);
     if (delivery === undefined) throw new DomainError('NOT_FOUND');
     DeliveryStateMachine.assertTransition(delivery.status, 'cancelled', 'seller');
-    // S2 = B: yoldaki teslimat yalnız "teslim edilemedi" kaydından sonra iptal edilir.
+    // S2 = B: yoldaki teslimat yalnız "teslim edilemedi" kaydından sonra iptal edilir (kendi kargocu);
+    // F5.5 K2 = A: dış kargoda kayıt aranmaz.
     if (
       delivery.status === 'in_transit' &&
+      delivery.provider === 'own_courier' &&
       (await this.repository.attemptCountTx(tx, delivery.id)) === 0
     ) {
       throw new DomainError('ORDER_CANCEL_NOT_ALLOWED');

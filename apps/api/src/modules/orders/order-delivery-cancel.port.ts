@@ -2,12 +2,15 @@
 // `shipped` siparişi iptal edince teslimat aynı işlemde `cancelled` olur. Arayüz `orders`'ta;
 // uygulaması `delivery` modülünde (`OrderDeliveryCancelPortModule`, global). Bağımlılık yönü
 // `delivery → orders` korunur: `orders` uygulamayı tanımaz.
+import type { DeliveryProviderCode } from '@b2b/shared';
 import type { Tx } from '../../core/db';
 
 export interface OrderDeliveryState {
   /** Teslimat yoksa (ör. `approved` sipariş) undefined döner. */
   readonly deliveryId: string;
-  /** "Teslim edilemedi" kayıt sayısı (S2 = B: `shipped` iptalinin ön koşulu). */
+  /** F5.5 (K2 = A): dış kargoda (`manual_carrier`) `shipped` iptali deneme kaydı istemez. */
+  readonly provider: DeliveryProviderCode;
+  /** "Teslim edilemedi" kayıt sayısı (S2 = B: kendi kargocuda `shipped` iptalinin ön koşulu). */
   readonly attemptCount: number;
   /** Teslimatın kargocusunun kullanıcı kimliği (bildirim için; üye çıkarıldıysa null). */
   readonly courierUserId: string | null;

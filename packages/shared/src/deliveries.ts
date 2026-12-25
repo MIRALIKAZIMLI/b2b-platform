@@ -24,16 +24,19 @@ export type DeliveryProviderCode = (typeof DELIVERY_PROVIDERS)[number];
 export const COURIER_OPEN_DELIVERY_STATUSES = ['assigned', 'in_transit'] as const;
 export type CourierOpenDeliveryStatus = (typeof COURIER_OPEN_DELIVERY_STATUSES)[number];
 
+/** F5.5: dış kargo firma adı ve takip no en çok uzunluğu (openapi, `deliveries_manual_carrier_check`). */
+export const CARRIER_TEXT_MAX = 100;
+
 export const DELIVERY_PAGE_MAX = 100;
 export const DELIVERY_PAGE_DEFAULT = 20;
 
-/** `POST /orders/{id}/delivery` (US-046 AC1, US-049). `manual_carrier` F5.5'e kadar `422`. */
+/** `POST /orders/{id}/delivery` (US-046 AC1, US-049). F5.5: `manual_carrier` firma + takip no (kırpılır, 1–100). */
 export const deliveryAssignSchema = z.discriminatedUnion('provider', [
   z.strictObject({ provider: z.literal('own_courier'), courierMembershipId: z.uuid() }),
   z.strictObject({
     provider: z.literal('manual_carrier'),
-    carrierName: z.string().trim().min(1).max(100),
-    trackingNo: z.string().trim().min(1).max(100),
+    carrierName: z.string().trim().min(1).max(CARRIER_TEXT_MAX),
+    trackingNo: z.string().trim().min(1).max(CARRIER_TEXT_MAX),
   }),
 ]);
 export type DeliveryAssign = z.infer<typeof deliveryAssignSchema>;
@@ -106,6 +109,9 @@ export interface DeliverySummaryView {
   readonly status: DeliveryStatus;
   /** Kargocunun adı (alıcı da görür; telefon yok). Dış kargoda null. */
   readonly courierName: string | null;
+  /** F5.5 dış kargo firması ve takip no (`manual_carrier`; iki taraf, K1 = A). Kendi kargocuda null. */
+  readonly carrierName: string | null;
+  readonly trackingNo: string | null;
   readonly assignedAt: string;
   readonly departedAt: string | null;
   /** F5.2a "Teslim ettim" anı (çevrimdışıysa istemcinin bildirdiği). */

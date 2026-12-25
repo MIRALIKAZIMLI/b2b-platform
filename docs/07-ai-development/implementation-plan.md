@@ -585,7 +585,7 @@ Onayımı bekle.
 - **Kabul:** US-047 AC1–AC4; `deliveredAt` 24 saatten eskiyse `DELIVERY_TIMESTAMP_TOO_OLD`.
 - **Test:** Birim (mesafe) + entegrasyon.
 - **Bölündü:** F5.2a API (kart [docs/tasks/F5.2a.md](../tasks/F5.2a.md); migration 0056; S2 = B yoldaki siparişin iptali, [ADR-0025](../04-decisions/adr-0025-order-delivery-cancel-port.md)) → F5.2b mobil teslim ekranı + çevrimdışı kuyruk.
-- **Durum:** F5.2a ✅ #125; F5.2b 🔄 PR açık (kart [docs/tasks/F5.2b.md](../tasks/F5.2b.md)).
+- **Durum:** ✅ F5.2a #125, F5.2b #126.
 
 ### F5.6 — Cari: borç ve bakiyeler
 
@@ -614,6 +614,7 @@ Onayımı bekle.
 - **Dosyalar:** `manual-carrier` akışı; depo ekranında firma ve takip no.
 - **Kabul:** US-049 AC1–AC2.
 - **Test:** Entegrasyon.
+- **Durum:** 🔄 PR açık (kart [docs/tasks/F5.5.md](../tasks/F5.5.md); migration 0057; K1 = A, K2 = A).
 
 ### F5.7 — Tahsilat ve kargocu nakdi
 

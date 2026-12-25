@@ -165,9 +165,18 @@ function DeliveryRow({ delivery, href, at }: { delivery: Delivery; href: string;
           </p>
         </div>
         <div className="flex items-baseline justify-between gap-6 sm:block sm:text-right">
-          <p className="text-sm font-semibold text-slate-900">
-            {delivery.courierName ?? t('courier_none')}
-          </p>
+          {delivery.provider === 'manual_carrier' ? (
+            <p className="text-sm font-semibold text-slate-900" data-testid="deliveries-carrier">
+              <span className="mr-2 rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-violet-700 uppercase ring-1 ring-violet-200/70">
+                {t('provider.manual_carrier')}
+              </span>
+              {delivery.carrierName}
+            </p>
+          ) : (
+            <p className="text-sm font-semibold text-slate-900">
+              {delivery.courierName ?? t('courier_none')}
+            </p>
+          )}
           <p className="text-xs text-slate-500 tabular-nums">{at}</p>
         </div>
       </Link>

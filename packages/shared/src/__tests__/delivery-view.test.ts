@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   canAssignCourier,
   canViewDeliveries,
+  carrierDeliveredAllowed,
   courierAssignErrorTarget,
   deliveryStatusTone,
+  manualCarrierCancelAllowed,
 } from '../order-view';
 
 const assign = [{ code: 'delivery.assign' }];
@@ -53,5 +55,35 @@ describe('F5.1b teslimat görünümü', () => {
     expect(deliveryStatusTone('in_transit')).toBe('violet');
     expect(deliveryStatusTone('confirmed')).toBe('emerald');
     expect(deliveryStatusTone('disputed')).toBe('rose');
+  });
+
+  it('F5.5-AC6: Teslim edildi ve dış kargo iptali yalnız toptancıda, izinle, shipped + manual_carrier yoldayken', () => {
+    const manual = {
+      status: 'shipped',
+      delivery: { provider: 'manual_carrier', status: 'in_transit' },
+    } as const;
+    const own = {
+      status: 'shipped',
+      delivery: { provider: 'own_courier', status: 'in_transit' },
+    } as const;
+    expect(carrierDeliveredAllowed('seller', manual, assign)).toBe(true);
+    expect(carrierDeliveredAllowed('seller', own, assign)).toBe(false);
+    expect(carrierDeliveredAllowed('buyer', manual, assign)).toBe(false);
+    expect(carrierDeliveredAllowed('seller', manual, [{ code: 'orders.view' }])).toBe(false);
+    expect(
+      carrierDeliveredAllowed(
+        'seller',
+        {
+          status: 'delivered_pending_confirmation',
+          delivery: { provider: 'manual_carrier', status: 'delivered_pending' },
+        },
+        assign,
+      ),
+    ).toBe(false);
+    const cancel = [{ code: 'orders.cancel' }];
+    expect(manualCarrierCancelAllowed('seller', manual, cancel)).toBe(true);
+    expect(manualCarrierCancelAllowed('seller', own, cancel)).toBe(false);
+    expect(manualCarrierCancelAllowed('buyer', manual, cancel)).toBe(false);
+    expect(manualCarrierCancelAllowed('seller', manual, assign)).toBe(false);
   });
 });

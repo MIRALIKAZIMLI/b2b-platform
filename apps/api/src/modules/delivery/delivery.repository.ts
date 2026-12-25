@@ -91,6 +91,40 @@ export class DeliveryRepository {
     });
   }
 
+  /**
+   * F5.5 (US-049 AC1): dış kargo teslimatı `in_transit` doğar (çıkış anı = atama anı; kargocu yok).
+   * Firma ve takip no yalnız burada yazılır (UPDATE izni yok).
+   */
+  async insertManualTx(
+    tx: Tx,
+    input: {
+      id: string;
+      orderId: string;
+      sellerId: string;
+      buyerId: string;
+      carrierName: string;
+      trackingNo: string;
+      assignedBy: string;
+      now: Date;
+    },
+  ): Promise<void> {
+    await tx.insert(deliveries).values({
+      id: input.id,
+      orderId: input.orderId,
+      sellerId: input.sellerId,
+      buyerId: input.buyerId,
+      provider: 'manual_carrier',
+      status: 'in_transit',
+      carrierName: input.carrierName,
+      trackingNo: input.trackingNo,
+      assignedBy: input.assignedBy,
+      assignedAt: input.now,
+      departedAt: input.now,
+      createdAt: input.now,
+      updatedAt: input.now,
+    });
+  }
+
   /** V3: yalnız kargocu, atama anı ve atayan (guard yalnız bu kolonlara izin verir). */
   async reassignTx(
     tx: Tx,
@@ -153,6 +187,8 @@ export class DeliveryRepository {
       deliveryId: string;
       sellerId: string;
       buyerId: string;
+      /** F5.5 (E1): dış kargoda toptancının kaydı `seller_delivered` (dosya/konum boş). */
+      kind?: 'courier_delivered' | 'seller_delivered';
       fileId: string | null;
       geoLat: string | null;
       geoLng: string | null;
@@ -167,7 +203,7 @@ export class DeliveryRepository {
       deliveryId: input.deliveryId,
       sellerId: input.sellerId,
       buyerId: input.buyerId,
-      kind: 'courier_delivered',
+      kind: input.kind ?? 'courier_delivered',
       fileId: input.fileId,
       geoLat: input.geoLat,
       geoLng: input.geoLng,

@@ -1,5 +1,6 @@
 'use client';
-// Teslimat (F5.1b; openapi `POST /api/v1/orders/{id}/delivery`, `GET /api/v1/deliveries`,
+// Teslimat (F5.1b, F5.5; openapi `POST /api/v1/orders/{id}/delivery`, `GET /api/v1/deliveries`,
+// `POST /api/v1/deliveries/{id}/carrier-delivered`,
 // `GET /api/v1/deliveries/couriers`). Yalnız `packages/api-client`. Atama sonrası sipariş ve teslimat
 // sorguları sunucudan yenilenir.
 import type { components } from '@b2b/api-client';
@@ -74,6 +75,48 @@ export function useAssignCourier(businessId: string | undefined, orderId: string
         params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id: orderId } },
         body: { provider: 'own_courier', courierMembershipId },
       });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ORDERS_KEY }),
+        client.invalidateQueries({ queryKey: DELIVERIES_KEY }),
+      ]);
+    },
+  });
+}
+
+/** F5.5 (US-049 AC1): dış kargoya ver (firma + takip no; sipariş doğrudan `shipped`). */
+export function useShipManual(businessId: string | undefined, orderId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { carrierName: string; trackingNo: string }): Promise<Delivery> => {
+      const { data, error, response } = await webApi.client.POST('/api/v1/orders/{id}/delivery', {
+        params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id: orderId } },
+        body: { provider: 'manual_carrier', ...input },
+      });
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ORDERS_KEY }),
+        client.invalidateQueries({ queryKey: DELIVERIES_KEY }),
+      ]);
+    },
+  });
+}
+
+/** F5.5 (US-049 AC2): dış kargo "Teslim edildi" (toptancı; zaman sunucunun). */
+export function useCarrierDelivered(businessId: string | undefined) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (deliveryId: string): Promise<Delivery> => {
+      const { data, error, response } = await webApi.client.POST(
+        '/api/v1/deliveries/{id}/carrier-delivered',
+        { params: { header: { 'X-Business-Id': businessId ?? '' }, path: { id: deliveryId } } },
+      );
       if (data === undefined) throw new ApiError(error, response.status);
       return data;
     },

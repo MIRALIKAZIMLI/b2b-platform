@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-25 (F5.2b kargocu mobil teslim + çevrimdışı kuyruk).
+Son güncelleme: 2026-12-25 (F5.5 manuel dış kargo).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -54,9 +54,10 @@ Son güncelleme: 2026-12-25 (F5.2b kargocu mobil teslim + çevrimdışı kuyruk)
 | F5.1b | #123 | toptancı web: kargocu atama penceresi (`canAssignCourier`), sipariş detayında kargocu kartı (iki taraf), `/seller/deliveries` listesi (`delivery.view`); API/migration yok |
 | F5.1c | #124 | kargocu mobil: `/deliveries` "Bugün" (menü `my_deliveries`, `delivery.update_own`, yalnız mobil), Yola çıktım onayı (çift dokunuş tek istek; 409/404 eşlemesi), tel/harita bağlantısı (`courierLinks`), push: `delivery_assigned` → Bugün, `order_*` → `/orders/[id]`; sipariş detayında kargocu satırı; API yok |
 | F5.2a | #125 | `delivery_proofs` + `delivery_attempts` (0056); `POST /deliveries/{id}/delivered` (Idempotency-Key; foto/konum/çevrimdışı an; sipariş `delivered_pending_confirmation`, `auto_confirm_at`), `/failed` (deneme, durum değişmez); satıcı iptali `ready_to_ship` (release) ve denemeli `shipped` (stok `return`) teslimatı da `cancelled` yapar (ADR-0025 port) |
-| F5.2b | 🔄 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `requireDeliveryPhoto`; `/failed` isteğe bağlı Idempotency-Key |
+| F5.2b | #126 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `requireDeliveryPhoto`; `/failed` isteğe bağlı Idempotency-Key |
+| F5.5 | 🔄 | dış kargo (0057): `manual_carrier` firma + takip no → teslimat `in_transit` → stok `ship` (sipariş `preparing`) → `shipped`; `POST /deliveries/{id}/carrier-delivered` (toptancı, `seller_delivered` kanıtı, sunucu zamanı); dış kargo iptali denemesiz (K2 = A); firma/takip no iki tarafa (K1 = A) |
 
-Son migration `0056`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
+Son migration `0057`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
 
 **F5.1a sözleşmeleri:** kilit sırası sipariş → teslimat; teslimat durumu sipariş durumuyla aynı işlemde (`OrdersService.markReadyToShipTx/shipStockTx/markShippedTx`; `delivery → orders`, `delivery → inventory` yok). Uygun kargocu = satıcının aktif üyesi + rolünde `delivery.update_own` (DEFINER `delivery_courier_user`). `orders` `deliveries`'i yalnız `orders/delivery-read.ts`'te salt-okunur SQL ile okur (c4 §3 madde 8). Salt-okunur abonelik teslimatı engellemez.
 
