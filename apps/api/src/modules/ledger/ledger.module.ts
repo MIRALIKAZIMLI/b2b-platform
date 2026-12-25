@@ -17,3 +17,11 @@ import { LedgerService } from './ledger.service';
   exports: [LedgerService],
 })
 export class LedgerModule {}
+
+/** Worker (F5.3a): otomatik onayın cari borcu; uç yok. */
+@Module({
+  imports: [OutboxModule, AuditModule],
+  providers: [LedgerRepository, LedgerService],
+  exports: [LedgerService],
+})
+export class LedgerWorkerModule {}

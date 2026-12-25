@@ -38,3 +38,8 @@ Borç teslimde oluşur, tahsilat elle girilir. Bağlantı iptal edilse de borç 
 - Gerekçe kolonu `note` (açılış, düzeltme, ters kayıt için zorunlu); açılış bakiyesi çift + para birimi başına bir kez (S5 = A); bir kayıt en çok bir kez ters çevrilir (`reverses_entry_id` benzersiz).
 - Çift şartı: kayıt için çiftin en az bir bağlantı kaydı olmalı (iptal edilmiş olabilir); bağlantıya FK yoktur (m.1).
 - Elle düzeltme ayrı izinle (`ledger.adjust`, S6 = A). FIFO ayrıntısı state-machines §3 notunda.
+
+## Uyum notu (F5.3a, 2026-12-25)
+
+- `order_delivered` borcu siparişin **alıcı** bağlamında yazılır (perakendeci onayı ve otomatik onay aynı yol; `0059_delivery_confirmation.sql`). Alıcının INSERT politikası yalnız bu türe açıktır; bekçi tutarı `orders.total`'a, para birimini siparişe kilitler ve sipariş `delivered` olmalıdır. Kayıt yine yalnız eklenir (m.1–m.3 değişmez).
+- Ertelenmiş kısıt: toplamı > 0 olan sipariş borçsuz `delivered` olamaz; toplamı 0 olan sipariş borçsuz kapanır (tutar > 0 kuralı).

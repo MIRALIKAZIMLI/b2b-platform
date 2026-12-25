@@ -157,6 +157,7 @@ describe('Outbox (entegrasyon: PostgreSQL + Redis)', () => {
           catalog: queue,
           imports: queue,
           documents: queue,
+          delivery: queue,
         }),
         clock,
         fakeLog(),
@@ -192,6 +193,7 @@ describe('Outbox (entegrasyon: PostgreSQL + Redis)', () => {
         catalog: queue,
         imports: queue,
         documents: queue,
+        delivery: queue,
       });
       const job: OutboxJob = {
         queue: 'test',

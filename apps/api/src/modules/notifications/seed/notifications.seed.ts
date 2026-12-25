@@ -469,6 +469,48 @@ export const NOTIFICATION_TEMPLATES: Readonly<
     },
   },
   // F5.6a (K2 = A): açılış bakiyesi ya da düzeltme. Gerekçe bildirimde yok; cari ekranında.
+  order_delivered: {
+    az: {
+      title: 'Təhvil təsdiqləndi',
+      body: 'Sifarişin təhvili təsdiqləndi, məbləğ cari hesaba borc kimi yazıldı.',
+    },
+    ru: {
+      title: 'Доставка подтверждена',
+      body: 'Доставка заказа подтверждена, сумма записана в долг во взаиморасчётах.',
+    },
+    tr: {
+      title: 'Teslim onaylandı',
+      body: 'Siparişin teslimi onaylandı, tutar cari hesaba borç olarak yazıldı.',
+    },
+  },
+  order_disputed: {
+    az: {
+      title: 'Təhvilə etiraz edildi',
+      body: 'Pərakəndəçi sifarişin təhvilinə etiraz etdi. Təfərrüatlar sifarişdədir.',
+    },
+    ru: {
+      title: 'Доставка оспорена',
+      body: 'Покупатель оспорил доставку заказа. Подробности — в заказе.',
+    },
+    tr: {
+      title: 'Teslime itiraz edildi',
+      body: 'Perakendeci siparişin teslimine itiraz etti. Ayrıntılar siparişte.',
+    },
+  },
+  order_confirm_reminder: {
+    az: {
+      title: 'Çatdırılmanı təsdiqləməyi unutmayın',
+      body: 'Sifariş hələ təsdiqlənməyib. {hours} saat ərzində cavab verməsəniz, təhvil təsdiqlənmiş sayılacaq.',
+    },
+    ru: {
+      title: 'Не забудьте подтвердить доставку',
+      body: 'Заказ ещё не подтверждён. Если вы не ответите в течение {hours} ч, доставка будет считаться подтверждённой.',
+    },
+    tr: {
+      title: 'Teslimatı onaylamayı unutmayın',
+      body: 'Sipariş henüz onaylanmadı. {hours} saat içinde yanıt vermezseniz teslim onaylanmış sayılır.',
+    },
+  },
   ledger_entry_posted: {
     az: {
       title: 'Cari hesabda yeni qeyd',

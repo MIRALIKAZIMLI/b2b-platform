@@ -2803,27 +2803,62 @@ paths:
     post:
       tags: [orders]
       summary: Perakendeci teslimi onaylar (US-048)
+      description: |
+        F5.3a (US-048 AC1; state-machines §3–§4; R63). İzin `orders.confirm_delivery` (`all` her şube,
+        `branch` yalnız üyenin şubesinin siparişi; kapsam dışı ve başka işletmenin siparişi `404`;
+        toptancı `403`). Yalnız `delivered_pending_confirmation`; değilse `409
+        INVALID_STATE_TRANSITION` (ikinci onay, itiraz edilmiş ya da otomatik onaylanmış sipariş).
+        Aynı işlemde: teslimat `confirmed`, sipariş `delivered` (`deliveredAt` = onay anı), cari
+        `order_delivered` borcu (tutar sipariş toplamı, para birimi siparişin; vade = teslimatın
+        bildirilen teslim günü toptancının saat diliminde + `paymentTermDays`; toplamı 0 ise borç
+        yok), toptancının `orders.approve` yetkililerine + atayana `order_delivered` bildirimi.
+        Bağlantı iptal edilmiş olsa da çalışır (R68); arşivli perakendeci `403`. Gövde yok.
+        İsteğe bağlı `Idempotency-Key` (aynı anahtar aynı yanıt).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses:
-        '200': { description: Teslim kesinleşti }
+        '200':
+          description: Teslim kesinleşti; güncel sipariş
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}/dispute:
     post:
       tags: [orders]
       summary: Perakendeci itiraz eder (US-048)
-      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
+      description: |
+        F5.3a (US-048 AC2; SF-06; V11). İzin ve kapsam `confirm-delivery` ile aynı. Yalnız
+        `delivered_pending_confirmation` ve otomatik onay süresi dolmadan (`autoConfirmAt` geçmişse
+        `409 INVALID_STATE_TRANSITION`). Açıklama kırpılmış 1–1000; `fileId` verilirse perakendecinin
+        `dispute_photo` amaçlı `ready` dosyası (değilse `422 VALIDATION_FAILED`, alan `fileId`).
+        Aynı işlemde teslimat ve sipariş `disputed`, `disputes(open)`; toptancının `orders.approve`
+        yetkililerine + atayana `order_disputed` bildirimi (🔒 açıklama bildirime, log ve audit'e
+        girmez; sipariş detayında iki tarafa görünür). Sipariş başına tek açık itiraz. Borç yazılmaz
+        (çözüm F5.4). İsteğe bağlı `Idempotency-Key`.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [type, description]
               properties:
-                type: { type: string, enum: [missing, damaged, not_received] }
-                description: { type: string, maxLength: 1000 }
+                type: { $ref: '#/components/schemas/DisputeType' }
+                description: { type: string, minLength: 1, maxLength: 1000 }
                 fileId: { type: string, format: uuid }
       responses:
-        '201': { description: İtiraz açıldı }
+        '201':
+          description: İtiraz açıldı; güncel sipariş
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}/resolve-dispute:
     post:
       tags: [orders]
@@ -3044,7 +3079,8 @@ paths:
         `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları).
         **Zaman:** `deliveredAt` yoksa sunucu zamanı; `delivery.offline_max_age_hours`'tan (24) eski
         `422 DELIVERY_TIMESTAMP_TOO_OLD`, `delivery.client_clock_skew_minutes`'tan (5) ileri `422
-        DELIVERY_TIMESTAMP_IN_FUTURE`. `autoConfirmAt = deliveredAt + delivery.auto_confirm_hours`.
+        DELIVERY_TIMESTAMP_IN_FUTURE`. `autoConfirmAt = sunucu kayıt anı + delivery.auto_confirm_hours`
+        (F5.3a; çevrimdışı teslimde perakendeci tam süre alır, vade `deliveredAt` gününden).
         **Fotoğraf:** toptancı `requireDeliveryPhoto` açıksa zorunlu (`422 DELIVERY_PHOTO_REQUIRED`);
         verilen dosya bu işletmenin `delivery_photo` amaçlı `ready` dosyası değilse `422
         DELIVERY_PHOTO_INVALID`. **Konum:** `lat` ve `lng` birlikte; yoksa `locationMismatch = true`;
@@ -6126,7 +6162,7 @@ components:
         assignedAt: { type: string, format: date-time }
         departedAt: { type: [string, 'null'], format: date-time }
         deliveredAt: { type: [string, 'null'], format: date-time, description: F5.2a "Teslim ettim" anı (çevrimdışıysa istemcinin bildirdiği) }
-        autoConfirmAt: { type: [string, 'null'], format: date-time, description: F5.2a (V8) teslim anı + `delivery.auto_confirm_hours` }
+        autoConfirmAt: { type: [string, 'null'], format: date-time, description: F5.3a sunucu kayıt anı + `delivery.auto_confirm_hours` (F5.2a'da teslim anından) }
         attemptCount: { type: integer, minimum: 0, description: F5.2a "teslim edilemedi" kayıt sayısı }
         locationMismatch: { type: boolean, description: F5.2a; yalnız toptancıya (V7) }
         distanceM: { type: [integer, 'null'], description: F5.2a teslim konumunun şubeye uzaklığı (m); yalnız toptancıya (V7) }
@@ -6222,10 +6258,25 @@ components:
           type: array
           items: { $ref: '#/components/schemas/OrderSummary' }
         nextCursor: { type: [string, 'null'] }
+    DisputeType:
+      type: string
+      enum: [missing, damaged, not_received]
+      description: F5.3a itiraz türü (eksik, hasarlı, gelmedi)
+    DisputeSummary:
+      type: object
+      description: F5.3a (US-048 AC2) sipariş detayındaki itiraz özeti
+      required: [id, type, description, status, openedAt, photoUrl]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/DisputeType' }
+        description: { type: string, description: 🔒 Log/audit/bildirime girmez }
+        status: { type: string, enum: [open, accepted, rejected] }
+        openedAt: { type: string, format: date-time }
+        photoUrl: { type: [string, 'null'], description: Fotoğraf varsa süreli okuma adresi }
     Order:
       type: object
       description: F4.6a detay; F4.6b ekranları için alanlar zorunlu işaretlendi (`autoConfirmAt` F5'te).
-      required: [id, number, sellerId, sellerName, buyerId, buyerName, branchId, branchName, status, currency, vatIncluded, subtotal, discountTotal, vatTotal, total, paymentTermDays, submittedAt, approvedAt, deliveredAt, autoConfirmed, rejectReason, deliverySnapshot, delivery, items, history]
+      required: [id, number, sellerId, sellerName, buyerId, buyerName, branchId, branchName, status, currency, vatIncluded, subtotal, discountTotal, vatTotal, total, paymentTermDays, submittedAt, approvedAt, deliveredAt, autoConfirmed, rejectReason, dispute, deliverySnapshot, delivery, items, history]
       properties:
         id: { type: string, format: uuid }
         number: { type: string }
@@ -6249,6 +6300,9 @@ components:
         autoConfirmAt: { type: [string, 'null'], format: date-time, description: F5.2a teslimatın `autoConfirmAt` değeri (V8) }
         autoConfirmed: { type: boolean }
         rejectReason: { type: [string, 'null'], description: F4.6a; yalnız `rejected` siparişte dolu }
+        dispute:
+          description: F5.3a; siparişin son itirazı (yoksa null), iki tarafa
+          oneOf: [ { $ref: '#/components/schemas/DisputeSummary' }, { type: 'null' } ]
         delivery:
           description: F5.1a; teslimat yoksa null. Alıcı kargocu adını görür, telefonu görmez.
           oneOf: [ { $ref: '#/components/schemas/DeliverySummary' }, { type: 'null' } ]

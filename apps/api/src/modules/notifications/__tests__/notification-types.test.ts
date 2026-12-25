@@ -289,4 +289,60 @@ describe('teslimat bildirimleri (F5.1a, V13)', () => {
       'tr',
     ]);
   });
+  it('US-048-AC5 onay bekleyen bildirimi 3 dilde otomatik onay süresini ({hours}) söyler; hatırlatma da', () => {
+    for (const type of ['order_delivered_pending', 'order_confirm_reminder'] as const) {
+      const templates = NOTIFICATION_TEMPLATES[type];
+      expect(Object.keys(templates ?? {}).sort(), type).toEqual(['az', 'ru', 'tr']);
+      for (const lang of ['az', 'ru', 'tr'] as const) {
+        expect(templates?.[lang].body, `${type} ${lang}`).toContain('{hours}');
+      }
+    }
+    expect(intentsForEvent('order.delivered_pending', { ...order, hours: 48 })[0]?.params).toEqual({
+      hours: 48,
+    });
+  });
+
+  it('US-048-AC1 US-048-AC2 teslim kesinleşti ve itiraz toptancıya, konu sipariş; açıklama yükte yok; K1 hatırlatma perakendeciye', () => {
+    expect(intentsForEvent('order.delivered', { ...order, by: 'system' })).toEqual([
+      {
+        userId: order.userId,
+        businessId: order.sellerId,
+        type: 'order_delivered',
+        subjectId: order.orderId,
+        params: {},
+      },
+    ]);
+    expect(intentsForEvent('order.disputed', { ...order, disputeType: 'damaged' })).toEqual([
+      {
+        userId: order.userId,
+        businessId: order.sellerId,
+        type: 'order_disputed',
+        subjectId: order.orderId,
+        params: {},
+      },
+    ]);
+    // F5.3a-AC12: serbest metin yükte kabul edilmez (strict olmayan şema fazlalığı atar, kod listesi dışı red).
+    expect(() =>
+      intentsForEvent('order.disputed', { ...order, disputeType: 'Mal əzilib' }),
+    ).toThrow();
+    expect(intentsForEvent('order.confirm_reminder', { ...order, hours: 18 })).toEqual([
+      {
+        userId: order.userId,
+        businessId: order.buyerId,
+        type: 'order_confirm_reminder',
+        subjectId: order.orderId,
+        params: { hours: 18 },
+      },
+    ]);
+    for (const event of ['order.delivered', 'order.disputed', 'order.confirm_reminder']) {
+      expect(NOTIFICATION_EVENT_TYPES).toContain(event);
+    }
+    for (const type of ['order_delivered', 'order_disputed', 'order_confirm_reminder'] as const) {
+      expect(Object.keys(NOTIFICATION_TEMPLATES[type] ?? {}).sort(), type).toEqual([
+        'az',
+        'ru',
+        'tr',
+      ]);
+    }
+  });
 });

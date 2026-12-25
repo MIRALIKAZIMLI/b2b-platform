@@ -28,6 +28,11 @@ export interface CancelOrderRow extends DecisionOrderRow {
   readonly branchId: string;
 }
 
+/** F5.3a: perakendecinin onaylayacağı / itiraz edeceği sipariş (alıcı bağlamı, `FOR UPDATE`). */
+export interface ConfirmOrderRow extends CancelOrderRow {
+  readonly paymentTermDays: number;
+}
+
 /** F4.4a: onaydaki satır + ambalajın bugünkü sipariş katı (satıcının kendi kuralı). */
 export interface ApprovalItemRow {
   readonly id: string;
@@ -188,7 +193,8 @@ export class OrdersRepository {
       buyerId: string;
       from: OrderStatus | null;
       to: OrderStatus;
-      actorUserId: string;
+      /** F5.3a: otomatik onayda boş (aktör `system`). */
+      actorUserId: string | null;
       /** F4.5: iptal gerekçesi (V9, T1); diğer geçişlerde yok. */
       note?: string;
       now: Date;
@@ -202,7 +208,7 @@ export class OrdersRepository {
       fromStatus: input.from,
       toStatus: input.to,
       actorUserId: input.actorUserId,
-      actorType: 'user',
+      actorType: input.actorUserId === null ? 'system' : 'user',
       note: input.note ?? null,
       createdAt: input.now,
     });
@@ -434,6 +440,55 @@ export class OrdersRepository {
   /** F5.2a: yalnız durum (guard `shipped → delivered_pending_confirmation`'da başka kolona izin vermez). */
   async updateStatusTx(tx: Tx, orderId: string, status: OrderStatus, now: Date): Promise<void> {
     await tx.update(orders).set({ status, updatedAt: now }).where(eq(orders.id, orderId));
+  }
+
+  /**
+   * F5.3a: alıcının siparişi `FOR UPDATE` (onay, itiraz, otomatik onay). Kilit sırası sipariş →
+   * teslimat; eşzamanlı onay ile otomatik onay birbirini bekler ve güncel durumu görür.
+   */
+  async lockBuyerOrderTx(
+    tx: Tx,
+    buyerId: string,
+    orderId: string,
+  ): Promise<ConfirmOrderRow | undefined> {
+    const rows = await tx
+      .select({
+        id: orders.id,
+        number: orders.number,
+        sellerId: orders.sellerId,
+        buyerId: orders.buyerId,
+        branchId: orders.branchId,
+        status: orders.status,
+        currencyCode: orders.currencyCode,
+        subtotal: orders.subtotal,
+        discountTotal: orders.discountTotal,
+        vatTotal: orders.vatTotal,
+        total: orders.total,
+        fulfillmentWarehouseId: orders.fulfillmentWarehouseId,
+        paymentTermDays: orders.paymentTermDays,
+      })
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.buyerId, buyerId)))
+      .for('update');
+    const row = rows[0];
+    return row === undefined ? undefined : { ...row, status: row.status as OrderStatus };
+  }
+
+  /** F5.3a (V10): kesinleşme; guard yalnız `status`, `delivered_at`, `auto_confirmed`, `updated_at`. */
+  async markDeliveredTx(
+    tx: Tx,
+    orderId: string,
+    input: { readonly now: Date; readonly autoConfirmed: boolean },
+  ): Promise<void> {
+    await tx
+      .update(orders)
+      .set({
+        status: 'delivered',
+        deliveredAt: input.now,
+        autoConfirmed: input.autoConfirmed,
+        updatedAt: input.now,
+      })
+      .where(eq(orders.id, orderId));
   }
 
   /** F5.2a (E6): "Teslimatı onaylayın" alıcıları (DEFINER `order_confirm_recipients`). */

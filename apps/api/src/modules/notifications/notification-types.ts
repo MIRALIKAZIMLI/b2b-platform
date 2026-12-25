@@ -35,6 +35,9 @@ export const NOTIFICATION_TYPES = [
   'delivery_unassigned',
   'delivery_cancelled',
   'ledger_entry_posted',
+  'order_delivered',
+  'order_disputed',
+  'order_confirm_reminder',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -182,6 +185,12 @@ const ledgerEntryPostedPayload = z.object({
 });
 const orderDeliveredPendingPayload = orderSubmittedPayload.extend({
   hours: z.number().int().positive(),
+});
+const orderDeliveredPayload = orderSubmittedPayload.extend({
+  by: z.enum(['buyer', 'system']),
+});
+const orderDisputedPayload = orderSubmittedPayload.extend({
+  disputeType: z.enum(['missing', 'damaged', 'not_received']),
 });
 
 /** F5.2a: toptancı tarafındaki teslimat bildirimleri (konu teslimat; yükte yalnız kimlik). */
@@ -479,6 +488,56 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
           userId: event.userId,
           businessId: event.buyerId,
           type: 'order_delivered_pending',
+          subjectId: event.orderId,
+          params: { hours: event.hours },
+        },
+      ];
+    },
+  ],
+  [
+    // F5.3a (US-048 AC1, AC3; V13): toptancıya; konu sipariş. Kim kesinleştirdi (perakendeci / sistem).
+    'order.delivered',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderDeliveredPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.sellerId,
+          type: 'order_delivered',
+          subjectId: event.orderId,
+          // `by` yükte (raporlama, KPI-05); metin kod çevirmediği için şablona girmez.
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F5.3a (US-048 AC2; V13): toptancıya; tür kod, açıklama bildirime girmez (sipariş detayında).
+    'order.disputed',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderDisputedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.sellerId,
+          type: 'order_disputed',
+          subjectId: event.orderId,
+          // Tür sipariş detayında çevrilmiş görünür; şablon kod çevirmez.
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F5.3a (K1 = A): şube onaylayıcılarına bir kez; kalan süre (saat).
+    'order.confirm_reminder',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderDeliveredPendingPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'order_confirm_reminder',
           subjectId: event.orderId,
           params: { hours: event.hours },
         },

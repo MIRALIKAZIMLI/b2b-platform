@@ -5130,7 +5130,19 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Perakendeci teslimi onaylar (US-048) */
+        /**
+         * Perakendeci teslimi onaylar (US-048)
+         * @description F5.3a (US-048 AC1; state-machines §3–§4; R63). İzin `orders.confirm_delivery` (`all` her şube,
+         *     `branch` yalnız üyenin şubesinin siparişi; kapsam dışı ve başka işletmenin siparişi `404`;
+         *     toptancı `403`). Yalnız `delivered_pending_confirmation`; değilse `409
+         *     INVALID_STATE_TRANSITION` (ikinci onay, itiraz edilmiş ya da otomatik onaylanmış sipariş).
+         *     Aynı işlemde: teslimat `confirmed`, sipariş `delivered` (`deliveredAt` = onay anı), cari
+         *     `order_delivered` borcu (tutar sipariş toplamı, para birimi siparişin; vade = teslimatın
+         *     bildirilen teslim günü toptancının saat diliminde + `paymentTermDays`; toplamı 0 ise borç
+         *     yok), toptancının `orders.approve` yetkililerine + atayana `order_delivered` bildirimi.
+         *     Bağlantı iptal edilmiş olsa da çalışır (R68); arşivli perakendeci `403`. Gövde yok.
+         *     İsteğe bağlı `Idempotency-Key` (aynı anahtar aynı yanıt).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -5145,13 +5157,17 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Teslim kesinleşti */
+                /** @description Teslim kesinleşti; güncel sipariş */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Order"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
                 409: components["responses"]["Error"];
             };
         };
@@ -5170,12 +5186,23 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Perakendeci itiraz eder (US-048) */
+        /**
+         * Perakendeci itiraz eder (US-048)
+         * @description F5.3a (US-048 AC2; SF-06; V11). İzin ve kapsam `confirm-delivery` ile aynı. Yalnız
+         *     `delivered_pending_confirmation` ve otomatik onay süresi dolmadan (`autoConfirmAt` geçmişse
+         *     `409 INVALID_STATE_TRANSITION`). Açıklama kırpılmış 1–1000; `fileId` verilirse perakendecinin
+         *     `dispute_photo` amaçlı `ready` dosyası (değilse `422 VALIDATION_FAILED`, alan `fileId`).
+         *     Aynı işlemde teslimat ve sipariş `disputed`, `disputes(open)`; toptancının `orders.approve`
+         *     yetkililerine + atayana `order_disputed` bildirimi (🔒 açıklama bildirime, log ve audit'e
+         *     girmez; sipariş detayında iki tarafa görünür). Sipariş başına tek açık itiraz. Borç yazılmaz
+         *     (çözüm F5.4). İsteğe bağlı `Idempotency-Key`.
+         */
         post: {
             parameters: {
                 query?: never;
                 header: {
                     "X-Business-Id": components["parameters"]["BusinessId"];
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
                 path: {
                     id: components["parameters"]["Id"];
@@ -5185,8 +5212,7 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        /** @enum {string} */
-                        type: "missing" | "damaged" | "not_received";
+                        type: components["schemas"]["DisputeType"];
                         description: string;
                         /** Format: uuid */
                         fileId?: string;
@@ -5194,13 +5220,19 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description İtiraz açıldı */
+                /** @description İtiraz açıldı; güncel sipariş */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Order"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -5715,7 +5747,8 @@ export interface paths {
          *     `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları).
          *     **Zaman:** `deliveredAt` yoksa sunucu zamanı; `delivery.offline_max_age_hours`'tan (24) eski
          *     `422 DELIVERY_TIMESTAMP_TOO_OLD`, `delivery.client_clock_skew_minutes`'tan (5) ileri `422
-         *     DELIVERY_TIMESTAMP_IN_FUTURE`. `autoConfirmAt = deliveredAt + delivery.auto_confirm_hours`.
+         *     DELIVERY_TIMESTAMP_IN_FUTURE`. `autoConfirmAt = sunucu kayıt anı + delivery.auto_confirm_hours`
+         *     (F5.3a; çevrimdışı teslimde perakendeci tam süre alır, vade `deliveredAt` gününden).
          *     **Fotoğraf:** toptancı `requireDeliveryPhoto` açıksa zorunlu (`422 DELIVERY_PHOTO_REQUIRED`);
          *     verilen dosya bu işletmenin `delivery_photo` amaçlı `ready` dosyası değilse `422
          *     DELIVERY_PHOTO_INVALID`. **Konum:** `lat` ve `lng` birlikte; yoksa `locationMismatch = true`;
@@ -10396,7 +10429,7 @@ export interface components {
             deliveredAt: string | null;
             /**
              * Format: date-time
-             * @description F5.2a (V8) teslim anı + `delivery.auto_confirm_hours`
+             * @description F5.3a sunucu kayıt anı + `delivery.auto_confirm_hours` (F5.2a'da teslim anından)
              */
             autoConfirmAt: string | null;
             /** @description F5.2a "teslim edilemedi" kayıt sayısı */
@@ -10495,6 +10528,25 @@ export interface components {
             items: components["schemas"]["OrderSummary"][];
             nextCursor: string | null;
         };
+        /**
+         * @description F5.3a itiraz türü (eksik, hasarlı, gelmedi)
+         * @enum {string}
+         */
+        DisputeType: "missing" | "damaged" | "not_received";
+        /** @description F5.3a (US-048 AC2) sipariş detayındaki itiraz özeti */
+        DisputeSummary: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["DisputeType"];
+            /** @description 🔒 Log/audit/bildirime girmez */
+            description: string;
+            /** @enum {string} */
+            status: "open" | "accepted" | "rejected";
+            /** Format: date-time */
+            openedAt: string;
+            /** @description Fotoğraf varsa süreli okuma adresi */
+            photoUrl: string | null;
+        };
         /** @description F4.6a detay; F4.6b ekranları için alanlar zorunlu işaretlendi (`autoConfirmAt` F5'te). */
         Order: {
             /** Format: uuid */
@@ -10531,6 +10583,8 @@ export interface components {
             autoConfirmed: boolean;
             /** @description F4.6a; yalnız `rejected` siparişte dolu */
             rejectReason: string | null;
+            /** @description F5.3a; siparişin son itirazı (yoksa null), iki tarafa */
+            dispute: components["schemas"]["DisputeSummary"] | null;
             /** @description F5.1a; teslimat yoksa null. Alıcı kargocu adını görür, telefonu görmez. */
             delivery: components["schemas"]["DeliverySummary"] | null;
             /** @description 🔒 Teslim bilgisi; log ve audit'e girmez */

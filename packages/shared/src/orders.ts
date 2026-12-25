@@ -2,7 +2,7 @@
 // Gönderim isteği API'de doğrulanır; ekranlar (F4.2b) aynı türleri kullanır.
 import { z } from 'zod';
 import { CART_QTY_PATTERN, type CartLineStatus } from './cart';
-import type { DeliverySummaryView } from './deliveries';
+import type { DeliverySummaryView, DisputeSummaryView } from './deliveries';
 import type { ErrorCode } from './errors';
 import type { MoneyView } from './pricing';
 
@@ -293,4 +293,6 @@ export interface OrderDetailView extends Omit<OrderSummaryView, 'itemCount' | 't
   readonly deliverySnapshot: OrderDeliverySnapshotView;
   readonly items: readonly OrderItemView[];
   readonly history: readonly OrderHistoryView[];
+  /** F5.3a: son itiraz (yoksa null). */
+  readonly dispute: DisputeSummaryView | null;
 }

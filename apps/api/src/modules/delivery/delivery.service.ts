@@ -45,6 +45,8 @@ import { DeliveryRepository, type DeliveryRow } from './delivery.repository';
 import { branchPoint, checkLocation } from './geo';
 import { deliveryProvider } from './providers';
 
+const HOUR_MS = 3_600_000;
+
 export interface AssignResult {
   readonly created: boolean;
   readonly delivery: DeliveryView;
@@ -215,7 +217,7 @@ export class DeliveryService {
   async carrierDelivered(tenant: TenantContext, deliveryId: string): Promise<DeliveryView> {
     const now = this.clock.now();
     // Ayar kendi bağlantısıyla okunur: işlem açılmadan önce (iç içe işlem yok).
-    const autoHours = await this.settings.get('delivery.auto_confirm_hours', tenant.businessId);
+    const windows = await this.confirmWindows(tenant, now);
     return await withTenantTx(tenant, async (tx) => {
       const found = await this.repository.findTx(tx, tenant.businessId, deliveryId);
       if (found === undefined) throw new DomainError('NOT_FOUND');
@@ -244,14 +246,15 @@ export class DeliveryService {
       });
       await this.repository.markDeliveredTx(tx, deliveryId, {
         deliveredAt: now,
-        autoConfirmAt: new Date(now.getTime() + autoHours * 3_600_000),
+        autoConfirmAt: windows.autoConfirmAt,
+        confirmReminderAt: windows.confirmReminderAt,
         locationMismatch: false,
         now,
       });
       await this.orders.markDeliveredPendingTx(tx, order, {
         userId: tenant.userId,
         now,
-        autoConfirmHours: autoHours,
+        autoConfirmHours: windows.autoHours,
       });
       return await this.viewTx(tx, tenant, deliveryId);
     });
@@ -304,7 +307,7 @@ export class DeliveryService {
       'delivery.location_mismatch_meters',
       tenant.businessId,
     );
-    const autoHours = await this.settings.get('delivery.auto_confirm_hours', tenant.businessId);
+    const windows = await this.confirmWindows(tenant, now);
     return await withTenantTx(tenant, async (tx) => {
       const { order, delivery } = await this.lockOwnTx(tx, tenant, deliveryId);
       DeliveryStateMachine.assertTransition(delivery.status, 'delivered_pending', 'courier');
@@ -321,7 +324,6 @@ export class DeliveryService {
         branchPoint(info?.geoLat ?? null, info?.geoLng ?? null),
         threshold,
       );
-      const autoConfirmAt = new Date(deliveredAt.getTime() + autoHours * 3_600_000);
 
       await this.repository.insertProofTx(tx, {
         id: this.ids.next(),
@@ -338,14 +340,15 @@ export class DeliveryService {
       });
       await this.repository.markDeliveredTx(tx, deliveryId, {
         deliveredAt,
-        autoConfirmAt,
+        autoConfirmAt: windows.autoConfirmAt,
+        confirmReminderAt: windows.confirmReminderAt,
         locationMismatch: location.mismatch,
         now,
       });
       await this.orders.markDeliveredPendingTx(tx, order, {
         userId: tenant.userId,
         now,
-        autoConfirmHours: autoHours,
+        autoConfirmHours: windows.autoHours,
       });
       return await this.viewTx(tx, tenant, deliveryId);
     });
@@ -484,6 +487,29 @@ export class DeliveryService {
       throw new DomainError('NOT_FOUND');
     }
     return { order, delivery };
+  }
+
+  /**
+   * F5.3a (Mimar kararı, Müfettiş #125 notu; K1 = A): otomatik onay anı **sunucu kayıt anından**
+   * (çevrimdışı teslimde perakendeci tam süre alır; bildirilen teslim anı ve vade değişmez).
+   * Hatırlatma aynı andan `delivery.confirm_reminder_hours` sonra; otomatik onaydan önce değilse yok.
+   * Ayarlar kendi bağlantısıyla okunur: işlem açılmadan önce.
+   */
+  private async confirmWindows(
+    tenant: TenantContext,
+    now: Date,
+  ): Promise<{ autoHours: number; autoConfirmAt: Date; confirmReminderAt: Date | null }> {
+    const autoHours = await this.settings.get('delivery.auto_confirm_hours', tenant.businessId);
+    const reminderHours = await this.settings.get(
+      'delivery.confirm_reminder_hours',
+      tenant.businessId,
+    );
+    return {
+      autoHours,
+      autoConfirmAt: new Date(now.getTime() + autoHours * HOUR_MS),
+      confirmReminderAt:
+        reminderHours < autoHours ? new Date(now.getTime() + reminderHours * HOUR_MS) : null,
+    };
   }
 
   /**

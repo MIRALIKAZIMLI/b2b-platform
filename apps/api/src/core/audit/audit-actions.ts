@@ -97,6 +97,10 @@ export const AUDIT_ACTIONS = [
   'delivery.reassigned',
   // F5.5 (US-049 AC1): dış kargoya verildi; after yalnız sipariş kimliği ve sağlayıcı (firma/takip no yok).
   'delivery.shipped_manual',
+  // F5.3a (US-048): teslim onayı (kişi ya da otomatik; after sipariş kimliği ve `auto`) ve itiraz
+  // (after sipariş, itiraz kimliği, tür, fotoğraf var mı; 🔒 açıklama audit'e girmez).
+  'delivery.confirmed',
+  'delivery.disputed',
   // F5.6a (S5 = A, S6 = A): açılış bakiyesi ve elle düzeltme; after tür, taraf, tutar, para birimi,
   // perakendeci (gerekçe serbest metin: audit'e girmez, kayıtta değişmez saklı).
   'ledger.opening_balance_posted',

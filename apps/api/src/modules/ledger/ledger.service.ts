@@ -33,7 +33,7 @@ import {
 } from '../../core/money';
 import { OutboxWriter } from '../../core/outbox';
 import type { TenantContext } from '../../core/tenant-context';
-import { ageFifo, type DebitBucket, ledgerDay } from './ledger-aging';
+import { addDays, ageFifo, type DebitBucket, ledgerDay } from './ledger-aging';
 import {
   type CounterpartyRow,
   type LedgerEntryRow,
@@ -45,6 +45,27 @@ import {
 
 /** `numeric(14,2)` üst sınırı (Mimar notu 1: taşma 422, 500 değil). */
 const MAX_AMOUNT = fromDecimalString('999999999999.99');
+
+/**
+ * F5.3a teslim borcu girdisi (US-048 AC1, AC3; US-050 AC1; R63; S9 = A). Tutar siparişin `total`'ı
+ * (bekçi aynı tutarı ister), vade = teslimatın bildirilen teslim günü (toptancının saat diliminde) +
+ * siparişin vadesi. Çağıran siparişi aynı işlemde önce `delivered` yapar.
+ */
+export interface OrderDeliveredPostInput {
+  readonly orderId: string;
+  readonly sellerId: string;
+  readonly buyerId: string;
+  readonly currency: string;
+  /** `orders.total` metni. */
+  readonly total: string;
+  /** `deliveries.delivered_at` (bildirilen teslim anı). */
+  readonly deliveredAt: Date;
+  readonly paymentTermDays: number;
+  /** Onaylayan kullanıcı; otomatik onayda null. */
+  readonly createdBy: string | null;
+  /** Çağıranın işletmesi (alıcı ya da satıcı); saat dilimi karşı taraf DEFINER'ından okunur. */
+  readonly viewerBusinessId: string;
+}
 
 /** Diğer modüllerin yazdığı kayıt (F5.6a'da yalnız açılış, düzeltme, ters kayıt; bekçi diğerlerini reddeder). */
 export interface LedgerPostInput {
@@ -116,6 +137,49 @@ export class LedgerService {
     @Inject(IdGenerator) private readonly ids: IdGenerator,
     @Inject(Clock) private readonly clock: Clock,
   ) {}
+
+  /**
+   * F5.3a: teslimde borç (tek kayıt, R63). Toplamı 0 olan siparişte kayıt yazılmaz (E6; tutar > 0
+   * kuralı) ve `null` döner. Tekillik ihlali (aynı siparişe ikinci borç) `409 INVALID_STATE_TRANSITION`.
+   */
+  async postOrderDeliveredTx(
+    tx: Tx,
+    input: OrderDeliveredPostInput,
+  ): Promise<LedgerEntryRow | null> {
+    const amount = fromDecimalString(input.total);
+    if (compare(amount, ZERO) === 0) return null;
+    assertLedgerAmount(amount);
+    const counterpartyId =
+      input.viewerBusinessId === input.sellerId ? input.buyerId : input.sellerId;
+    const [counterparty] = await this.repository.counterpartiesTx(tx, [counterpartyId]);
+    if (counterparty === undefined) throw new DomainError('NOT_FOUND');
+    const dueDate = addDays(
+      ledgerDay(input.deliveredAt, counterparty.sellerTimezone),
+      input.paymentTermDays,
+    );
+    try {
+      return await this.repository.insertTx(tx, {
+        id: this.ids.next(),
+        sellerId: input.sellerId,
+        buyerId: input.buyerId,
+        currencyCode: input.currency,
+        type: 'order_delivered',
+        debit: toDecimalString(amount, LINE_TOTAL_SCALE),
+        credit: '0.00',
+        reversesEntryId: null,
+        dueDate,
+        note: null,
+        orderId: input.orderId,
+        postedAt: this.clock.now(),
+        createdBy: input.createdBy,
+      });
+    } catch (error) {
+      if (pgErrorOf(error, '23505', 'ledger_entries_order_delivered_uq')) {
+        throw new DomainError('INVALID_STATE_TRANSITION');
+      }
+      throw error;
+    }
+  }
 
   /**
    * Cariye tek yazma yolu (c4 §4). Çağıranın işlemi içinde; `posted_at` `Clock`'tan. Tekillik ihlali

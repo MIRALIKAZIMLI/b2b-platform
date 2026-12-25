@@ -2,9 +2,16 @@
 // yalnız burada ve yalnız salt okuma SQL'iyle okur (TS içe aktarma yok; bağımlılık yönü
 // `delivery → orders` korunur). İki kullanım: kargocunun `orders.view (assigned)` kapsamı (V1) ve
 // sipariş liste/detayındaki `delivery` özeti (F5.2a: kanıt/deneme özeti ve kanıt fotoğrafı nesnesi;
-// F5.5: dış kargo firması ve takip no).
+// F5.5: dış kargo firması ve takip no; F5.3a: sipariş detayındaki son itiraz özeti ve fotoğrafı).
 // Teslimat yazımı (iptal dahil, ADR-0025) yalnız `delivery` modülündedir.
-import type { DeliveryProviderCode, DeliveryStatus, DeliverySummaryView } from '@b2b/shared';
+import type {
+  DeliveryProviderCode,
+  DeliveryStatus,
+  DeliverySummaryView,
+  DisputeStatus,
+  DisputeSummaryView,
+  DisputeType,
+} from '@b2b/shared';
 import { type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
 import { orders } from './orders.schema';
@@ -95,6 +102,50 @@ export async function deliveryProofFileTx(
   );
   const row = rows.rows[0];
   return row === undefined ? undefined : { bucket: row.bucket, objectKey: row.object_key };
+}
+
+/**
+ * F5.3a (US-048 AC2): siparişin son itirazı (taraflara RLS `disputes_party_select`). Fotoğraf
+ * nesnesi perakendecinin dosyası olduğundan DEFINER `dispute_file_ref` ile; okuma adresi çağıranda.
+ */
+export async function disputeSummaryTx(
+  tx: Tx,
+  orderId: string,
+): Promise<{
+  readonly view: Omit<DisputeSummaryView, 'photoUrl'>;
+  readonly photo: { bucket: 'public' | 'private'; objectKey: string } | undefined;
+} | null> {
+  const rows = await tx.execute<{
+    id: string;
+    type: DisputeType;
+    description: string;
+    status: DisputeStatus;
+    created_at: Date | string;
+    file_id: string | null;
+  }>(
+    sql`select id, type, description, status, created_at, file_id from disputes
+         where order_id = ${orderId} order by created_at desc, id desc limit 1`,
+  );
+  const row = rows.rows[0];
+  if (row === undefined) return null;
+  let photo: { bucket: 'public' | 'private'; objectKey: string } | undefined;
+  if (row.file_id !== null) {
+    const files = await tx.execute<{ bucket: 'public' | 'private'; object_key: string }>(
+      sql`select bucket, object_key from dispute_file_ref(${orderId}::uuid)`,
+    );
+    const file = files.rows[0];
+    photo = file === undefined ? undefined : { bucket: file.bucket, objectKey: file.object_key };
+  }
+  return {
+    view: {
+      id: row.id,
+      type: row.type,
+      description: row.description,
+      status: row.status,
+      openedAt: iso(row.created_at),
+    },
+    photo,
+  };
 }
 
 function iso(value: Date | string): string {

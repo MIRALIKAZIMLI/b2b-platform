@@ -199,6 +199,7 @@ describe('evaluateRlsTable — platformun yazamadığı tablolar (F2.18, US-016 
         'deliveries',
         'delivery_attempts',
         'delivery_proofs',
+        'disputes',
         'documents',
         'import_jobs',
         'ledger_entries',

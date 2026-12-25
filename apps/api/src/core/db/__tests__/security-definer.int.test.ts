@@ -47,10 +47,14 @@ const EXPECTED_FUNCTIONS = [
   'connection_seller_summaries',
   // F3.7b (Müfettiş 30 not 1): arşivli perakendeciye müşteri fiyatı yazımını reddeden bekçi.
   'customer_prices_buyer_guard',
+  // F5.3a (K1 = A): onay hatırlatması talebi (yalnız sistem işi).
+  'delivery_claim_confirm_reminders',
   // F5.1a (V2, E2): atanabilir kargocu, atama listesi, teslimatın kargocu adı (yalnız taraflara).
   'delivery_courier_names',
   'delivery_courier_user',
   'delivery_couriers',
+  // F5.3a (US-048 AC3): otomatik onayı gelen siparişler (yalnız sistem işi).
+  'delivery_due_auto_confirms',
   // F5.2a (V7, V13, E6): kanıt fotoğrafı nesnesi, teslim edilemedi ve "onaylayın" alıcıları.
   'delivery_failed_recipients',
   'delivery_proof_file_ref',
@@ -60,6 +64,8 @@ const EXPECTED_FUNCTIONS = [
   'directory_buyer_documents',
   'directory_buyer_exact_match',
   'directory_buyer_page',
+  // F5.3a (R61): itiraz fotoğrafı nesnesi (iki taraf).
+  'dispute_file_ref',
   // F4.7 (US-044): belge dosyası nesnesi ve taraf ünvanı/VÖEN'i (yalnız siparişin tarafı).
   'document_file_ref',
   'document_order_parties',

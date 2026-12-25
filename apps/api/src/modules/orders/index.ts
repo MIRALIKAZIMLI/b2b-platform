@@ -1,11 +1,12 @@
-export { OrdersModule } from './orders.module';
+export { OrdersModule, OrdersWorkerModule } from './orders.module';
+export { OrderConfirmationWriter, type OrderConfirmationInput } from './order-confirmation.writer';
 export { OrdersService, type CreateFromCartResult } from './orders.service';
 export {
   type DeliveryOrderInfo,
   OrderViewsService,
   type ReorderSource,
 } from './order-views.service';
-export type { DecisionOrderRow } from './orders.repository';
+export type { ConfirmOrderRow, DecisionOrderRow } from './orders.repository';
 export { OrdersConnectionCancelledHandler } from './connection-cancelled.handler';
 export {
   ORDER_DELIVERY_CANCEL_PORT,

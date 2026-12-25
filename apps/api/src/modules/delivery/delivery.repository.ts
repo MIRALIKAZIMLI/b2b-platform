@@ -6,7 +6,7 @@ import type { DeliveryProviderCode, DeliveryStatus } from '@b2b/shared';
 import { and, asc, count, desc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
 import { orders } from '../orders';
-import { deliveries, deliveryAttempts, deliveryProofs } from './delivery.schema';
+import { deliveries, deliveryAttempts, deliveryProofs, disputes } from './delivery.schema';
 
 export interface DeliveryRow {
   readonly id: string;
@@ -19,6 +19,23 @@ export interface DeliveryRow {
   readonly assignedAt: Date;
   readonly departedAt: Date | null;
   readonly assignedBy: string | null;
+  /** F5.2a bildirilen teslim anı (S9 = A vade başlangıcı). */
+  readonly deliveredAt: Date | null;
+  /** F5.3a: otomatik onay anı (sunucu kayıt anı + ayar). */
+  readonly autoConfirmAt: Date | null;
+}
+
+/** F5.3a: otomatik onayı gelen sipariş (DEFINER `delivery_due_auto_confirms`). */
+export interface DueAutoConfirmRow {
+  readonly orderId: string;
+  readonly sellerId: string;
+  readonly buyerId: string;
+}
+
+/** F5.3a (K1 = A): hatırlatma talebi satırı (alıcı başına bir satır). */
+export interface ConfirmReminderRow extends DueAutoConfirmRow {
+  readonly userId: string;
+  readonly hoursLeft: number;
 }
 
 export interface CourierRow {
@@ -38,6 +55,8 @@ const deliveryColumns = {
   assignedAt: deliveries.assignedAt,
   departedAt: deliveries.departedAt,
   assignedBy: deliveries.assignedBy,
+  deliveredAt: deliveries.deliveredAt,
+  autoConfirmAt: deliveries.autoConfirmAt,
 };
 
 @Injectable()
@@ -48,6 +67,20 @@ export class DeliveryRepository {
       .select(deliveryColumns)
       .from(deliveries)
       .where(and(eq(deliveries.orderId, orderId), eq(deliveries.sellerId, sellerId)))
+      .for('update');
+    return rows[0];
+  }
+
+  /** F5.3a: alıcının siparişinin teslimatı `FOR UPDATE` (çağıran siparişi önce kilitledi). */
+  async lockByOrderForBuyerTx(
+    tx: Tx,
+    buyerId: string,
+    orderId: string,
+  ): Promise<DeliveryRow | undefined> {
+    const rows = await tx
+      .select(deliveryColumns)
+      .from(deliveries)
+      .where(and(eq(deliveries.orderId, orderId), eq(deliveries.buyerId, buyerId)))
       .for('update');
     return rows[0];
   }
@@ -157,7 +190,14 @@ export class DeliveryRepository {
   async markDeliveredTx(
     tx: Tx,
     deliveryId: string,
-    input: { deliveredAt: Date; autoConfirmAt: Date; locationMismatch: boolean; now: Date },
+    input: {
+      deliveredAt: Date;
+      autoConfirmAt: Date;
+      /** F5.3a (K1 = A): hatırlatma anı; otomatik onaydan önce değilse boş. */
+      confirmReminderAt: Date | null;
+      locationMismatch: boolean;
+      now: Date;
+    },
   ): Promise<void> {
     await tx
       .update(deliveries)
@@ -165,10 +205,102 @@ export class DeliveryRepository {
         status: 'delivered_pending',
         deliveredAt: input.deliveredAt,
         autoConfirmAt: input.autoConfirmAt,
+        confirmReminderAt: input.confirmReminderAt,
         locationMismatch: input.locationMismatch,
         updatedAt: input.now,
       })
       .where(eq(deliveries.id, deliveryId));
+  }
+
+  /**
+   * F5.3a: perakendecinin onayı / itirazı ya da otomatik onay (`delivered_pending → confirmed |
+   * disputed`; alıcı bağlamı, guard yalnız durum ve `updated_at` değişimine izin verir).
+   */
+  async settleTx(
+    tx: Tx,
+    deliveryId: string,
+    status: 'confirmed' | 'disputed',
+    now: Date,
+  ): Promise<void> {
+    await tx
+      .update(deliveries)
+      .set({ status, updatedAt: now })
+      .where(eq(deliveries.id, deliveryId));
+  }
+
+  /** F5.3a (US-048 AC2): itiraz (🔒 açıklama yalnız tabloya; log/outbox/audit'e girmez). */
+  async insertDisputeTx(
+    tx: Tx,
+    input: {
+      id: string;
+      deliveryId: string;
+      orderId: string;
+      sellerId: string;
+      buyerId: string;
+      type: string;
+      description: string;
+      fileId: string | null;
+      openedBy: string;
+      now: Date;
+    },
+  ): Promise<void> {
+    await tx.insert(disputes).values({
+      id: input.id,
+      deliveryId: input.deliveryId,
+      orderId: input.orderId,
+      sellerId: input.sellerId,
+      buyerId: input.buyerId,
+      type: input.type,
+      description: input.description,
+      fileId: input.fileId,
+      status: 'open',
+      openedBy: input.openedBy,
+      createdAt: input.now,
+      updatedAt: input.now,
+    });
+  }
+
+  /** F5.3a (US-048 AC3): süresi dolmuş, onay bekleyen siparişler (yalnız bağlamsız sistem işlemi). */
+  async dueAutoConfirmsTx(
+    tx: Tx,
+    now: Date,
+    limit: number,
+    exclude: readonly string[],
+  ): Promise<DueAutoConfirmRow[]> {
+    const rows = await tx.execute<{ order_id: string; seller_id: string; buyer_id: string }>(
+      sql`select order_id, seller_id, buyer_id
+            from delivery_due_auto_confirms(${now.toISOString()}::timestamptz, ${limit}::integer,
+                                            ${`{${exclude.join(',')}}`}::uuid[])`,
+    );
+    return rows.rows.map((row) => ({
+      orderId: row.order_id,
+      sellerId: row.seller_id,
+      buyerId: row.buyer_id,
+    }));
+  }
+
+  /**
+   * F5.3a (K1 = A): zamanı gelen hatırlatmaları işaretler ve alıcılarıyla döner (tek işlemde bir kez;
+   * çağıran aynı işlemde outbox'a yazar).
+   */
+  async claimConfirmRemindersTx(tx: Tx, now: Date, limit: number): Promise<ConfirmReminderRow[]> {
+    const rows = await tx.execute<{
+      order_id: string;
+      seller_id: string;
+      buyer_id: string;
+      user_id: string;
+      hours_left: number | string;
+    }>(
+      sql`select order_id, seller_id, buyer_id, user_id, hours_left
+            from delivery_claim_confirm_reminders(${now.toISOString()}::timestamptz, ${limit}::integer)`,
+    );
+    return rows.rows.map((row) => ({
+      orderId: row.order_id,
+      sellerId: row.seller_id,
+      buyerId: row.buyer_id,
+      userId: row.user_id,
+      hoursLeft: Number(row.hours_left),
+    }));
   }
 
   /** F5.2a (S2 = B): sipariş iptaliyle teslimat `cancelled` (yalnız durum). */
