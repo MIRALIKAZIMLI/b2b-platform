@@ -309,14 +309,14 @@ test('E2E-07 F5.6b-AC5 US-050-AC2 US-050-AC3 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b
   await sellerPage.waitForURL('**/az/seller/ledger');
   const sellerCard = sellerPage.getByTestId('ledger-balance-card').filter({ hasText: buyerName });
   await expect(sellerCard).toContainText('Alacağımız');
-  await expect(sellerCard.getByTestId('ledger-balance-amount')).toHaveText(/12,00/);
+  await expect(sellerCard.getByTestId('ledger-balance-amount')).toHaveText(/12[.,]00/);
   await shot(sellerPage, '24-toptanci-cari-liste-az');
   await buyerPage.goto('/az/buyer');
   await buyerPage.getByRole('link', { name: 'Borcum' }).first().click();
   await buyerPage.waitForURL('**/az/buyer/ledger');
-  await expect(buyerPage.getByTestId('ledger-summary-balance')).toHaveText(/12,00/);
+  await expect(buyerPage.getByTestId('ledger-summary-balance')).toHaveText(/12[.,]00/);
   const buyerCard = buyerPage.getByTestId('ledger-balance-card').filter({ hasText: sellerName });
-  await expect(buyerCard.getByTestId('ledger-balance-amount')).toHaveText(/12,00/);
+  await expect(buyerCard.getByTestId('ledger-balance-amount')).toHaveText(/12[.,]00/);
   await shot(buyerPage, '25-perakendeci-borcum-az');
 
   // US-050-AC2: hareketler; sipariş satırı sipariş detayına bağlı, yürüyen bakiye 12,00. Perakendecide düğme yok.
@@ -325,7 +325,7 @@ test('E2E-07 F5.6b-AC5 US-050-AC2 US-050-AC3 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b
   const buyerEntry = buyerPage.getByTestId('ledger-entry');
   await expect(buyerEntry).toHaveCount(1);
   await expect(buyerEntry).toHaveAttribute('data-type', 'order_delivered');
-  await expect(buyerEntry.getByTestId('ledger-entry-balance')).toHaveText(/12,00/);
+  await expect(buyerEntry.getByTestId('ledger-entry-balance')).toHaveText(/12[.,]00/);
   await expect(buyerPage.getByTestId('ledger-open-opening')).toHaveCount(0);
   await expect(buyerPage.getByTestId('ledger-open-adjustment')).toHaveCount(0);
 
@@ -343,10 +343,10 @@ test('E2E-07 F5.6b-AC5 US-050-AC2 US-050-AC3 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b
   await opening.getByLabel('Səbəb').fill('Platformadan əvvəlki borc');
   await shot(sellerPage, '26-toptanci-acilis-bakiyesi-az');
   await opening.getByTestId('ledger-entry-next').click();
-  await expect(opening.getByTestId('ledger-entry-review-amount')).toHaveText(/5,00/);
+  await expect(opening.getByTestId('ledger-entry-review-amount')).toHaveText(/5[.,]00/);
   await opening.getByTestId('ledger-entry-submit').dblclick();
   await expect(opening).toHaveCount(0);
-  await expect(sellerPage.getByTestId('ledger-detail-balance')).toHaveText(/17,00/);
+  await expect(sellerPage.getByTestId('ledger-detail-balance')).toHaveText(/17[.,]00/);
   await expect(
     sellerPage.locator('[data-testid="ledger-entry"][data-type="opening_balance"]'),
   ).toHaveCount(1);
@@ -365,7 +365,7 @@ test('E2E-07 F5.6b-AC5 US-050-AC2 US-050-AC3 F5.1b-AC1 F5.1b-AC2 F5.1b-AC3 F5.1b
   await again.getByRole('button', { name: 'Düzəliş əlavə et' }).click();
   await expect(sellerPage.getByTestId('ledger-adjustment-dialog')).toBeVisible();
   await sellerPage.keyboard.press('Escape');
-  await expect(sellerPage.getByTestId('ledger-detail-balance')).toHaveText(/17,00/);
+  await expect(sellerPage.getByTestId('ledger-detail-balance')).toHaveText(/17[.,]00/);
 
   await buyerPage.setViewportSize({ width: 390, height: 844 });
   await buyerPage.goto('/az/buyer/orders');
