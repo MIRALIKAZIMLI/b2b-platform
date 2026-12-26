@@ -7,7 +7,7 @@
 // F2.5b: şubeler ve onay kuralı; F3.1: birim kataloğu; F3.2b: kategori, marka, faaliyet alanı;
 // F3.3b: toptancı ürün listesi ve formu; F3.6b: fiyat ekranları; F3.5b: Excel içe aktarma sihirbazı;
 // F3.11c: Excel stok sayımı; F3.11d: mobil depo ekranı; F3.12b: perakendeci ürün ekranı; F4.1b:
-// şube sepeti; F4.6b: sipariş listesi ve detay; F5.4: itiraz çözümü `orders.resolve.*`).
+// şube sepeti; F4.6b: sipariş listesi ve detay; F5.4: itiraz çözümü `orders.resolve.*`; F5.6b: cari `ledger.*`).
 // Taslak AI tarafından yazıldı; platform sahibi PR'da gözden geçirir (az/ru/tr onayı bekliyor).
 // Yer tutucular next-intl (ICU) biçiminde: {phone}.
 import type { ErrorMessageText } from './error-messages';
@@ -10677,5 +10677,270 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Təsdiqlənən miqdardan çox ola bilməz.',
     ru: 'Не может превышать подтверждённое количество.',
     tr: 'Onaylanan miktardan fazla olamaz.',
+  },
+  // F5.6b: web cari ekranları (toptancı "Cari hesab", perakendeci "Borcum").
+  'shell.menu.my_debt': { az: 'Borcum', ru: 'Мой долг', tr: 'Borcum' },
+  'customers.row.ledger': { az: 'Cari hesab', ru: 'Взаиморасчёты', tr: 'Cari hesap' },
+  'ledger.page.eyebrow': { az: 'Cari hesab', ru: 'Взаиморасчёты', tr: 'Cari hesap' },
+  'ledger.page.title_seller': {
+    az: 'Müştərilərin carisi',
+    ru: 'Расчёты с клиентами',
+    tr: 'Müşteri carisi',
+  },
+  'ledger.page.title_buyer': { az: 'Borcum', ru: 'Мой долг', tr: 'Borcum' },
+  'ledger.page.description_seller': {
+    az: 'Hər müştərinin qalığı, vaxtı keçmiş və 7 gün ərzində ödənməli məbləğ.',
+    ru: 'Остаток каждого клиента, просроченная сумма и сумма к оплате в ближайшие 7 дней.',
+    tr: 'Her müşterinin bakiyesi, vadesi geçmiş ve 7 gün içinde vadesi gelecek tutarı.',
+  },
+  'ledger.page.description_buyer': {
+    az: 'Hər topdançı üzrə borcunuz və yaxınlaşan ödəniş tarixləri.',
+    ru: 'Ваш долг по каждому оптовику и ближайшие сроки оплаты.',
+    tr: 'Her toptancıya borcunuz ve yaklaşan vadeler.',
+  },
+  'ledger.page.no_access': {
+    az: 'Cari hesaba baxmaq üçün icazəniz yoxdur.',
+    ru: 'У вас нет доступа к взаиморасчётам.',
+    tr: 'Cari hesabı görme yetkiniz yok.',
+  },
+  'ledger.balance_label.receivable': { az: 'Alacağımız', ru: 'Нам должны', tr: 'Alacağımız' },
+  'ledger.balance_label.advance_received': {
+    az: 'Müştərinin avansı',
+    ru: 'Аванс клиента',
+    tr: 'Müşterinin avansı',
+  },
+  'ledger.balance_label.debt': { az: 'Borcum', ru: 'Мой долг', tr: 'Borcum' },
+  'ledger.balance_label.advance_paid': { az: 'Avansım', ru: 'Мой аванс', tr: 'Avansım' },
+  'ledger.balance_label.settled': { az: 'Hesab bağlıdır', ru: 'Долга нет', tr: 'Hesap kapalı' },
+  'ledger.overdue': { az: 'Vaxtı keçib', ru: 'Просрочено', tr: 'Vadesi geçmiş' },
+  'ledger.due_next_7_days': { az: '7 gün ərzində', ru: 'В течение 7 дней', tr: '7 gün içinde' },
+  'ledger.connection_cancelled': {
+    az: 'Əlaqə ləğv edilib',
+    ru: 'Связь отменена',
+    tr: 'Bağlantı iptal edildi',
+  },
+  'ledger.summary.label': { az: 'Ümumi vəziyyət', ru: 'Итог', tr: 'Özet' },
+  'ledger.filter.search_seller': { az: 'Müştəri axtar', ru: 'Найти клиента', tr: 'Müşteri ara' },
+  'ledger.filter.search_buyer': { az: 'Topdançı axtar', ru: 'Найти оптовика', tr: 'Toptancı ara' },
+  'ledger.filter.only_overdue': {
+    az: 'Yalnız vaxtı keçənlər',
+    ru: 'Только просроченные',
+    tr: 'Yalnız vadesi geçenler',
+  },
+  'ledger.empty.title_seller': {
+    az: 'Hələ cari hərəkəti yoxdur',
+    ru: 'Движений пока нет',
+    tr: 'Henüz cari hareket yok',
+  },
+  'ledger.empty.title_buyer': { az: 'Borcunuz yoxdur', ru: 'У вас нет долгов', tr: 'Borcunuz yok' },
+  'ledger.empty.hint_seller': {
+    az: 'Çatdırılmış sifarişlər buraya düşür. Köhnə borcu müştəri səhifəsindən "Cari hesab" ilə açılış qalığı kimi daxil edin.',
+    ru: 'Сюда попадают доставленные заказы. Старый долг введите как начальный остаток через «Взаиморасчёты» на странице клиента.',
+    tr: 'Teslim edilen siparişler buraya düşer. Eski borcu müşteri sayfasındaki "Cari hesap" ile açılış bakiyesi olarak girin.',
+  },
+  'ledger.empty.hint_buyer': {
+    az: 'Çatdırılması təsdiqlənən sifarişlər buraya düşür.',
+    ru: 'Сюда попадают заказы с подтверждённой доставкой.',
+    tr: 'Teslimi onaylanan siparişler buraya düşer.',
+  },
+  'ledger.empty.filtered': {
+    az: 'Axtarışa uyğun nəticə yoxdur',
+    ru: 'Ничего не найдено',
+    tr: 'Aramaya uygun sonuç yok',
+  },
+  'ledger.load_more': { az: 'Daha çox', ru: 'Ещё', tr: 'Daha fazla' },
+  'ledger.loading': { az: 'Yüklənir…', ru: 'Загрузка…', tr: 'Yükleniyor…' },
+  'ledger.busy': { az: 'Gözləyin…', ru: 'Подождите…', tr: 'Bekleyin…' },
+  'ledger.type.order_delivered': { az: 'Sifariş', ru: 'Заказ', tr: 'Sipariş' },
+  'ledger.type.payment': { az: 'Ödəniş', ru: 'Оплата', tr: 'Ödeme' },
+  'ledger.type.adjustment': { az: 'Düzəliş', ru: 'Корректировка', tr: 'Düzeltme' },
+  'ledger.type.reversal': { az: 'Ləğv qeydi', ru: 'Сторно', tr: 'Ters kayıt' },
+  'ledger.type.opening_balance': {
+    az: 'Açılış qalığı',
+    ru: 'Начальный остаток',
+    tr: 'Açılış bakiyesi',
+  },
+  'ledger.col.date': { az: 'Tarix', ru: 'Дата', tr: 'Tarih' },
+  'ledger.col.type': { az: 'Növ', ru: 'Тип', tr: 'Tür' },
+  'ledger.col.document': { az: 'Sənəd', ru: 'Документ', tr: 'Belge' },
+  'ledger.col.debit': { az: 'Borc', ru: 'Дебет', tr: 'Borç' },
+  'ledger.col.credit': { az: 'Alacaq', ru: 'Кредит', tr: 'Alacak' },
+  'ledger.col.balance': { az: 'Qalıq', ru: 'Остаток', tr: 'Bakiye' },
+  'ledger.col.note': { az: 'Səbəb', ru: 'Причина', tr: 'Gerekçe' },
+  'ledger.detail.title_unknown_seller': {
+    az: 'Müştəri carisi',
+    ru: 'Расчёты с клиентом',
+    tr: 'Müşteri carisi',
+  },
+  'ledger.detail.title_unknown_buyer': {
+    az: 'Topdançı carisi',
+    ru: 'Расчёты с оптовиком',
+    tr: 'Toptancı carisi',
+  },
+  'ledger.detail.description_seller': {
+    az: 'Hərəkətlər, devir və cari qalıq. Qeydlər dəyişdirilmir; səhv düzəliş qeydi ilə düzəldilir.',
+    ru: 'Движения, перенос и текущий остаток. Записи не изменяются; ошибка исправляется корректировкой.',
+    tr: 'Hareketler, devir ve güncel bakiye. Kayıtlar değiştirilmez; hata düzeltme kaydıyla giderilir.',
+  },
+  'ledger.detail.description_buyer': {
+    az: 'Bu topdançı ilə hərəkətləriniz və cari qalıq.',
+    ru: 'Ваши движения с этим оптовиком и текущий остаток.',
+    tr: 'Bu toptancıyla hareketleriniz ve güncel bakiye.',
+  },
+  'ledger.detail.add_opening': {
+    az: 'Açılış qalığı',
+    ru: 'Начальный остаток',
+    tr: 'Açılış bakiyesi',
+  },
+  'ledger.detail.add_adjustment': { az: 'Düzəliş', ru: 'Корректировка', tr: 'Düzeltme' },
+  'ledger.detail.currency': { az: 'Valyuta', ru: 'Валюта', tr: 'Para birimi' },
+  'ledger.detail.from': { az: 'Başlanğıc', ru: 'С', tr: 'Başlangıç' },
+  'ledger.detail.to': { az: 'Son', ru: 'По', tr: 'Bitiş' },
+  'ledger.detail.all_time': { az: 'Bütün dövr', ru: 'За всё время', tr: 'Tüm dönem' },
+  'ledger.detail.carry': {
+    az: 'Devir (əvvəlki qalıq)',
+    ru: 'Перенос (остаток на начало)',
+    tr: 'Devir (önceki bakiye)',
+  },
+  'ledger.detail.empty': {
+    az: 'Bu dövrdə hərəkət yoxdur.',
+    ru: 'За этот период движений нет.',
+    tr: 'Bu dönemde hareket yok.',
+  },
+  'ledger.detail.not_found': {
+    az: 'Bu işletmə ilə cari hesab tapılmadı.',
+    ru: 'Расчётный счёт с этим предприятием не найден.',
+    tr: 'Bu işletmeyle cari hesap bulunamadı.',
+  },
+  'ledger.detail.order_link': { az: 'Sifarişə bax', ru: 'Открыть заказ', tr: 'Siparişe git' },
+  'ledger.detail.due': {
+    az: 'Ödəmə tarixi: {date}',
+    ru: 'Срок оплаты: {date}',
+    tr: 'Vade: {date}',
+  },
+  'ledger.form.title_opening': {
+    az: 'Açılış qalığı',
+    ru: 'Начальный остаток',
+    tr: 'Açılış bakiyesi',
+  },
+  'ledger.form.title_adjustment': {
+    az: 'Cari düzəlişi',
+    ru: 'Корректировка',
+    tr: 'Cari düzeltmesi',
+  },
+  'ledger.form.body_opening': {
+    az: 'Platformadan əvvəlki qalığı bir dəfə daxil edin (hər valyuta üçün bir dəfə).',
+    ru: 'Введите остаток до начала работы на платформе (один раз на валюту).',
+    tr: 'Platform öncesi bakiyeyi bir kez girin (her para birimi için bir kez).',
+  },
+  'ledger.form.body_opening_named': {
+    az: '{name} üçün platformadan əvvəlki qalığı bir dəfə daxil edin (hər valyuta üçün bir dəfə).',
+    ru: 'Введите остаток {name} до начала работы на платформе (один раз на валюту).',
+    tr: '{name} için platform öncesi bakiyeyi bir kez girin (her para birimi için bir kez).',
+  },
+  'ledger.form.body_adjustment': {
+    az: 'Səhvi yeni qeydlə düzəldin. Səbəb müştəriyə də görünür.',
+    ru: 'Исправьте ошибку новой записью. Причину увидит и клиент.',
+    tr: 'Hatayı yeni bir kayıtla düzeltin. Gerekçeyi müşteri de görür.',
+  },
+  'ledger.form.body_adjustment_named': {
+    az: '{name} carisindəki səhvi yeni qeydlə düzəldin. Səbəb müştəriyə də görünür.',
+    ru: 'Исправьте ошибку в расчётах с {name} новой записью. Причину увидит и клиент.',
+    tr: '{name} carisindeki hatayı yeni bir kayıtla düzeltin. Gerekçeyi müşteri de görür.',
+  },
+  'ledger.form.side': { az: 'Növ', ru: 'Тип', tr: 'Tür' },
+  'ledger.form.side_debit': { az: 'Müştərinin borcu', ru: 'Долг клиента', tr: 'Müşterinin borcu' },
+  'ledger.form.side_credit': {
+    az: 'Müştərinin alacağı',
+    ru: 'В пользу клиента',
+    tr: 'Müşterinin alacağı',
+  },
+  'ledger.form.side_debit_hint': {
+    az: 'Müştərinin borcu bu məbləğ qədər artır.',
+    ru: 'Долг клиента увеличится на эту сумму.',
+    tr: 'Müşterinin borcu bu tutar kadar artar.',
+  },
+  'ledger.form.side_credit_hint': {
+    az: 'Müştərinin borcu bu məbləğ qədər azalır (və ya avansı artır).',
+    ru: 'Долг клиента уменьшится на эту сумму (или вырастет аванс).',
+    tr: 'Müşterinin borcu bu tutar kadar azalır (ya da avansı artar).',
+  },
+  'ledger.form.amount': { az: 'Məbləğ', ru: 'Сумма', tr: 'Tutar' },
+  'ledger.form.currency': { az: 'Valyuta', ru: 'Валюта', tr: 'Para birimi' },
+  'ledger.form.due_date': { az: 'Ödəmə tarixi', ru: 'Срок оплаты', tr: 'Vade tarihi' },
+  'ledger.form.due_date_hint': {
+    az: 'İstəyə bağlı. Boş qalsa, məbləğ artıq ödənməli sayılır.',
+    ru: 'Необязательно. Если пусто, сумма считается подлежащей оплате.',
+    tr: 'İsteğe bağlı. Boş kalırsa tutarın vadesi gelmiş sayılır.',
+  },
+  'ledger.form.due_date_none': {
+    az: 'Yoxdur (ödənməlidir)',
+    ru: 'Нет (к оплате)',
+    tr: 'Yok (vadesi gelmiş)',
+  },
+  'ledger.form.note': { az: 'Səbəb', ru: 'Причина', tr: 'Gerekçe' },
+  'ledger.form.note_hint': {
+    az: 'Məcburidir, 500 simvola qədər. Müştəri öz ekranında görür.',
+    ru: 'Обязательно, до 500 символов. Клиент видит её у себя.',
+    tr: 'Zorunlu, en çok 500 karakter. Müşteri kendi ekranında görür.',
+  },
+  'ledger.form.irreversible': {
+    az: 'Qeyd yadda saxlanandan sonra dəyişdirilmir. Səhv olarsa yeni düzəliş qeydi əlavə edin.',
+    ru: 'После сохранения запись не изменяется. При ошибке добавьте новую корректировку.',
+    tr: 'Kayıt kaydedildikten sonra değiştirilmez. Hata olursa yeni bir düzeltme kaydı ekleyin.',
+  },
+  'ledger.form.next': { az: 'Davam et', ru: 'Далее', tr: 'Devam et' },
+  'ledger.form.back': { az: 'Geri', ru: 'Назад', tr: 'Geri' },
+  'ledger.form.cancel': { az: 'İmtina', ru: 'Отмена', tr: 'Vazgeç' },
+  'ledger.form.submit_opening': {
+    az: 'Açılış qalığını yaz',
+    ru: 'Записать остаток',
+    tr: 'Açılış bakiyesini kaydet',
+  },
+  'ledger.form.submit_adjustment': {
+    az: 'Düzəlişi yaz',
+    ru: 'Записать корректировку',
+    tr: 'Düzeltmeyi kaydet',
+  },
+  'ledger.form.to_adjustment': {
+    az: 'Düzəliş əlavə et',
+    ru: 'Добавить корректировку',
+    tr: 'Düzeltme ekle',
+  },
+  'ledger.form.error.side_required': { az: 'Növü seçin.', ru: 'Выберите тип.', tr: 'Türü seçin.' },
+  'ledger.form.error.amount_required': {
+    az: 'Məbləği yazın.',
+    ru: 'Введите сумму.',
+    tr: 'Tutarı yazın.',
+  },
+  'ledger.form.error.amount_format': {
+    az: 'Məbləği rəqəmlə yazın, ən çox 2 onluq (məs. 125,50).',
+    ru: 'Введите сумму цифрами, не более 2 знаков после запятой (напр. 125,50).',
+    tr: 'Tutarı rakamla yazın, en çok 2 ondalık (ör. 125,50).',
+  },
+  'ledger.form.error.amount_positive': {
+    az: 'Məbləğ sıfırdan böyük olmalıdır.',
+    ru: 'Сумма должна быть больше нуля.',
+    tr: 'Tutar sıfırdan büyük olmalı.',
+  },
+  'ledger.form.error.amount_too_large': {
+    az: 'Məbləğ çox böyükdür.',
+    ru: 'Слишком большая сумма.',
+    tr: 'Tutar çok büyük.',
+  },
+  'ledger.form.error.note_required': {
+    az: 'Səbəbi yazın.',
+    ru: 'Укажите причину.',
+    tr: 'Gerekçeyi yazın.',
+  },
+  'ledger.form.error.note_too_long': {
+    az: 'Səbəb ən çox 500 simvol ola bilər.',
+    ru: 'Причина — не более 500 символов.',
+    tr: 'Gerekçe en çok 500 karakter olabilir.',
+  },
+  'ledger.form.error.due_date_invalid': {
+    az: 'Tarix düzgün deyil.',
+    ru: 'Неверная дата.',
+    tr: 'Tarih geçersiz.',
   },
 };

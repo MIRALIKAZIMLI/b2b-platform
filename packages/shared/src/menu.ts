@@ -155,7 +155,8 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
       path: 'my-deliveries',
       mobileOnly: true,
     },
-    soon('ledger', ['ledger.view']),
+    // F5.6b: müşteri carisi, açılış bakiyesi ve düzeltme (US-050 AC2); yalnız web.
+    { key: 'ledger', anyOf: ['ledger.view'], ready: true, path: 'ledger' },
     soon('reports', ['reports.view']),
     { key: 'team', anyOf: ['team.manage'], ready: true, path: 'team' },
     soon('audit', ['audit.view']),
@@ -181,7 +182,8 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
     { key: 'orders', anyOf: ['orders.view'], ready: true, path: 'orders' },
     // F2.15b: bağlı toptancılar ve iptal (US-025).
     { key: 'suppliers', anyOf: ['connections.view'], ready: true, path: 'suppliers' },
-    soon('ledger', ['ledger.view']),
+    // F5.6b: "Borcum" (US-050 AC3); toptancı başına bakiye ve vade. Mobil F5.6c.
+    { key: 'my_debt', anyOf: ['ledger.view'], ready: true, path: 'ledger' },
     { key: 'team', anyOf: ['team.manage'], ready: true, path: 'team' },
     // F2.5b: şubeler ve onay kuralı (US-010); web + mobil.
     { key: 'branches', anyOf: ['business.manage'], ready: true, path: 'branches' },
