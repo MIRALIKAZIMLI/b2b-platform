@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, pressed, radius, softShadow, space, touchTarget } from '../../lib/theme';
 
-export function BackLink({ fallback }: { readonly fallback: '/' | '/orders' }) {
+export function BackLink({ fallback }: { readonly fallback: '/' | '/orders' | '/ledger' }) {
   const { t } = useTranslation();
   const router = useRouter();
   return (

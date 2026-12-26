@@ -594,7 +594,7 @@ Onayımı bekle.
 - **Kabul:** US-050 AC2–AC4; `order_delivered` için kısmi unique; AC1 F5.3'te teslim akışıyla doğrulanır.
 - **Test:** Entegrasyon + izolasyon.
 - **Bölündü:** F5.6a API (kart [docs/tasks/F5.6a.md](../tasks/F5.6a.md); migration 0058; S5 = A açılış bakiyesi, S6 = A `ledger.adjust`, K1 = A, K2 = A) → F5.6b web cari → F5.6c mobil "Borcum".
-- **Durum:** ✅ F5.6a #128; 🔄 F5.6b PR açık (kart [docs/tasks/F5.6b.md](../tasks/F5.6b.md); web cari, API değişikliği yok); F5.6c bekliyor.
+- **Durum:** ✅ F5.6a #128; ✅ F5.6b #132 (kart [docs/tasks/F5.6b.md](../tasks/F5.6b.md)); 🔄 F5.6c PR açık (kart [docs/tasks/F5.6c.md](../tasks/F5.6c.md); mobil "Borcum", yalnız okuma, API değişikliği yok).
 
 ### F5.3 — Teslim onayı, itiraz, otomatik onay
 
