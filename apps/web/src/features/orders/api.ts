@@ -309,3 +309,37 @@ export function useDisputeOrder(businessId: string | undefined, id: string) {
     onSettled: refresh,
   });
 }
+
+/** Gövde: `buildResolveDisputeBody` çıktısı (openapi `resolve-dispute`). */
+export type ResolveDisputeBody =
+  | {
+      readonly decision: 'accept';
+      readonly note: string;
+      readonly lines: { itemId: string; qtyDelivered: string }[];
+    }
+  | { readonly decision: 'reject'; readonly note: string };
+
+/**
+ * F5.4 / US-048 AC4: toptancı itirazı çözer. `Idempotency-Key` zorunlu ve pencere başına **sabit**
+ * (çift tıklama ya da ağ tekrarı tek sonuç; para yazımı). `409` bilgi + yenileme; 🔒 not yalnız gövdede.
+ */
+export function useResolveDispute(businessId: string | undefined, id: string) {
+  const refresh = useRefreshOrders();
+  return useMutation({
+    mutationFn: async (input: { body: ResolveDisputeBody; key: string }): Promise<Order> => {
+      const { data, error, response } = await webApi.client.POST(
+        '/api/v1/orders/{id}/resolve-dispute',
+        {
+          params: {
+            header: { 'X-Business-Id': businessId ?? '', 'Idempotency-Key': input.key },
+            path: { id },
+          },
+          body: input.body,
+        },
+      );
+      if (data === undefined) throw new ApiError(error, response.status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+}

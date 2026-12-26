@@ -122,6 +122,11 @@ export const orderItems = pgTable(
     baseQtyPerUnit: numeric('base_qty_per_unit', { precision: 14, scale: 3 }).notNull(),
     qtyOrdered: numeric('qty_ordered', { precision: 14, scale: 3 }).notNull(),
     qtyApproved: numeric('qty_approved', { precision: 14, scale: 3 }),
+    /**
+     * F5.4 (US-048 AC4, E1): itiraz kabulünde teslim edilen miktar; null = onaylı miktar teslim edildi.
+     * Yalnız azalır (V11); `qty_approved` ve `line_total` değişmez (#115 N2).
+     */
+    qtyDelivered: numeric('qty_delivered', { precision: 14, scale: 3 }),
     /** İndirimler sonrası birim fiyat (`ResolvedPrice.finalUnitPrice`). */
     unitPrice: numeric('unit_price', { precision: 14, scale: 4 }).notNull(),
     /** İndirimler öncesi birim fiyat (`ResolvedPrice.unitPrice`). */
@@ -155,6 +160,10 @@ export const orderItems = pgTable(
     check(
       'order_items_qty_approved_check',
       sql`${table.qtyApproved} is null or (${table.qtyApproved} >= 0 and ${table.qtyApproved} <= ${table.qtyOrdered})`,
+    ),
+    check(
+      'order_items_qty_delivered_check',
+      sql`${table.qtyDelivered} is null or (${table.qtyApproved} is not null and ${table.qtyDelivered} >= 0 and ${table.qtyDelivered} <= ${table.qtyApproved})`,
     ),
     check(
       'order_items_amounts_check',
@@ -219,6 +228,8 @@ export const orderItemChanges = pgTable(
     oldQty: numeric('old_qty', { precision: 14, scale: 3 }).notNull(),
     newQty: numeric('new_qty', { precision: 14, scale: 3 }).notNull(),
     reason: text('reason'),
+    /** F5.4 (Mimar E7): `approval` (F4.4a kısmi onay) ya da `dispute` (itiraz kabulü). */
+    kind: text('kind').notNull().default('approval'),
     userId: uuid('user_id').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
@@ -238,6 +249,7 @@ export const orderItemChanges = pgTable(
       'order_item_changes_qty_check',
       sql`${table.newQty} >= 0 and ${table.newQty} < ${table.oldQty}`,
     ),
+    check('order_item_changes_kind_check', sql`${table.kind} in ('approval', 'dispute')`),
     check(
       'order_item_changes_reason_check',
       sql`${table.reason} is null or char_length(${table.reason}) between 1 and 500`,

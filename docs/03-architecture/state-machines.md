@@ -107,6 +107,8 @@ stateDiagram-v2
 
 **Not — F5.3a (`0059_delivery_confirmation.sql`):** `delivered_pending_confirmation → delivered` `POST /orders/{id}/confirm-delivery` (perakendeci, `orders.confirm_delivery` `all`/`branch`) ile ya da `delivery.auto_confirm` işiyle (sistem; `auto_confirm_at < now()`, DB saatiyle denetlenir). İki yol **siparişin alıcı bağlamında** aynı koddan geçer; sıra: sipariş kilidi → teslimat kilidi → teslimat `confirmed` → sipariş `delivered` (+ `delivered_at`, otomatikte `auto_confirmed`) + geçmiş (otomatikte aktör boş) → **aynı işlemde** `order_delivered` borcu (tutar `orders.total`, vade bildirilen teslim günü + sipariş vadesi; toplamı 0 ise borç yok) → `order.delivered`. `delivered_pending_confirmation → disputed` `POST /orders/{id}/dispute` ile: süre dolduysa (`auto_confirm_at ≤ now`) `409`; sıra teslimat `disputed` → sipariş `disputed` + geçmiş → `disputes(open)` → `order.disputed`. Yarışı kaybeden (onay ∥ iş) `409` alır ya da iş sessizce atlar; tek borç. Bağlantı iptali akışı kesmez (R68); arşivli perakendeci elle onaylayamaz/itiraz edemez (`403`), otomatik onay yine çalışır. `disputed → delivered` F5.4'te.
 
+**Not — F5.4 (`0060_dispute_resolution.sql`):** `disputed → delivered` `POST /orders/{id}/resolve-dispute` ile (satıcı, `orders.resolve_dispute`; `Idempotency-Key` zorunlu; not iki kararda zorunlu, K1 = A). Kabul: azalan satırlara `qty_delivered`, toplam satırlardan yeniden; ret: miktar ve toplam değişmez. Aynı işlemde teslimat `disputed → resolved`, itiraz `accepted`/`rejected`, sipariş `delivered` + geçmiş (aktör satıcı), tek `order_delivered` borcu (yeni toplam; 0 ise borç yok), olay `order.dispute_resolved`. Stok değişmez (S4 = A). İkinci çözüm ya da `disputed` olmayan sipariş `409`.
+
 ## 4. Teslimat (`deliveries.status`)
 
 ```mermaid
@@ -157,7 +159,7 @@ stateDiagram-v2
     rejected --> [*]
 ```
 
-F5.3a: `[*] → open` perakendecinin itirazıyla (tür `missing`/`damaged`/`not_received`, açıklama 1–1000, isteğe bağlı `dispute_photo`); sipariş başına tek açık itiraz. Çözüm (`accepted`/`rejected`) F5.4'te.
+F5.3a: `[*] → open` perakendecinin itirazıyla (tür `missing`/`damaged`/`not_received`, açıklama 1–1000, isteğe bağlı `dispute_photo`); sipariş başına tek açık itiraz. F5.4: `open → accepted` / `open → rejected` toptancının çözümüyle (bir kez; `resolution_note`, `resolved_by`, `resolved_at`); teslimat aynı işlemde `disputed → resolved`.
 
 ⚠️ AÇIK SORU: Toptancı itirazı reddederse perakendecinin başka bir itiraz yolu (platform admini hakemliği) olacak mı? 📌 VARSAYIM: MVP'de yok; anlaşmazlık taraflar arasında platform dışında çözülür.
 

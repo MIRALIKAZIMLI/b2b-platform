@@ -2836,7 +2836,7 @@ paths:
         Aynı işlemde teslimat ve sipariş `disputed`, `disputes(open)`; toptancının `orders.approve`
         yetkililerine + atayana `order_disputed` bildirimi (🔒 açıklama bildirime, log ve audit'e
         girmez; sipariş detayında iki tarafa görünür). Sipariş başına tek açık itiraz. Borç yazılmaz
-        (çözüm F5.4). İsteğe bağlı `Idempotency-Key`.
+        (çözüm F5.4, `resolve-dispute`). İsteğe bağlı `Idempotency-Key`.
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         content:
@@ -2863,26 +2863,60 @@ paths:
     post:
       tags: [orders]
       summary: Toptancı itirazı çözer (US-048 AC4)
-      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
+      description: |
+        F5.4 (US-048 AC4; state-machines §3–§5; R59, R63; V11; S4 = A; K1 = A). İzin
+        `orders.resolve_dispute` (`all`); perakendeci `403`, başka işletmenin siparişi `404`. Sipariş
+        `disputed` ve açık itirazı olmalı; değilse (ikinci çözüm dahil) `409 INVALID_STATE_TRANSITION`.
+        `Idempotency-Key` **zorunlu** (yoksa `422 VALIDATION_FAILED`); aynı anahtarla tekrar aynı yanıt.
+        `note` iki kararda zorunlu (kırpılmış 1–1000; 🔒 log, audit ve bildirime girmez; sipariş detayında
+        iki tarafa görünür). **accept:** `lines` en az 1, tekrarsız; her satır siparişin satırı, `qtyDelivered`
+        0 ≤ x ≤ onaylanan miktar ve en az bir satır azalmalı (aksi `422`, alan `lines.<i>.itemId` /
+        `lines.<i>.qtyDelivered` / `lines`). Azalan satırlara `qtyDelivered` ve değişiklik kaydı
+        (`order_item_changes.kind = dispute`); sipariş toplamları teslim edilen (yoksa onaylanan) miktarlarla
+        yeniden hesaplanır (`line_total` ve `qtyApproved` değişmez). **reject:** `lines` gönderilmez (gönderilirse
+        `422`); toplamlar değişmez. İki kararda aynı işlemde itiraz `accepted`/`rejected`, teslimat `resolved`,
+        sipariş `delivered` (`deliveredAt` = çözüm anı) ve cariye tek `order_delivered` borcu (tutar sipariş
+        toplamı, vade bildirilen teslim günü + sipariş vadesi; toplam 0 ise borç yok). Stok değişmez (S4 = A).
+        Perakendecide itirazı açana ve şubenin onay yetkililerine `order_dispute_resolved` bildirimi.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       requestBody:
         content:
           application/json:
             schema:
-              type: object
-              required: [decision, note]
-              properties:
-                decision: { type: string, enum: [accept, reject] }
-                note: { type: string, maxLength: 1000 }
-                lines:
-                  type: array
-                  items:
-                    type: object
-                    required: [itemId, qtyDelivered]
-                    properties:
-                      itemId: { type: string, format: uuid }
-                      qtyDelivered: { $ref: '#/components/schemas/Decimal' }
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [decision, note, lines]
+                  properties:
+                    decision: { type: string, enum: [accept] }
+                    note: { type: string, minLength: 1, maxLength: 1000 }
+                    lines:
+                      type: array
+                      minItems: 1
+                      maxItems: 1000
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required: [itemId, qtyDelivered]
+                        properties:
+                          itemId: { type: string, format: uuid }
+                          qtyDelivered: { $ref: '#/components/schemas/Decimal' }
+                - type: object
+                  additionalProperties: false
+                  required: [decision, note]
+                  properties:
+                    decision: { type: string, enum: [reject] }
+                    note: { type: string, minLength: 1, maxLength: 1000 }
       responses:
-        '200': { description: Çözüldü }
+        '200':
+          description: Çözüldü; güncel sipariş
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/orders/{id}/document:
     post:
       tags: [documents]
@@ -6264,8 +6298,8 @@ components:
       description: F5.3a itiraz türü (eksik, hasarlı, gelmedi)
     DisputeSummary:
       type: object
-      description: F5.3a (US-048 AC2) sipariş detayındaki itiraz özeti
-      required: [id, type, description, status, openedAt, photoUrl]
+      description: F5.3a (US-048 AC2) sipariş detayındaki itiraz özeti; F5.4 çözüm notu ve anı
+      required: [id, type, description, status, openedAt, photoUrl, resolutionNote, resolvedAt]
       properties:
         id: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/DisputeType' }
@@ -6273,6 +6307,8 @@ components:
         status: { type: string, enum: [open, accepted, rejected] }
         openedAt: { type: string, format: date-time }
         photoUrl: { type: [string, 'null'], description: Fotoğraf varsa süreli okuma adresi }
+        resolutionNote: { type: [string, 'null'], description: F5.4 toptancının çözüm notu (açıkken null; 🔒 log/audit/bildirime girmez) }
+        resolvedAt: { type: [string, 'null'], format: date-time }
     Order:
       type: object
       description: F4.6a detay; F4.6b ekranları için alanlar zorunlu işaretlendi (`autoConfirmAt` F5'te).
@@ -6322,7 +6358,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, variantId, packagingId, name, unitCode, qtyOrdered, qtyApproved, unitPrice, priceSource, tierDiscountPercent, branchDiscountPercent, vatRate, lineTotal, changeReason, lotNo, expiryDate]
+            required: [id, variantId, packagingId, name, unitCode, qtyOrdered, qtyApproved, qtyDelivered, unitPrice, priceSource, tierDiscountPercent, branchDiscountPercent, vatRate, lineTotal, changeReason, lotNo, expiryDate]
             properties:
               id: { type: string, format: uuid }
               variantId: { type: string, format: uuid }
@@ -6331,6 +6367,7 @@ components:
               unitCode: { type: string }
               qtyOrdered: { $ref: '#/components/schemas/Decimal' }
               qtyApproved: { type: [string, 'null'] }
+              qtyDelivered: { type: [string, 'null'], description: F5.4 itiraz kabulünde teslim edilen miktar; null = onaylanan teslim edildi }
               unitPrice: { $ref: '#/components/schemas/Decimal' }
               priceSource: { type: string }
               tierDiscountPercent: { $ref: '#/components/schemas/Decimal' }

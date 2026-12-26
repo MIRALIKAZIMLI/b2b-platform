@@ -497,6 +497,21 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Perakendeci siparişin teslimine itiraz etti. Ayrıntılar siparişte.',
     },
   },
+  // F5.4: itiraz sonucu perakendeciye; toptancının notu bildirimde yok (sipariş detayında).
+  order_dispute_resolved: {
+    az: {
+      title: 'Etiraz cavablandırıldı',
+      body: 'Topdançı təhvilə etirazınızı cavablandırdı. Nəticə və qeyd sifarişdədir.',
+    },
+    ru: {
+      title: 'Ответ на возражение',
+      body: 'Поставщик рассмотрел ваше возражение по доставке. Решение и комментарий — в заказе.',
+    },
+    tr: {
+      title: 'İtiraz yanıtlandı',
+      body: 'Toptancı teslim itirazınızı yanıtladı. Sonuç ve not siparişte.',
+    },
+  },
   order_confirm_reminder: {
     az: {
       title: 'Çatdırılmanı təsdiqləməyi unutmayın',

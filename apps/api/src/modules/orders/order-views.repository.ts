@@ -66,6 +66,7 @@ export interface OrderItemRow {
   readonly unitCode: string;
   readonly qtyOrdered: string;
   readonly qtyApproved: string | null;
+  readonly qtyDelivered: string | null;
   readonly unitPrice: string;
   readonly priceSource: OrderPriceSource;
   readonly tierDiscountPct: string;
@@ -166,6 +167,7 @@ export class OrderViewsRepository {
         unitCode: orderItems.unitCode,
         qtyOrdered: orderItems.qtyOrdered,
         qtyApproved: orderItems.qtyApproved,
+        qtyDelivered: orderItems.qtyDelivered,
         unitPrice: orderItems.unitPrice,
         priceSource: sql<OrderPriceSource>`${orderItems.priceSource}`,
         tierDiscountPct: orderItems.tierDiscountPct,
@@ -186,7 +188,8 @@ export class OrderViewsRepository {
     const rows = await tx
       .select({ itemId: orderItemChanges.orderItemId, reason: orderItemChanges.reason })
       .from(orderItemChanges)
-      .where(eq(orderItemChanges.orderId, orderId))
+      // F5.4 (E7): itiraz kaydı gerekçesizdir; gösterilen gerekçe kısmi onayınki.
+      .where(and(eq(orderItemChanges.orderId, orderId), eq(orderItemChanges.kind, 'approval')))
       .orderBy(asc(orderItemChanges.createdAt), asc(orderItemChanges.id));
     return new Map(rows.map((row) => [row.itemId, row.reason]));
   }

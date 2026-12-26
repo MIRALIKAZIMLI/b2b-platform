@@ -5195,7 +5195,7 @@ export interface paths {
          *     Aynı işlemde teslimat ve sipariş `disputed`, `disputes(open)`; toptancının `orders.approve`
          *     yetkililerine + atayana `order_disputed` bildirimi (🔒 açıklama bildirime, log ve audit'e
          *     girmez; sipariş detayında iki tarafa görünür). Sipariş başına tek açık itiraz. Borç yazılmaz
-         *     (çözüm F5.4). İsteğe bağlı `Idempotency-Key`.
+         *     (çözüm F5.4, `resolve-dispute`). İsteğe bağlı `Idempotency-Key`.
          */
         post: {
             parameters: {
@@ -5250,12 +5250,29 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Toptancı itirazı çözer (US-048 AC4) */
+        /**
+         * Toptancı itirazı çözer (US-048 AC4)
+         * @description F5.4 (US-048 AC4; state-machines §3–§5; R59, R63; V11; S4 = A; K1 = A). İzin
+         *     `orders.resolve_dispute` (`all`); perakendeci `403`, başka işletmenin siparişi `404`. Sipariş
+         *     `disputed` ve açık itirazı olmalı; değilse (ikinci çözüm dahil) `409 INVALID_STATE_TRANSITION`.
+         *     `Idempotency-Key` **zorunlu** (yoksa `422 VALIDATION_FAILED`); aynı anahtarla tekrar aynı yanıt.
+         *     `note` iki kararda zorunlu (kırpılmış 1–1000; 🔒 log, audit ve bildirime girmez; sipariş detayında
+         *     iki tarafa görünür). **accept:** `lines` en az 1, tekrarsız; her satır siparişin satırı, `qtyDelivered`
+         *     0 ≤ x ≤ onaylanan miktar ve en az bir satır azalmalı (aksi `422`, alan `lines.<i>.itemId` /
+         *     `lines.<i>.qtyDelivered` / `lines`). Azalan satırlara `qtyDelivered` ve değişiklik kaydı
+         *     (`order_item_changes.kind = dispute`); sipariş toplamları teslim edilen (yoksa onaylanan) miktarlarla
+         *     yeniden hesaplanır (`line_total` ve `qtyApproved` değişmez). **reject:** `lines` gönderilmez (gönderilirse
+         *     `422`); toplamlar değişmez. İki kararda aynı işlemde itiraz `accepted`/`rejected`, teslimat `resolved`,
+         *     sipariş `delivered` (`deliveredAt` = çözüm anı) ve cariye tek `order_delivered` borcu (tutar sipariş
+         *     toplamı, vade bildirilen teslim günü + sipariş vadesi; toplam 0 ise borç yok). Stok değişmez (S4 = A).
+         *     Perakendecide itirazı açana ve şubenin onay yetkililerine `order_dispute_resolved` bildirimi.
+         */
         post: {
             parameters: {
                 query?: never;
                 header: {
                     "X-Business-Id": components["parameters"]["BusinessId"];
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
                 path: {
                     id: components["parameters"]["Id"];
@@ -5266,24 +5283,34 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        decision: "accept" | "reject";
+                        decision: "accept";
                         note: string;
-                        lines?: {
+                        lines: {
                             /** Format: uuid */
                             itemId: string;
                             qtyDelivered: components["schemas"]["Decimal"];
                         }[];
+                    } | {
+                        /** @enum {string} */
+                        decision: "reject";
+                        note: string;
                     };
                 };
             };
             responses: {
-                /** @description Çözüldü */
+                /** @description Çözüldü; güncel sipariş */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Order"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -10533,7 +10560,7 @@ export interface components {
          * @enum {string}
          */
         DisputeType: "missing" | "damaged" | "not_received";
-        /** @description F5.3a (US-048 AC2) sipariş detayındaki itiraz özeti */
+        /** @description F5.3a (US-048 AC2) sipariş detayındaki itiraz özeti; F5.4 çözüm notu ve anı */
         DisputeSummary: {
             /** Format: uuid */
             id: string;
@@ -10546,6 +10573,10 @@ export interface components {
             openedAt: string;
             /** @description Fotoğraf varsa süreli okuma adresi */
             photoUrl: string | null;
+            /** @description F5.4 toptancının çözüm notu (açıkken null; 🔒 log/audit/bildirime girmez) */
+            resolutionNote: string | null;
+            /** Format: date-time */
+            resolvedAt: string | null;
         };
         /** @description F4.6a detay; F4.6b ekranları için alanlar zorunlu işaretlendi (`autoConfirmAt` F5'te). */
         Order: {
@@ -10612,6 +10643,8 @@ export interface components {
                 unitCode: string;
                 qtyOrdered: components["schemas"]["Decimal"];
                 qtyApproved: string | null;
+                /** @description F5.4 itiraz kabulünde teslim edilen miktar; null = onaylanan teslim edildi */
+                qtyDelivered: string | null;
                 unitPrice: components["schemas"]["Decimal"];
                 priceSource: string;
                 tierDiscountPercent: components["schemas"]["Decimal"];

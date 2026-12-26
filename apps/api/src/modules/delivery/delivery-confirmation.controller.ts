@@ -1,5 +1,5 @@
-import { Body, Controller, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
-import { orderDisputeSchema, type OrderDetailView } from '@b2b/shared';
+import { Body, Controller, Headers, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import { orderDisputeSchema, type OrderDetailView, orderResolveDisputeSchema } from '@b2b/shared';
 import { z } from 'zod';
 import { type AuditHttpRequest, requestAuditContext } from '../../core/audit';
 import { RequirePermission } from '../../core/auth/access-decorators';
@@ -8,12 +8,16 @@ import { CurrentTenant, type TenantContext } from '../../core/tenant-context';
 import { FilesService } from '../files';
 import { OrderViewsService } from '../orders';
 import { DeliveryConfirmationService } from './delivery-confirmation.service';
+import { DisputeResolutionService } from './dispute-resolution.service';
 
 const idSchema = z.uuid();
+// openapi `IdempotencyKey` (16–64); F5.4 itiraz çözümünde zorunlu (para; çift dokunuş tek sonuç).
+const idempotencyKeySchema = z.object({ 'Idempotency-Key': z.string().min(16).max(64) });
 
 /**
  * Teslim onayı ve itiraz (openapi `POST /api/v1/orders/{id}/confirm-delivery`, `/dispute`; F5.3a,
- * US-048 AC1–AC2). Perakendecinin `orders.confirm_delivery` (`all` / `branch`) yetkilisi. Yanıt
+ * US-048 AC1–AC2) ve itiraz çözümü (`/resolve-dispute`; F5.4, AC4). Onay ve itiraz perakendecinin
+ * `orders.confirm_delivery` (`all` / `branch`) yetkilisi. Yanıt
  * güncel sipariş (`Order`). İsteğe bağlı `Idempotency-Key` genel interceptor'la (çift dokunuş).
  */
 @Controller('api/v1/orders')
@@ -21,6 +25,7 @@ export class DeliveryConfirmationController {
   constructor(
     @Inject(DeliveryConfirmationService)
     private readonly confirmations: DeliveryConfirmationService,
+    @Inject(DisputeResolutionService) private readonly resolutions: DisputeResolutionService,
     @Inject(OrderViewsService) private readonly views: OrderViewsService,
     @Inject(FilesService) private readonly files: Pick<FilesService, 'readyFile'>,
   ) {}
@@ -52,6 +57,27 @@ export class DeliveryConfirmationController {
     // Dosya doğrulaması işlem dışında (FilesService kendi bağlantısını açar); DB bekçisi ikinci kez denetler.
     if (input.fileId !== undefined) await this.assertPhoto(tenant, input.fileId);
     await this.confirmations.dispute(tenant, orderId, input, requestAuditContext(req));
+    return await this.views.detail(tenant, orderId);
+  }
+
+  /**
+   * `POST /orders/{id}/resolve-dispute` (F5.4, US-048 AC4). Toptancının `orders.resolve_dispute`
+   * (`all`) yetkilisi; `Idempotency-Key` zorunlu (yoksa `422`). Yanıt güncel sipariş (`Order`).
+   */
+  @Post(':id/resolve-dispute')
+  @HttpCode(200)
+  @RequirePermission('orders.resolve_dispute')
+  async resolveDispute(
+    @CurrentTenant() tenant: TenantContext,
+    @Param('id') id: string,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body() body: unknown,
+    @Req() req: AuditHttpRequest,
+  ): Promise<OrderDetailView> {
+    idempotencyKeySchema.parse({ 'Idempotency-Key': idempotencyKey });
+    const orderId = idSchema.parse(id);
+    const input = orderResolveDisputeSchema.parse(body);
+    await this.resolutions.resolve(tenant, orderId, input, requestAuditContext(req));
     return await this.views.detail(tenant, orderId);
   }
 

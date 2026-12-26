@@ -122,6 +122,38 @@ export const orderApproveSchema = z.strictObject({
 });
 export type OrderApprove = z.infer<typeof orderApproveSchema>;
 
+// ---------------------------------------------------------------- F5.4 itiraz çözümü
+
+/** `POST /orders/{id}/resolve-dispute` satırı: teslim edilen miktar (satırın biriminde; V11 yalnız azalır). */
+export const orderResolveDisputeLineSchema = z.strictObject({
+  itemId: z.uuid(),
+  qtyDelivered: z.string().regex(CART_QTY_PATTERN, 'invalid_qty'),
+});
+export type OrderResolveDisputeLine = z.infer<typeof orderResolveDisputeLineSchema>;
+
+/** K1 = A: not iki kararda zorunlu (kırpılmış 1–1000). 🔒 Not log/outbox/audit'e girmez. */
+const resolutionNote = z.string().trim().min(1).max(1000);
+
+/**
+ * F5.4 (US-048 AC4; openapi `resolve-dispute`): kabulde en az bir satır (tekrarsız), retde satır yok.
+ * Miktarın onaylanandan az olması ve satırın siparişe ait olması sunucuda denetlenir.
+ */
+export const orderResolveDisputeSchema = z.discriminatedUnion('decision', [
+  z.strictObject({
+    decision: z.literal('accept'),
+    note: resolutionNote,
+    lines: z
+      .array(orderResolveDisputeLineSchema)
+      .min(1)
+      .max(1000)
+      .refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length, {
+        message: 'duplicate_item',
+      }),
+  }),
+  z.strictObject({ decision: z.literal('reject'), note: resolutionNote }),
+]);
+export type OrderResolveDispute = z.infer<typeof orderResolveDisputeSchema>;
+
 /** US-043 AC3 / V9: gerekçe serbest metin, zorunlu (boşluk dışında en az bir karakter, en çok 500). */
 export const orderRejectSchema = z.strictObject({ reason: z.string().trim().min(1).max(500) });
 export type OrderReject = z.infer<typeof orderRejectSchema>;
@@ -246,6 +278,8 @@ export interface OrderItemView {
   readonly unitCode: string;
   readonly qtyOrdered: string;
   readonly qtyApproved: string | null;
+  /** F5.4 (US-048 AC4): itiraz kabulünde teslim edilen miktar; null = onaylanan teslim edildi. */
+  readonly qtyDelivered: string | null;
   readonly unitPrice: string;
   readonly priceSource: OrderPriceSource;
   readonly tierDiscountPercent: string;

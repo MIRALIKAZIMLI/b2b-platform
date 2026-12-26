@@ -134,6 +134,7 @@ describe('delivery confirm', () => {
       'order_confirm_reminder',
       'order_delivered',
       'order_disputed',
+      'order_dispute_resolved',
     ]) {
       expect(pushRoute({ type, id }, 'buyer')).toEqual({
         area: 'buyer',

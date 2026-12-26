@@ -163,6 +163,15 @@ function LineQty({ item, unit, currency }: { item: OrderItem; unit: string; curr
           </>
         )}
       </p>
+      {/* F5.4: itiraz kabulünde düzeltilen satır — "teslim edilen" miktar (iki tarafa). */}
+      {item.qtyDelivered !== null && (
+        <p
+          className="text-xs font-medium text-amber-700 tabular-nums"
+          data-testid="order-item-delivered"
+        >
+          {t('line.delivered', { qty: `${formatOrderQty(item.qtyDelivered)} ${unit}` })}
+        </p>
+      )}
       {/* `line_total` sipariş anındaki tutardır (F4.4a onayda yalnız miktar yazılır); değişen satırda
           üstü çizili gösterilir, güncel tutar sipariş toplamındadır (istemci para hesaplamaz). */}
       <p
