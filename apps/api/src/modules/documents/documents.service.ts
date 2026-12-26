@@ -1,10 +1,16 @@
-// Sipariş belgesi istekleri (F4.7, US-044; openapi `POST /orders/{id}/document`,
-// `GET /documents/{id}`). İzin `documents.generate`; kapsam `orderScope(…, 'documents.generate')`
+// Sipariş belgesi ve ekstre istekleri (F4.7, US-044; F5.8, US-052; openapi
+// `POST /orders/{id}/document`, `POST /statements`, `GET /documents/{id}`). İzin `documents.generate`; kapsam `orderScope(…, 'documents.generate')`
 // (satıcıda all / assigned, alıcıda all / branch; kapsam dışı `404`). Belge içerik özetiyle tekildir
 // (plan T4): hazırsa aynısı döner, yoksa `pending` satır + outbox `document.requested` (worker).
 // `failed` belge yeni istekte yeniden kuyruğa alınır. Hesap ve içerik yalnız sunucuda.
 import { Inject, Injectable } from '@nestjs/common';
-import { type DocumentRefView, type DocumentStatus, orderDocumentAllowed } from '@b2b/shared';
+import {
+  type DocumentRefView,
+  type DocumentStatus,
+  orderDocumentAllowed,
+  type StatementRequest,
+  statementRangeDays,
+} from '@b2b/shared';
 import { Clock } from '../../core/clock';
 import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
@@ -13,9 +19,12 @@ import { OutboxWriter } from '../../core/outbox';
 import type { TenantContext } from '../../core/tenant-context';
 import { FilesService } from '../files';
 import { I18nService } from '../i18n';
+import { LedgerService } from '../ledger';
 import { orderScope } from '../orders';
+import { SettingsService } from '../settings';
 import { asDocumentLanguage, DocumentContentBuilder } from './document-content';
 import { type DocumentRow, DocumentsRepository } from './documents.repository';
+import { StatementContentBuilder } from './statement-content';
 
 interface Found {
   readonly id: string;
@@ -34,6 +43,10 @@ export class DocumentsService {
   constructor(
     @Inject(DocumentsRepository) private readonly repository: DocumentsRepository,
     @Inject(DocumentContentBuilder) private readonly content: DocumentContentBuilder,
+    @Inject(StatementContentBuilder) private readonly statements: StatementContentBuilder,
+    @Inject(LedgerService)
+    private readonly ledger: Pick<LedgerService, 'statementCounterpartyVisibleTx'>,
+    @Inject(SettingsService) private readonly settings: Pick<SettingsService, 'get'>,
     @Inject(FilesService) private readonly files: Pick<FilesService, 'objectReadUrl'>,
     @Inject(I18nService) private readonly i18n: Pick<I18nService, 'language'>,
     @Inject(OutboxWriter) private readonly outbox: Pick<OutboxWriter, 'write'>,
@@ -54,7 +67,7 @@ export class DocumentsService {
         scope,
       });
       if (order === undefined) throw new DomainError('NOT_FOUND');
-      if (!orderDocumentAllowed(order.status)) {
+      if (!orderDocumentAllowed(order.status, order.approvedAt)) {
         throw new DomainError('ORDER_DOCUMENT_NOT_AVAILABLE', { status: order.status });
       }
       const built = await this.content.buildTx(tx, order, language);
@@ -90,14 +103,97 @@ export class DocumentsService {
     return { ready: document.status === 'ready', document };
   }
 
+  /**
+   * F5.8 `POST /statements` (US-052 AC1; Mimar E6, C1, C2). Kapı `documents.generate` (uç), kapsam
+   * `ledger.view` (temsilcide yalnız atandığı müşteri; görünmeyen karşı taraf `404`). Dönem satıcının
+   * günü; en uzun `documents.statement_max_days` (aşarsa `422`). Aynı çift, dönem, dil ve içerik tek
+   * belge (hazırsa `200`); yoksa `pending` satır + outbox `document.requested` (iş yükünde yalnız kimlik).
+   */
+  async requestStatement(
+    tenant: TenantContext,
+    body: StatementRequest,
+    acceptLanguage: string | undefined,
+  ): Promise<DocumentRequestResult> {
+    const language = asDocumentLanguage(await this.i18n.language(acceptLanguage));
+    // Ayar işlemin dışında okunur (kendi bağlantısı; Mimar C1).
+    const maxDays = await this.settings.get('documents.statement_max_days');
+    if (statementRangeDays(body.from, body.to) > maxDays) {
+      throw new DomainError('VALIDATION_FAILED', { reason: 'STATEMENT_RANGE_TOO_LONG', maxDays });
+    }
+    const found = await withTenantTx(tenant, async (tx): Promise<Found> => {
+      const { visible, side } = await this.ledger.statementCounterpartyVisibleTx(
+        tx,
+        tenant,
+        body.counterpartyId,
+      );
+      if (!visible) throw new DomainError('NOT_FOUND');
+      const subject = {
+        businessId: tenant.businessId,
+        sellerId: side === 'seller' ? tenant.businessId : body.counterpartyId,
+        buyerId: side === 'seller' ? body.counterpartyId : tenant.businessId,
+        from: body.from,
+        to: body.to,
+      };
+      const built = await this.statements.buildTx(tx, subject, language);
+      if (built === undefined) throw new DomainError('NOT_FOUND');
+
+      const now = this.clock.now();
+      const id = this.ids.next();
+      const key = {
+        sellerId: subject.sellerId,
+        buyerId: subject.buyerId,
+        from: subject.from,
+        to: subject.to,
+        languageCode: language,
+        contentHash: built.hash,
+      };
+      if (await this.repository.insertStatementTx(tx, { ...key, id, userId: tenant.userId, now })) {
+        await this.enqueueTx(tx, tenant, id);
+        return { id, status: 'pending', file: undefined };
+      }
+      const existing = await this.repository.findStatementByContentTx(tx, key);
+      if (existing === undefined) throw new DomainError('NOT_FOUND');
+      if (
+        existing.status === 'failed' &&
+        (await this.repository.retryFailedTx(tx, existing.id, now))
+      ) {
+        await this.enqueueTx(tx, tenant, existing.id);
+        return { id: existing.id, status: 'pending', file: undefined };
+      }
+      return await this.foundTx(tx, existing);
+    });
+    const document = await this.view(tenant, found);
+    return { ready: document.status === 'ready', document };
+  }
+
   async get(tenant: TenantContext, documentId: string): Promise<DocumentRefView> {
     const scope = orderScope(tenant, 'documents.generate');
     const found = await withTenantTx(tenant, async (tx) => {
-      const row = await this.repository.findInScopeTx(tx, documentId, tenant.businessId, scope);
+      const row =
+        (await this.repository.findInScopeTx(tx, documentId, tenant.businessId, scope)) ??
+        (await this.statementInScopeTx(tx, tenant, documentId));
       if (row === undefined) throw new DomainError('NOT_FOUND');
       return await this.foundTx(tx, row);
     });
     return await this.view(tenant, found);
+  }
+
+  /** F5.8: ekstre belgesi, karşı tarafı çağıranın `ledger.view` kapsamındaysa (değilse yok). */
+  private async statementInScopeTx(
+    tx: Tx,
+    tenant: TenantContext,
+    documentId: string,
+  ): Promise<DocumentRow | undefined> {
+    const row = await this.repository.findTx(tx, documentId);
+    if (row?.type !== 'statement') return undefined;
+    const counterpartyId = row.sellerId === tenant.businessId ? row.buyerId : row.sellerId;
+    const { visible, side } = await this.ledger.statementCounterpartyVisibleTx(
+      tx,
+      tenant,
+      counterpartyId,
+    );
+    const mine = side === 'seller' ? row.sellerId : row.buyerId;
+    return visible && mine === tenant.businessId ? row : undefined;
   }
 
   /** Hazır belgenin dosya nesnesi (işlem içinde); bağlantı işlem bittikten sonra kurulur. */

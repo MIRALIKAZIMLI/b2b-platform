@@ -41,7 +41,14 @@ export class DocumentContentBuilder {
     if (parties === undefined) return undefined;
     const items = await this.repository.itemsTx(tx, order.id);
     const labels = await this.labels(language);
-    const model = buildOrderDocumentModel({ language, labels, order, items, parties });
+    const model = buildOrderDocumentModel({
+      language,
+      labels,
+      order,
+      items,
+      parties,
+      cancelled: order.status === 'cancelled',
+    });
     return { model, hash: orderDocumentHash(model) };
   }
 

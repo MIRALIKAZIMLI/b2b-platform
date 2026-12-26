@@ -16,10 +16,10 @@ export const FILE_PURPOSES = [
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
 /**
- * Yalnız sunucunun ürettiği dosyalar (F4.7): istemci yükleme amacı olarak seçemez
+ * Yalnız sunucunun ürettiği dosyalar (F4.7 sipariş belgesi, F5.8 ekstre): istemci yükleme amacı olarak seçemez
  * (`FILE_PURPOSES` yükleme ucunun listesidir), anahtar biçimi aynıdır.
  */
-export const GENERATED_FILE_PURPOSES = ['order_document'] as const;
+export const GENERATED_FILE_PURPOSES = ['order_document', 'statement'] as const;
 export type GeneratedFilePurpose = (typeof GENERATED_FILE_PURPOSES)[number];
 /** `files.purpose` kolonunun değerleri. */
 export type StoredFilePurpose = FilePurpose | GeneratedFilePurpose;
@@ -37,6 +37,8 @@ export const FILE_PURPOSE_BUCKET: Readonly<Record<StoredFilePurpose, FileBucket>
   dispute_photo: 'private',
   import: 'private',
   order_document: 'private',
+  // F5.8 ekstre (R70): yalnız özel depo.
+  statement: 'private',
 };
 
 function isFilePurpose(value: string): value is StoredFilePurpose {

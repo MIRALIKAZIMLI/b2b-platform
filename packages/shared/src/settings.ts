@@ -102,6 +102,8 @@ export const SETTING_DEFINITIONS = {
   // F4.7 (integrations.md BullMQ satırı: 5 deneme, 5 sn × 2ⁿ): sipariş belgesi üretiminde geçici
   // hata (depo, okuma) sonrası yeniden deneme beklemeleri (sn); liste bitince belge `failed`.
   'documents.render_retry_delays_seconds': increasingIntListSetting([5, 10, 20, 40], 1, 3600),
+  // F5.8 (US-052, Mimar C1): bir ekstrenin en uzun dönemi (gün, iki uç dahil); aşarsa 422.
+  'documents.statement_max_days': intSetting(366, 31, 1830),
   // F3.12a (V9): perakendeci listesinde "yeni eklenenler" süzgecinin gün sayısı (yayın tarihinden).
   'catalog.new_product_days': intSetting(30, 1, 365),
   // F3.12a2 (ADR-0011): ürün arama indeksi. Bir aramada indeksten en çok sayfalanan aday; gece tam

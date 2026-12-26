@@ -6,9 +6,12 @@ import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import type { OrderDocumentModel } from './order-document.model';
+import { DOCUMENT_FONT_DIR, DocumentRenderError } from './pdf-common';
+import type { StatementModel } from './statement.model';
+import { renderStatement } from './statement.renderer';
 
-/** apps/api/assets/fonts (src/modules/documents ve dist/modules/documents için aynı göreli yol). */
-export const DOCUMENT_FONT_DIR = join(__dirname, '..', '..', '..', 'assets', 'fonts');
+export { DOCUMENT_FONT_DIR, DocumentRenderError } from './pdf-common';
+
 const FONT_REGULAR = join(DOCUMENT_FONT_DIR, 'NotoSans-Regular.ttf');
 const FONT_BOLD = join(DOCUMENT_FONT_DIR, 'NotoSans-Bold.ttf');
 
@@ -20,16 +23,14 @@ const INK = '#0f172a';
 const MUTED = '#475569';
 const RULE = '#cbd5e1';
 const HEADER_FILL = '#f1f5f9';
+const CANCEL_FILL = '#fee2e2';
+const CANCEL_INK = '#b91c1c';
 
 interface Column {
   readonly key: 'no' | 'name' | 'unit' | 'qty' | 'unitPrice' | 'discount' | 'amount';
   readonly label: string;
   readonly width: number;
   readonly align: 'left' | 'right';
-}
-
-export class DocumentRenderError extends Error {
-  override readonly name = 'DocumentRenderError';
 }
 
 export async function renderOrderDocument(model: OrderDocumentModel): Promise<Buffer> {
@@ -41,11 +42,15 @@ export async function renderOrderDocument(model: OrderDocumentModel): Promise<Bu
   }
 }
 
-/** Nest sağlayıcısı (testler hata üretmek için yerine koyar). */
+/** Nest sağlayıcısı (testler hata üretmek için yerine koyar). F5.8: ekstre de buradan. */
 @Injectable()
 export class RenderPdf {
   render(model: OrderDocumentModel): Promise<Buffer> {
     return renderOrderDocument(model);
+  }
+
+  renderStatement(model: StatementModel): Promise<Buffer> {
+    return renderStatement(model);
   }
 }
 
@@ -81,6 +86,18 @@ function render(model: OrderDocumentModel): Promise<Buffer> {
     .text(
       `${label('documents.order.number')} ${model.number}    ${label('documents.order.date')}: ${model.date}`,
     );
+  if (model.cancelled) {
+    // F5.8 (#119): iptal edilen siparişin belgesi açıkça işaretlenir.
+    doc.moveDown(0.5);
+    const bandTop = doc.y;
+    doc.rect(left, bandTop, width, 22).fill(CANCEL_FILL);
+    doc
+      .font('bold')
+      .fontSize(FONT_SIZE + 3)
+      .fillColor(CANCEL_INK)
+      .text(label('documents.order.cancelled'), left, bandTop + 5, { width, align: 'center' });
+    doc.y = bandTop + 22;
+  }
   doc.moveDown(1);
 
   // Taraflar (iki sütun).

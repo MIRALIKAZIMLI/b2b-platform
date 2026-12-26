@@ -628,14 +628,15 @@ Onayımı bekle.
 - **Kabul:** US-051 AC1–AC4.
 - **Test:** Entegrasyon + E2E-08.
 - **Bölündü:** F5.7a API (kart [docs/tasks/F5.7a.md](../tasks/F5.7a.md); migration 0061; S3 = A, K1 = A `payment_posted`; Mimar M1–M3) → F5.7b ekranlar + E2E-08 kısmi (kart [docs/tasks/F5.7b.md](../tasks/F5.7b.md); ek uç `GET /courier-cash/mine`, `Payment.enteredByName`, `CourierCash.courierName`).
-- **Durum:** ✅ F5.7a #134 · 🔄 F5.7b PR açık.
+- **Durum:** ✅ F5.7a #134 · ✅ F5.7b #135.
 
 ### F5.8 — Ekstre PDF
 
 - **Belgeler:** US-052.
-- **Dosyalar:** `jobs/render-statement.job.ts`, `POST /api/v1/statements`.
-- **Kabul:** US-052 AC1.
-- **Test:** Entegrasyon.
+- **Dosyalar:** `POST /api/v1/statements`; ekstre içeriği `documents/statement-*.ts`, üretim sipariş belgesiyle aynı iş (`jobs/render-order-document.job.ts` belge türüne göre dallanır); migration 0062.
+- **Kabul:** US-052 AC1; Mimar E1–E6, C1–C4 (kart [docs/tasks/F5.8.md](../tasks/F5.8.md)).
+- **Test:** Entegrasyon + E2E-08 (istek; PDF içeriği entegrasyonda).
+- **Durum:** 🔄 PR açık.
 
 ### F5.9 — e-qaimə uyumlu dışa aktarma
 

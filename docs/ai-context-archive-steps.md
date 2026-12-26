@@ -110,3 +110,8 @@ Bu dosya `ai-context.md` §4'ün eski, ayrıntılı hâlidir (2026-12-04'te sık
 | F5.3a | #129: onay/itiraz (0059): `/orders/{id}/confirm-delivery`, `/dispute` (`disputes`); iş `delivery.auto_confirm` (+ 24. sa hatırlatma, K1 = A); borç aynı işlemde |
 | F5.3b | #130: onay/itiraz ekranları (web + mobil); kanıt + itiraz kartı; denemeli yolda iptal |
 | F5.4 | #131: itiraz çözümü (0060): `/orders/{id}/resolve-dispute` kabul (`qty_delivered`) / ret, not zorunlu; tek borç; web "İtirazı çöz" |
+| F5.6a | #128: cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances`, `/ledger/entries`; açılış + düzeltme (`ledger.adjust`) |
+| F5.6b | #132: web cari `/seller/ledger` (+ açılış/düzeltme), `/buyer/ledger`; `ledger-view.ts` |
+| F5.6c | #133: mobil "Borcum" `/ledger`, `/ledger/[id]` (salt okunur) |
+| F5.7a | #134: tahsilat (0061): `/payments` (+ `/review`), kapıda nakit `/delivered` `cashCollected`, `/courier-cash` (+ `/hand-over`) |
+| F5.7b | #135: web `/seller/payments`, `/seller/courier-cash`, cari "Tahsilat gir"; mobil kapıda nakit, `/my-cash`, `/collect-payment`; `GET /courier-cash/mine`; E2E-08 kısmi |

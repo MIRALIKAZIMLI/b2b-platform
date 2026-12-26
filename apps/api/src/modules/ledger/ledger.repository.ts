@@ -83,7 +83,8 @@ export interface EntryFilter {
   readonly from?: string | undefined;
   readonly to?: string | undefined;
   readonly cursor?: string | undefined;
-  readonly limit: number;
+  /** `null`: sınırsız (F5.8 ekstre; dönem `documents.statement_max_days` ile sınırlı). */
+  readonly limit: number | null;
 }
 
 const entryColumns = {
@@ -392,7 +393,7 @@ export class LedgerRepository {
           ) w
           where ${from} and ${cursor}
           order by w.posted_at, w.id
-          limit ${filter.limit}`,
+          ${filter.limit === null ? sql`` : sql`limit ${filter.limit}`}`,
     );
     return result.rows.map((row) => ({
       id: row.id,

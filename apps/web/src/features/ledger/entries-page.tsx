@@ -8,6 +8,7 @@
 //   yürüyen bakiye, gerekçe. Dar ekranda yatay kaydırma.
 // - `ledger.adjust` varsa "Açılış bakiyesi" ve "Düzeltme" düğmeleri (iki adımlı pencere).
 // - F5.7b: `ledger.payment.create` varsa "Tahsilat gir" (temsilcide "muhasebe onayına gider").
+// - F5.8: tarih alanlarının yanında "Ekstre (PDF)" (seçili aralık; "Tümü"de pasif + ipucu).
 import {
   canAdjustLedger,
   canViewLedger,
@@ -32,6 +33,7 @@ import { Badge, Button, Card, Field, PageHeader, TextInput } from '../ui/primiti
 import { type LedgerEntryRow, useCounterpartyBalance, useLedgerEntries } from './api';
 import { LedgerNoAccess, type LedgerSide, money, SummaryTile } from './balances-page';
 import { LedgerEntryDialog } from './entry-dialog';
+import { StatementButton } from './statement-button';
 
 export function LedgerEntriesPage({
   side,
@@ -185,7 +187,7 @@ export function LedgerEntriesPage({
         </section>
       )}
 
-      <Card className="grid gap-4 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <Card className="grid gap-4 p-5 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
         <Field id="ledger-from" label={t('detail.from')}>
           <TextInput
             id="ledger-from"
@@ -217,6 +219,14 @@ export function LedgerEntriesPage({
         >
           {t('detail.all_time')}
         </Button>
+        {!notFound && (
+          <StatementButton
+            businessId={businessId}
+            counterpartyId={counterpartyId}
+            permissions={permissions}
+            range={range}
+          />
+        )}
       </Card>
 
       {notFound ? (

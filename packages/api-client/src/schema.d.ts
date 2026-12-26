@@ -5333,7 +5333,9 @@ export interface paths {
          * @description F4.7. İzin `documents.generate` (iki taraf; kapsam satıcıda `all` / `assigned`, alıcıda
          *     `all` / `branch`; kapsam dışı veya başka işletmenin siparişi `404`). Belge `Accept-Language`
          *     dilinde (az, ru, tr; desteklenmeyen dil → varsayılan) üretilir. Sipariş `approved` veya sonraki
-         *     teslim durumunda olmalı; `submitted`, `rejected`, `cancelled` → `409 ORDER_DOCUMENT_NOT_AVAILABLE`.
+         *     teslim durumunda olmalı; `submitted`, `rejected` ve hiç onaylanmamış `cancelled` →
+         *     `409 ORDER_DOCUMENT_NOT_AVAILABLE`. F5.8 (#119): önce onaylanıp sonra iptal edilen siparişin
+         *     belgesi istenebilir; PDF'te "iptal edildi" bandı çıkar (içerik değiştiği için yeni belge).
          *     Aynı sipariş, dil ve içerik için belge yeniden üretilmez: hazırsa `200` + 5 dk geçerli bağlantı;
          *     üretiliyorsa (veya `failed` belge yeniden kuyruğa alındıysa) `202` + `status: pending`. İstemci
          *     `GET /api/v1/documents/{id}` ile yoklar. Gövde yok; idempotent (`Idempotency-Key` gerekmez).
@@ -6484,7 +6486,19 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ekstre PDF iste (US-052) */
+        /**
+         * Ekstre PDF iste (US-052)
+         * @description F5.8. İzin `documents.generate`; kapsam `ledger.view` (satıcıda `all` / `assigned`: temsilci
+         *     yalnız atandığı müşterinin; alıcıda `all`). `ledger.view` yoksa `403`; karşı taraf görünmüyor
+         *     veya çift arasında bağlantı kaydı yoksa `404`. `from` / `to` satıcının günü, iki uç dahil
+         *     (`GET /ledger/entries` ile aynı); `from > to` veya aralık `documents.statement_max_days`'ten
+         *     (366) uzunsa `422 VALIDATION_FAILED`. İçerik: para birimi başına dönem başı devir, hareketler
+         *     (tarih, tür, sipariş no, gerekçe, borç, alacak, yürüyen bakiye), dönem toplamı ve dönem sonu
+         *     bakiye; iki tarafın ünvanı ve VÖEN'i; "bilgi amaçlıdır" notu. Belge `Accept-Language` dilinde.
+         *     Aynı çift, dönem, dil ve içerik için yeniden üretilmez: hazırsa `200` + 5 dk geçerli bağlantı;
+         *     üretiliyorsa (veya `failed` belge yeniden kuyruğa alındıysa) `202` + `status: pending`. İstemci
+         *     `GET /api/v1/documents/{id}` ile yoklar. Idempotent (`Idempotency-Key` gerekmez).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -6494,7 +6508,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
                         /** Format: uuid */
@@ -6507,7 +6521,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Üretiliyor */
+                /** @description Hazır; süreli indirme bağlantısı */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentRef"];
+                    };
+                };
+                /** @description Üretiliyor; `GET /api/v1/documents/{id}` ile tekrar sorgulayın */
                 202: {
                     headers: {
                         [name: string]: unknown;
@@ -6516,6 +6539,9 @@ export interface paths {
                         "application/json": components["schemas"]["DocumentRef"];
                     };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -6534,6 +6560,7 @@ export interface paths {
         /**
          * Belge durumu ve süreli indirme bağlantısı
          * @description F4.7. İzin `documents.generate`; belgenin siparişi çağıranın kapsamında olmalı (değilse `404`).
+         *     F5.8 ekstre belgesinde karşı taraf çağıranın `ledger.view` kapsamında olmalı (değilse `404`).
          *     `ready` ise `downloadUrl` 5 dk geçerli (`files.download_url_ttl_minutes`); `pending` ve `failed`
          *     belgede `null`. Sipariş sonradan iptal edilse de üretilmiş belge okunur.
          */
