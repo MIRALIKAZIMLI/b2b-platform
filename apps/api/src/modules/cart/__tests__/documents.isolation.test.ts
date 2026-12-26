@@ -19,6 +19,7 @@ import {
   DocumentsRepository,
   RenderOrderDocumentJob,
   RenderPdf,
+  StatementContentBuilder,
 } from '../../documents';
 import { FilesService } from '../../files';
 import { SettingsService } from '../../settings';
@@ -129,6 +130,7 @@ describe('F4.7-ISO sipariş belgesi kiracı izolasyonu', () => {
       app.get(IdGenerator),
       app.get(Clock),
       new RenderPdf(),
+      app.get(StatementContentBuilder),
     );
     const outcome = await job.run(
       {

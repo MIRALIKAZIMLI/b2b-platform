@@ -27,7 +27,7 @@ export const files = pgTable(
     unique('files_owner_business_id_id_uq').on(table.ownerBusinessId, table.id),
     check(
       'files_purpose_check',
-      sql`${table.purpose} in ('product_image', 'logo', 'delivery_photo', 'dispute_photo', 'import', 'order_document')`,
+      sql`${table.purpose} in ('product_image', 'logo', 'delivery_photo', 'dispute_photo', 'import', 'order_document', 'statement')`,
     ),
     check('files_bucket_check', sql`${table.bucket} in ('public', 'private')`),
     check('files_status_check', sql`${table.status} in ('pending', 'ready', 'rejected')`),

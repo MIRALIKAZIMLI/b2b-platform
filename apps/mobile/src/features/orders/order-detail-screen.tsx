@@ -190,7 +190,7 @@ function LoadedOrder({
   const [disputing, setDisputing] = useState(false);
   const decision = deliveryDecisionState(confirmDelivery.error ?? dispute.error, refetchError);
   const decisionText = decision.message === null ? null : t(decision.message.key);
-  const canDocument = orderDocumentVisible(order.status, permissions);
+  const canDocument = orderDocumentVisible(order.status, permissions, order.approvedAt);
   const canReorder = reorderVisible(side, permissions);
   const { approve, reject, prepare, cancel } = useOrderDecisions(businessId, order.id);
   const [cancelling, setCancelling] = useState(false);

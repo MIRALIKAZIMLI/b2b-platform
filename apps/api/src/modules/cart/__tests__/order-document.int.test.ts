@@ -20,6 +20,7 @@ import {
   DocumentsRepository,
   RenderOrderDocumentJob,
   RenderPdf,
+  StatementContentBuilder,
   type RenderRetryJob,
 } from '../../documents';
 import { FilesService } from '../../files';
@@ -83,6 +84,7 @@ describe('F4.7 sipariş belgesi PDF (entegrasyon)', () => {
       app.get(IdGenerator),
       app.get(Clock),
       (options.pdf ?? new RenderPdf()) as RenderPdf,
+      app.get(StatementContentBuilder),
     );
   }
 
@@ -227,6 +229,34 @@ describe('F4.7 sipariş belgesi PDF (entegrasyon)', () => {
       cancelled.orderId,
     );
     expect((await requestAs(await buyerApi(cancelled), cancelled)).status).toBe(409);
+  });
+
+  it('F5.8-AC119 (Mimar E3/C4): onaylanıp iptal edilen siparişin belgesi "iptal edildi" bandıyla yeni belge; hiç onaylanmamış iptal 409 kalır', async () => {
+    const placed = await o.place();
+    await o.approve(placed);
+    const before = await requestAs(await sellerApi(placed, 'az'), placed);
+    expect(before.status).toBe(202);
+    const beforeId = (before.body as DocumentRefView).id;
+    expect(await renderRequested(beforeId)).toBe('ready');
+    expect((await pdfText(beforeId)).text).not.toContain('LƏĞV EDİLİB');
+
+    const cancel = await o.cancelAs(
+      placed.seller.businessId,
+      placed.seller.admin.userId,
+      placed.orderId,
+    );
+    expect(cancel.status, JSON.stringify(cancel.body)).toBe(200);
+    expect(await o.status(placed)).toBe('cancelled');
+
+    const after = await requestAs(await sellerApi(placed, 'az'), placed);
+    expect(after.status, JSON.stringify(after.body)).toBe(202);
+    const afterId = (after.body as DocumentRefView).id;
+    expect(afterId).not.toBe(beforeId);
+    expect(await renderRequested(afterId)).toBe('ready');
+    expect((await pdfText(afterId)).text).toContain('LƏĞV EDİLİB');
+    // Eski belge okunmaya devam eder.
+    const old = await (await sellerApi(placed)).get(`/api/v1/documents/${beforeId}`);
+    expect(old.status).toBe(200);
   });
 
   it('US-044-AC2: onayda girilen lot ve son kullanma satırda görünür (tr); hazırlanıyor durumu yeni belge açmaz', async () => {
