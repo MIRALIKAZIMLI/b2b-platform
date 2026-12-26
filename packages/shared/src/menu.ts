@@ -17,6 +17,11 @@ export interface MenuItem {
   readonly key: string;
   /** Bunlardan biri varsa görünür; boş dizi = herkese açık. */
   readonly anyOf: readonly PermissionCode[];
+  /**
+   * Ayrıca bunların hepsi gerekir (F5.7b: kargocuda `ledger.payment.create` var ama `ledger.view` yok;
+   * tahsilat listesi ve müşteri seçimi `ledger.view` ister).
+   */
+  readonly allOf?: readonly PermissionCode[];
   /** Ekran yapıldı mı? Yapılmayan öğe bağlantısız gösterilir (F2+). */
   readonly ready: boolean;
   /** Alan içindeki adres parçası (`/<dil>/<alan>/<path>`); yoksa alanın açılış sayfası. */
@@ -157,6 +162,38 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
     },
     // F5.6b: müşteri carisi, açılış bakiyesi ve düzeltme (US-050 AC2); yalnız web.
     { key: 'ledger', anyOf: ['ledger.view'], ready: true, path: 'ledger' },
+    // F5.7b: tahsilatlar ve temsilci tahsilatı onayı (US-051 AC1, AC4); yalnız web.
+    {
+      key: 'payments',
+      anyOf: ['ledger.payment.review', 'ledger.payment.create'],
+      allOf: ['ledger.view'],
+      ready: true,
+      path: 'payments',
+    },
+    // F5.7b: kargocularda bekleyen nakit ve teslim alma (US-051 AC3); yalnız web.
+    {
+      key: 'courier_cash',
+      anyOf: ['ledger.courier_cash.manage'],
+      ready: true,
+      path: 'courier-cash',
+    },
+    // F5.7b: kargocunun "Üzerimdeki nakit" ekranı (US-051 AC2); yalnız mobil.
+    {
+      key: 'my_cash',
+      anyOf: ['delivery.update_own'],
+      ready: true,
+      path: 'my-cash',
+      mobileOnly: true,
+    },
+    // F5.7b: temsilcinin tahsilat girişi ve "Girdiğim tahsilatlar" (US-051 AC4); yalnız mobil.
+    {
+      key: 'collect_payment',
+      anyOf: ['ledger.payment.create'],
+      allOf: ['ledger.view'],
+      ready: true,
+      path: 'collect-payment',
+      mobileOnly: true,
+    },
     soon('reports', ['reports.view']),
     { key: 'team', anyOf: ['team.manage'], ready: true, path: 'team' },
     soon('audit', ['audit.view']),
@@ -206,6 +243,7 @@ export function visibleMenu(
   return MENUS[area].filter(
     (item) =>
       (item.anyOf.length === 0 || item.anyOf.some((code) => granted.has(code))) &&
+      (item.allOf === undefined || item.allOf.every((code) => granted.has(code))) &&
       (item.platformRoles === undefined || platformRoleAllows(item.platformRoles, platformRole)),
   );
 }

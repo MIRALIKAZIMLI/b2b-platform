@@ -598,3 +598,50 @@ describe('F5.2b istekler', () => {
     expect(classifySendError(caught)).toBe('wait');
   });
 });
+
+describe('F5.7b kapıda nakit kuyrukta', () => {
+  const CASH = { amount: '45.1', currency: 'AZN' };
+
+  it('US-051-AC2 kapıda nakit gövdeyle saklanır; ağ hatasında yeniden denemede aynı anahtar ve aynı tutar gider (tek ödeme)', async () => {
+    const q = setup({ delivered: ['network', 'ok'] });
+    const record = await q.queue.enqueue({ ...delivered(), cashCollected: CASH });
+    expect([...q.files.values()][0]?.cashCollected).toEqual(CASH);
+    expect((await q.queue.flush(USER_A)).waiting).toBe(true);
+    q.advance(DELIVERY_QUEUE_RETRY_DELAYS_MS[0]);
+    expect((await q.queue.flush(USER_A)).sent).toBe(1);
+    const sends = q.calls.filter((call) => call.kind === 'delivered');
+    expect(sends).toHaveLength(2);
+    expect(sends.map((call) => call.key)).toEqual([record.idempotencyKey, record.idempotencyKey]);
+    for (const call of sends) {
+      expect(call.body).toEqual({ deliveredAt: T0.toISOString(), ...POINT, cashCollected: CASH });
+    }
+    // Çift dokunuş ikinci kayıt açmaz.
+    expect(q.files.size).toBe(0);
+  });
+
+  it('US-051-AC2 nakit yoksa gövdede alan yok; çift dokunuş tek kayıt', async () => {
+    const q = setup({ delivered: ['network'] });
+    await q.queue.enqueue({ ...delivered(), cashCollected: CASH });
+    await expect(q.queue.enqueue({ ...delivered(), cashCollected: CASH })).rejects.toBeInstanceOf(
+      DuplicateDeliveryError,
+    );
+    expect(q.files.size).toBe(1);
+    const plain = await q.queue.enqueue(delivered({ deliveryId: DELIVERY_2 }));
+    expect(plain).not.toHaveProperty('cashCollected');
+    expect(deliveredBodyOf(plain, undefined)).not.toHaveProperty('cashCollected');
+  });
+
+  it('US-051-AC2 422 VALIDATION_FAILED (nakit) kalıcı hata: kod saklanır, tutar kayıttan silinir', async () => {
+    const q = setup({
+      delivered: [
+        error(422, 'VALIDATION_FAILED', { fields: { 'cashCollected.currency': 'mismatch' } }),
+      ],
+    });
+    await q.queue.enqueue({ ...delivered(), cashCollected: CASH });
+    await q.queue.flush(USER_A);
+    const [settled] = [...q.files.values()];
+    expect(settled?.state).toBe('failed_permanent');
+    expect(settled?.errorCode).toBe('VALIDATION_FAILED');
+    expect(settled).not.toHaveProperty('cashCollected');
+  });
+});

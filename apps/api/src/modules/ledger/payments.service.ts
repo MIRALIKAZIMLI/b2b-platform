@@ -8,6 +8,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   CashCollected,
   CourierCashListView,
+  CourierCashMineQuery,
   CourierCashQuery,
   CourierCashView,
   PaymentCreateInput,
@@ -59,6 +60,7 @@ function sellerView(row: PaymentRow): PaymentView {
     receivedAt: row.receivedAt.toISOString(),
     deliveryId: row.deliveryId,
     enteredByUserId: row.enteredByUserId,
+    enteredByName: row.enteredByName,
     reviewedByUserId: row.reviewedByUserId,
     reviewedAt: row.reviewedAt?.toISOString() ?? null,
     note: row.note,
@@ -74,6 +76,8 @@ function buyerView(row: PaymentRow): PaymentView {
     ...sellerView(row),
     counterpartyId: row.sellerId,
     enteredByUserId: null,
+    // Mimar E2: toptancı personel adı karşı tarafa gitmez.
+    enteredByName: null,
     reviewedByUserId: null,
     note: null,
     reviewNote: null,
@@ -87,6 +91,7 @@ function cashView(row: CourierCashRow): CourierCashView {
     deliveryId: row.deliveryId,
     buyerId: row.buyerId,
     courierMembershipId: row.courierMembershipId,
+    courierName: row.courierName,
     currency: row.currencyCode,
     amount: money(row.amount),
     status: row.status,
@@ -381,10 +386,29 @@ export class PaymentsService {
 
   /** `GET /courier-cash` (`ledger.courier_cash.manage`). */
   async courierCash(tenant: TenantContext, query: CourierCashQuery): Promise<CourierCashListView> {
+    return await this.cashPage(tenant, query, query.courierMembershipId);
+  }
+
+  /**
+   * F5.7b `GET /courier-cash/mine` (`delivery.update_own`, #134 E8): yalnız çağıranın kargocu
+   * üyeliği; süzgeç istemciden alınmaz (F5.7b-AC4).
+   */
+  async courierCashMine(
+    tenant: TenantContext,
+    query: CourierCashMineQuery,
+  ): Promise<CourierCashListView> {
+    return await this.cashPage(tenant, query, tenant.membershipId);
+  }
+
+  private async cashPage(
+    tenant: TenantContext,
+    query: CourierCashMineQuery,
+    courierMembershipId: string | undefined,
+  ): Promise<CourierCashListView> {
     return await withTenantTx(tenant, async (tx) => {
       const { rows, totals } = await this.repository.listCashTx(tx, tenant.businessId, {
         status: query.status,
-        courierMembershipId: query.courierMembershipId,
+        courierMembershipId,
         cursor: query.cursor,
         limit: query.limit + 1,
       });

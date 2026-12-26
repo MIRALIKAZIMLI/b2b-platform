@@ -3408,6 +3408,24 @@ paths:
               schema: { $ref: '#/components/schemas/CourierCashList' }
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /api/v1/courier-cash/mine:
+    get:
+      tags: [ledger]
+      summary: Üzerimdeki nakit (kargocu; US-051 AC2, F5.7b)
+      description: |
+        F5.7b (#134 E8). İzin `delivery.update_own` (`assigned`). Yalnız çağıranın kargocu üyeliğinin
+        (`courierMembershipId` = çağıran) kayıtları; kargocu süzgeci istemciden alınmaz. Süzgeç `status`
+        (varsayılan `held`). `totals` süzgece uyan tüm satırların para birimi başına toplamı. Sıra ve imleç
+        `/courier-cash` ile aynı. Salt-okunur.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { name: status, in: query, schema: { type: string, enum: [held, handed_over], default: held } }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierCashList' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/courier-cash/{id}/hand-over:
     post:
       tags: [ledger]
@@ -6558,7 +6576,7 @@ components:
       description: |
         F5.7a tahsilat (state-machines §7). `posted` olurken aynı işlemde cari alacağı yazılır (`ledgerEntryId`).
         Satıcıya tüm alanlar; alıcıya yalnız `posted` ödemeler ve `note`, `reviewNote`, giren/inceleyen kimlikleri boş.
-      required: [id, counterpartyId, currency, amount, method, status, receivedAt, deliveryId, enteredByUserId, reviewedByUserId, reviewedAt, note, reviewNote, ledgerEntryId, createdAt]
+      required: [id, counterpartyId, currency, amount, method, status, receivedAt, deliveryId, enteredByUserId, enteredByName, reviewedByUserId, reviewedAt, note, reviewNote, ledgerEntryId, createdAt]
       properties:
         id: { type: string, format: uuid }
         counterpartyId: { type: string, format: uuid }
@@ -6569,6 +6587,7 @@ components:
         receivedAt: { type: string, format: date-time }
         deliveryId: { type: [string, 'null'], format: uuid, description: Kapıda tahsilat }
         enteredByUserId: { type: [string, 'null'], format: uuid }
+        enteredByName: { type: [string, 'null'], description: 'F5.7b (Mimar E2) girenin adı; yalnız toptancı bakışında, perakendeciye her zaman null.' }
         reviewedByUserId: { type: [string, 'null'], format: uuid }
         reviewedAt: { type: [string, 'null'], format: date-time }
         note: { type: [string, 'null'] }
@@ -6584,13 +6603,14 @@ components:
     CourierCash:
       type: object
       description: F5.7a kargocuda bekleyen nakit (US-051 AC2, AC3); `held → handed_over` bir kez.
-      required: [id, paymentId, deliveryId, buyerId, courierMembershipId, currency, amount, status, handedOverAt, confirmedBy, createdAt]
+      required: [id, paymentId, deliveryId, buyerId, courierMembershipId, courierName, currency, amount, status, handedOverAt, confirmedBy, createdAt]
       properties:
         id: { type: string, format: uuid }
         paymentId: { type: string, format: uuid }
         deliveryId: { type: string, format: uuid }
         buyerId: { type: string, format: uuid }
         courierMembershipId: { type: string, format: uuid }
+        courierName: { type: [string, 'null'], description: 'F5.7b (Mimar E3) kargocunun adı; üyelik kaldırılmışsa null.' }
         currency: { $ref: '#/components/schemas/CurrencyCode' }
         amount: { $ref: '#/components/schemas/Decimal' }
         status: { type: string, enum: [held, handed_over] }

@@ -748,3 +748,38 @@ export async function ledgerBalances(
   const body = (await response.json()) as { items: { currency: string; balance: string }[] };
   return body.items;
 }
+
+/** F5.7b E2E-08: çiftin bağlantısına satış temsilcisi atar (temsilci kapsamı son bağlantıdan). */
+export async function setConnectionSalesRep(
+  sellerId: string,
+  connectionId: string,
+  repUserId: string,
+): Promise<void> {
+  await withMigrator(async (client) => {
+    await client.query('begin');
+    await client.query("select set_config('app.business_id', $1, true)", [sellerId]);
+    await client.query(
+      `update connections
+          set sales_rep_membership_id = (select id from memberships
+                                          where user_id = $2 and business_id = $3)
+        where id = $1`,
+      [connectionId, repUserId, sellerId],
+    );
+    await client.query('commit');
+  });
+}
+
+/** F5.7b E2E-08: açılış bakiyesi (borç) API ile; verilen sayfa toptancının yetkili üyesi. */
+export async function postOpeningDebit(
+  page: Page,
+  sellerId: string,
+  buyerId: string,
+  amount: string,
+): Promise<void> {
+  const headers = await apiHeaders(page, sellerId);
+  const response = await page.request.post('/api/v1/ledger/opening-balances', {
+    headers: { ...headers, 'Idempotency-Key': randomUUID() },
+    data: { buyerId, currency: 'AZN', side: 'debit', amount, note: 'E2E açılış', dueDate: null },
+  });
+  if (!response.ok()) throw new Error(`opening ${String(response.status())}`);
+}

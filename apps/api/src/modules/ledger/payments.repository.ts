@@ -21,6 +21,8 @@ export interface PaymentRow {
   readonly receivedAt: Date;
   readonly deliveryId: string | null;
   readonly enteredByUserId: string;
+  /** F5.7b (Mimar E2): girenin adı; yalnız satıcı bağlamında okunur (users RLS: aktif üye). */
+  readonly enteredByName: string | null;
   readonly reviewedByUserId: string | null;
   readonly reviewedAt: Date | null;
   readonly note: string | null;
@@ -51,6 +53,8 @@ export interface CourierCashRow {
   readonly deliveryId: string;
   readonly buyerId: string;
   readonly courierMembershipId: string;
+  /** F5.7b (Mimar E3): kargocunun adı (aynı kiracının üyelik + kullanıcı satırı; çıkarılmışsa boş). */
+  readonly courierName: string | null;
   readonly currencyCode: string;
   readonly amount: string;
   readonly status: CourierCashStatus;
@@ -76,6 +80,7 @@ interface PaymentSqlRow extends Record<string, unknown> {
   received_at: string | Date;
   delivery_id: string | null;
   entered_by_user_id: string;
+  entered_by_name: string | null;
   reviewed_by_user_id: string | null;
   reviewed_at: string | Date | null;
   note: string | null;
@@ -91,6 +96,7 @@ interface CourierCashSqlRow extends Record<string, unknown> {
   delivery_id: string;
   buyer_id: string;
   courier_membership_id: string;
+  courier_name?: string | null;
   currency_code: string;
   amount: string;
   status: CourierCashStatus;
@@ -115,6 +121,7 @@ function paymentRow(row: PaymentSqlRow): PaymentRow {
     receivedAt: date(row.received_at),
     deliveryId: row.delivery_id,
     enteredByUserId: row.entered_by_user_id,
+    enteredByName: row.entered_by_name,
     reviewedByUserId: row.reviewed_by_user_id,
     reviewedAt: dateOrNull(row.reviewed_at),
     note: row.note,
@@ -132,6 +139,7 @@ function courierCashRow(row: CourierCashSqlRow): CourierCashRow {
     deliveryId: row.delivery_id,
     buyerId: row.buyer_id,
     courierMembershipId: row.courier_membership_id,
+    courierName: row.courier_name ?? null,
     currencyCode: row.currency_code,
     amount: row.amount,
     status: row.status,
@@ -144,13 +152,16 @@ function courierCashRow(row: CourierCashSqlRow): CourierCashRow {
 const PAYMENT_SELECT = sql`select p.id, p.seller_id, p.buyer_id, p.currency_code, p.amount, p.method,
          p.status, p.received_at, p.delivery_id, p.entered_by_user_id, p.reviewed_by_user_id,
          p.reviewed_at, p.note, p.review_note, p.created_at,
+         (select u.full_name from users u where u.id = p.entered_by_user_id) as entered_by_name,
          (select e.id from ledger_entries e
            where e.payment_id = p.id and e.type = 'payment') as ledger_entry_id
     from payments p`;
 
 const CASH_SELECT = sql`select c.id, c.seller_id, c.payment_id, c.delivery_id, c.buyer_id,
          c.courier_membership_id, c.currency_code, c.amount, c.status, c.handed_over_at,
-         c.confirmed_by, c.created_at
+         c.confirmed_by, c.created_at,
+         (select u.full_name from memberships m join users u on u.id = m.user_id
+           where m.id = c.courier_membership_id) as courier_name
     from courier_cash c`;
 
 @Injectable()
@@ -266,7 +277,10 @@ export class PaymentsRepository {
 
   async insertCashTx(
     tx: Tx,
-    row: Omit<CourierCashRow, 'status' | 'handedOverAt' | 'confirmedBy' | 'createdAt'> & {
+    row: Omit<
+      CourierCashRow,
+      'status' | 'handedOverAt' | 'confirmedBy' | 'createdAt' | 'courierName'
+    > & {
       readonly now: Date;
     },
   ): Promise<void> {
@@ -302,7 +316,11 @@ export class PaymentsRepository {
        returning id, seller_id, payment_id, delivery_id, buyer_id, courier_membership_id,
                  currency_code, amount, status, handed_over_at, confirmed_by, created_at`,
     );
-    const row = result.rows[0];
+    if (result.rows[0] === undefined) throw new Error('courier_cash: güncellenen satır okunamadı');
+    const updated = await tx.execute<CourierCashSqlRow>(
+      sql`${CASH_SELECT} where c.id = ${id}::uuid`,
+    );
+    const row = updated.rows[0];
     if (row === undefined) throw new Error('courier_cash: güncellenen satır okunamadı');
     return courierCashRow(row);
   }

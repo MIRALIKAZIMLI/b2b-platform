@@ -10,6 +10,7 @@
 // 🔒 Konum, fotoğraf yolu ve iletişim bilgisi log'a, hata metnine ve dosya adına girmez (AC6):
 // bu modül hiç log yazmaz; kayıtta yalnız hata `code`'u tutulur. Telefon/adres kayda girmez.
 import {
+  type CashCollected,
   createIdempotencyKey,
   type DeliveryFailureReason,
   deliveredRequestBody,
@@ -60,6 +61,11 @@ export interface QueueRecord {
   readonly photoSizeBytes?: number;
   /** Yükleme tamamlandı (`complete` 200): yeniden yüklenmez. */
   readonly photoFileId?: string;
+  /**
+   * F5.7b kapıda nakit (US-051 AC2, R66): gövdeyle birlikte saklanır; yeniden denemede aynı tutar aynı
+   * `idempotencyKey` ile gider (tek ödeme). Kalıcı hatada silinir.
+   */
+  readonly cashCollected?: CashCollected;
   readonly attempts: number;
   readonly state: QueueState;
   /** Yalnız API hata kodu (ör. `INVALID_STATE_TRANSITION`). */
@@ -137,6 +143,7 @@ export interface EnqueueDelivered {
   readonly businessId: string;
   readonly location?: GeoPoint | undefined;
   readonly photo?: { readonly path: string; readonly sizeBytes: number } | undefined;
+  readonly cashCollected?: CashCollected | undefined;
 }
 
 export interface EnqueueFailed {
@@ -272,6 +279,7 @@ export class DeliveryQueue {
             ...(input.photo === undefined
               ? {}
               : { photoPath: input.photo.path, photoSizeBytes: input.photo.sizeBytes }),
+            ...(input.cashCollected === undefined ? {} : { cashCollected: input.cashCollected }),
           }
         : {
             ...base,
@@ -439,6 +447,7 @@ export function deliveredBodyOf(record: QueueRecord, photoFileId: string | undef
     deliveredAt: record.createdAt,
     location: record.location,
     photoFileId,
+    cashCollected: record.cashCollected,
   });
 }
 

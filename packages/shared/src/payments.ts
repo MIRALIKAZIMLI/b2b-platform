@@ -58,6 +58,12 @@ export const courierCashQuerySchema = z.strictObject({
 });
 export type CourierCashQuery = z.infer<typeof courierCashQuerySchema>;
 
+/** F5.7b `GET /courier-cash/mine` (kargocu kendi nakdi; kargocu süzgeci yok). */
+export const courierCashMineQuerySchema = courierCashQuerySchema.omit({
+  courierMembershipId: true,
+});
+export type CourierCashMineQuery = z.infer<typeof courierCashMineQuerySchema>;
+
 /** `/deliveries/{id}/delivered` gövdesindeki `cashCollected` (US-051 AC2; V12: yalnız nakit, > 0). */
 export const cashCollectedSchema = z.strictObject({
   amount: ledgerAmountSchema,
@@ -76,6 +82,8 @@ export interface PaymentView {
   readonly receivedAt: string;
   readonly deliveryId: string | null;
   readonly enteredByUserId: string | null;
+  /** F5.7b: girenin adı (yalnız toptancı bakışında; perakendeciye boş). */
+  readonly enteredByName: string | null;
   readonly reviewedByUserId: string | null;
   readonly reviewedAt: string | null;
   readonly note: string | null;
@@ -96,6 +104,8 @@ export interface CourierCashView {
   readonly deliveryId: string;
   readonly buyerId: string;
   readonly courierMembershipId: string;
+  /** F5.7b: kargocunun adı (üyelik sonradan kaldırılmışsa boş). */
+  readonly courierName: string | null;
   readonly currency: string;
   readonly amount: string;
   readonly status: CourierCashStatus;
