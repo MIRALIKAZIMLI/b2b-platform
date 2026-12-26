@@ -69,6 +69,8 @@ test('F1.13-AC5: izni olmayan menü öğesi görünmez (Satış Temsilcisi)', as
     'prices',
     'orders',
     'ledger',
+    // F5.7b: temsilci tahsilat girer; "Tahsilat gir" yalnız mobilde.
+    'payments',
     'reports',
   ]);
   await expect(menu(page, 'Menyu').getByText('Komanda')).toHaveCount(0);
