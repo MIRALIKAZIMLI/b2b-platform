@@ -45,6 +45,7 @@ function CustomerRow({
   canManage,
   canCancel,
   pricesHref,
+  ledgerHref,
   onEdit,
   onCancel,
 }: {
@@ -54,6 +55,7 @@ function CustomerRow({
   priceListName?: string | undefined;
   /** F3.7b: müşterinin özel fiyatları sayfası (`pricing.view`, yalnız toptancı tarafı). */
   pricesHref?: string | undefined;
+  ledgerHref?: string | undefined;
   canManage: boolean;
   canCancel: boolean;
   onEdit: (item: ConnectionItem) => void;
@@ -135,6 +137,16 @@ function CustomerRow({
             className="inline-flex items-center justify-center rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:border-slate-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:outline-none"
           >
             {t('row.prices')}
+          </Link>
+        )}
+        {ledgerHref !== undefined && (
+          // F5.6b: müşteri carisi (hareketi olmayan müşteride açılış bakiyesi buradan girilir).
+          <Link
+            href={ledgerHref}
+            data-testid="customer-ledger-link"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:border-slate-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:outline-none"
+          >
+            {t('row.ledger')}
           </Link>
         )}
         {active && pricesHref !== undefined && (
@@ -320,6 +332,11 @@ export function CustomersPage({ side = 'seller' }: { side?: Side }) {
                   pricesHref={
                     side === 'seller' && pricingAccess(codes).view
                       ? `/${locale}/seller/customers/${item.buyerId}/prices`
+                      : undefined
+                  }
+                  ledgerHref={
+                    side === 'seller' && codes.includes('ledger.view')
+                      ? `/${locale}/seller/ledger/${item.buyerId}`
                       : undefined
                   }
                   canManage={manage}

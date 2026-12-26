@@ -594,7 +594,7 @@ Onayımı bekle.
 - **Kabul:** US-050 AC2–AC4; `order_delivered` için kısmi unique; AC1 F5.3'te teslim akışıyla doğrulanır.
 - **Test:** Entegrasyon + izolasyon.
 - **Bölündü:** F5.6a API (kart [docs/tasks/F5.6a.md](../tasks/F5.6a.md); migration 0058; S5 = A açılış bakiyesi, S6 = A `ledger.adjust`, K1 = A, K2 = A) → F5.6b web cari → F5.6c mobil "Borcum".
-- **Durum:** ✅ F5.6a #128; F5.6b, F5.6c bekliyor.
+- **Durum:** ✅ F5.6a #128; 🔄 F5.6b PR açık (kart [docs/tasks/F5.6b.md](../tasks/F5.6b.md); web cari, API değişikliği yok); F5.6c bekliyor.
 
 ### F5.3 — Teslim onayı, itiraz, otomatik onay
 
@@ -611,7 +611,7 @@ Onayımı bekle.
 - **Dosyalar:** `/orders/{id}/resolve-dispute`, toptancı itiraz ekranı.
 - **Kabul:** US-048 AC4.
 - **Test:** Entegrasyon.
-- **Durum:** 🔄 PR açık (kart [docs/tasks/F5.4.md](../tasks/F5.4.md); migration 0060; Mimar E4/E5/E7; K1 = A not iki kararda zorunlu).
+- **Durum:** ✅ #131 (kart [docs/tasks/F5.4.md](../tasks/F5.4.md); migration 0060; Mimar E4/E5/E7; K1 = A not iki kararda zorunlu).
 
 ### F5.5 — Manuel dış kargo
 
