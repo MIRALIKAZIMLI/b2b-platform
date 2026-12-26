@@ -8,10 +8,15 @@
 //   (`other`'da zorunlu, ≤500, sayaçlı).
 // - Her dokunuş önce cihaza yazılır, sonra gönderilir. Sonuç kartı: gönderildi / internet yok, telefonda
 //   bekliyor / gönderilemedi (neden). Düğmeler istek sürerken kilitli; çift dokunuşta tek kayıt.
+// - F5.7b (US-051 AC2): "Kapıda nakit aldım" anahtarı (yalnız `ledger.payment.create` ile) açılınca
+//   tutar alanı; para birimi siparişinki ve kilitli (M1). Nakit kuyruğa gövdeyle ve aynı anahtarla
+//   yazılır (R66). Sunucu nakdi reddederse (`422`) sonuç kartında nakit uyarısı. Dış kargo yolu mobilde
+//   yok (kargocu yalnız kendi teslimatlarını görür; C2).
 // 🔒 Konum, fotoğraf yolu ve iletişim bilgisi log'a ve hata metnine girmez.
 import {
   canMarkDelivery,
   canSubmitDelivered,
+  checkCashCollected,
   type CourierDeliveryView,
   courierAmountText,
   createIdempotencyKey,
@@ -19,6 +24,7 @@ import {
   DELIVERY_FAILURE_REASONS,
   type DeliveryFailureReason,
   type FailureFormError,
+  type PaymentFormError,
   validateFailureForm,
 } from '@b2b/shared';
 import { useRouter } from 'expo-router';
@@ -32,6 +38,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -49,7 +56,7 @@ import { adoptPhoto, discardPhoto } from './queue-storage';
 type Result =
   | { readonly kind: 'sent'; readonly action: 'delivered' | 'failed' }
   | { readonly kind: 'queued' }
-  | { readonly kind: 'rejected'; readonly code: string };
+  | { readonly kind: 'rejected'; readonly code: string; readonly cash?: boolean };
 
 type LocationState = { readonly kind: 'reading' } | ({ readonly kind: 'done' } & LocationFix);
 
@@ -69,7 +76,11 @@ function resultOf(
   }
   const now = remaining.find((r) => r.id === record.id);
   if (now !== undefined && now.state !== 'pending') {
-    return { kind: 'rejected', code: now.errorCode ?? 'DELIVERY_TIMESTAMP_TOO_OLD' };
+    return {
+      kind: 'rejected',
+      code: now.errorCode ?? 'DELIVERY_TIMESTAMP_TOO_OLD',
+      cash: record.cashCollected !== undefined,
+    };
   }
   return { kind: 'queued' };
 }
@@ -101,6 +112,9 @@ export function DeliveryActionScreen({
   const [reason, setReason] = useState<DeliveryFailureReason | undefined>();
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState<FailureFormError | undefined>();
+  const [cashOn, setCashOn] = useState(false);
+  const [cashText, setCashText] = useState('');
+  const [cashError, setCashError] = useState<PaymentFormError | undefined>();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | undefined>();
   const photoRef = useRef<string | undefined>(undefined);
@@ -131,6 +145,8 @@ export function DeliveryActionScreen({
   );
   const requirePhoto = item?.requireDeliveryPhoto === true;
   const allowed = item !== undefined && canMarkDelivery(item, permissions);
+  // Kapıda tahsilat izni (kargocu şablonunda `ledger.payment.create` assigned; F5.7a-AC10).
+  const canCollectCash = permissions.some((p) => p.code === 'ledger.payment.create');
 
   const replacePhoto = (uri: string | undefined) => {
     if (photo !== undefined && photo !== uri) discardPhoto(photo);
@@ -147,6 +163,12 @@ export function DeliveryActionScreen({
     if (item === undefined || businessId === undefined) return;
     if (submitting.current) return;
     if (busy || !canSubmitDelivered({ requirePhoto, hasPhoto: photo !== undefined, busy })) return;
+    const cash = checkCashCollected(canCollectCash && cashOn, cashText, item.currency);
+    if (!cash.ok) {
+      setCashError(cash.error);
+      return;
+    }
+    setCashError(undefined);
     submitting.current = true;
     setBusy(true);
     let adopted: { readonly path: string; readonly sizeBytes: number } | undefined;
@@ -162,6 +184,7 @@ export function DeliveryActionScreen({
         businessId,
         location: fix.point,
         photo: adopted,
+        cashCollected: cash.cash,
       });
       adopted = undefined;
       await finish(record);
@@ -235,7 +258,9 @@ export function DeliveryActionScreen({
         ? undefined
         : result.kind === 'queued'
           ? t('deliveries.action.queued_body')
-          : t(`errors.${result.code}`);
+          : result.cash === true && result.code === 'VALIDATION_FAILED'
+            ? t('deliveries.cash.rejected')
+            : t(`errors.${result.code}`);
     body = (
       <View
         style={[styles.result, result.kind === 'rejected' && styles.resultError]}
@@ -357,6 +382,52 @@ export function DeliveryActionScreen({
             )}
           </View>
         </View>
+
+        {canCollectCash && (
+          <View style={styles.card} testID="delivery-cash">
+            <View style={styles.row}>
+              <Text style={[styles.rowText, styles.cashLabel]}>{t('deliveries.cash.toggle')}</Text>
+              <Switch
+                value={cashOn}
+                disabled={busy}
+                onValueChange={(value) => {
+                  setCashOn(value);
+                  setCashError(undefined);
+                }}
+                accessibilityLabel={t('deliveries.cash.toggle')}
+                testID="delivery-cash-toggle"
+              />
+            </View>
+            {cashOn && (
+              <>
+                <Text style={styles.label}>{t('deliveries.cash.amount_label')}</Text>
+                <View style={styles.row}>
+                  <TextInput
+                    style={[styles.cashInput, cashError !== undefined && styles.inputError]}
+                    value={cashText}
+                    onChangeText={(text) => {
+                      setCashText(text);
+                      setCashError(undefined);
+                    }}
+                    keyboardType="decimal-pad"
+                    editable={!busy}
+                    placeholder="0.00"
+                    accessibilityLabel={t('deliveries.cash.amount_label')}
+                    testID="delivery-cash-amount"
+                  />
+                  <Text style={styles.currency}>{item.currency}</Text>
+                </View>
+                {cashError !== undefined ? (
+                  <Text style={styles.error} accessibilityLiveRegion="polite">
+                    {t(`payments.form.error.${cashError}`)}
+                  </Text>
+                ) : (
+                  <Text style={ui.meta}>{t('deliveries.cash.hint')}</Text>
+                )}
+              </>
+            )}
+          </View>
+        )}
 
         {requirePhoto && photo === undefined && (
           <Text style={ui.meta}>{t('deliveries.action.photo_required_hint')}</Text>
@@ -569,5 +640,19 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   inputError: { borderColor: colors.danger },
+  cashLabel: { fontWeight: '600' },
+  cashInput: {
+    flex: 1,
+    minHeight: 48,
+    paddingHorizontal: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    fontSize: 18,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  currency: { fontSize: 16, fontWeight: '700', color: colors.textMuted },
+  error: { fontSize: 13, color: colors.danger },
   counter: { alignSelf: 'flex-end', fontSize: 12, color: colors.textMuted },
 });

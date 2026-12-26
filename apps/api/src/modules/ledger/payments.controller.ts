@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   type CourierCashListView,
+  courierCashMineQuerySchema,
   courierCashQuerySchema,
   type CourierCashView,
   paymentCreateSchema,
@@ -93,6 +94,16 @@ export class CourierCashController {
     @Query() query: unknown,
   ): Promise<CourierCashListView> {
     return await this.payments.courierCash(tenant, courierCashQuerySchema.parse(query));
+  }
+
+  /** F5.7b (#134 E8): kargocunun kendi nakdi ("Üzerimdeki nakit"); yalnız kendi üyeliği. */
+  @Get('mine')
+  @RequirePermission('delivery.update_own')
+  async mine(
+    @CurrentTenant() tenant: TenantContext,
+    @Query() query: unknown,
+  ): Promise<CourierCashListView> {
+    return await this.payments.courierCashMine(tenant, courierCashMineQuerySchema.parse(query));
   }
 
   /** US-051 AC3: nakit teslim alındı (`held → handed_over`, bir kez). */

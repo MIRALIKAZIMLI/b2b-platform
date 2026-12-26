@@ -46,6 +46,7 @@ export function mobileMenu(me: Pick<Me, 'activeBusiness'>, area: MobileArea): Me
  * F3.11d: depo stoğu (Müfettiş #91: menüdeki "Stok" mobilde rotasızdı). F3.12c: ürünler. F4.1c: sepet.
  * F4.6c: siparişler (iki alanda aynı adres; taraf seçili işletmeden). F5.1c: kargocu "Bugün".
  * F5.6c: perakendeci "Borcum" (toptancı carisi mobilde yok; `seller:ledger` bağlantısız kalır).
+ * F5.7b: kargocu "Üzerimdeki nakit", temsilci "Tahsilat gir".
  */
 type MobileRoute =
   | '/business-profile'
@@ -59,7 +60,9 @@ type MobileRoute =
   | '/cart'
   | '/orders'
   | '/deliveries'
-  | '/ledger';
+  | '/ledger'
+  | '/my-cash'
+  | '/collect-payment';
 
 const MOBILE_ROUTES: Readonly<Record<string, MobileRoute>> = {
   'buyer:profile': '/business-profile',
@@ -86,6 +89,9 @@ const MOBILE_ROUTES: Readonly<Record<string, MobileRoute>> = {
   'seller:my_deliveries': '/deliveries',
   // F5.6c: perakendeci "Borcum" (US-050 AC3); detay `/ledger/[counterpartyId]`.
   'buyer:my_debt': '/ledger',
+  // F5.7b: kargocu "Üzerimdeki nakit" ve temsilci "Tahsilat gir" (US-051 AC2, AC4).
+  'seller:my_cash': '/my-cash',
+  'seller:collect_payment': '/collect-payment',
 };
 
 /** Menü `path`'i → mobil adres (push dokunuşu için; `MOBILE_ROUTES` ile aynı ekranlar). */

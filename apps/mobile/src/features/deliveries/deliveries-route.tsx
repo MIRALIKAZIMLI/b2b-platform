@@ -13,7 +13,7 @@ type Shell = ReturnType<typeof useShell>;
 type ReadyShell = Shell & { readonly me: NonNullable<Shell['me']> };
 
 /** Oturum + toptancı alanı hazırsa içerik, değilse yükleniyor / açılışa dönüş. */
-function SellerGate({ render }: { readonly render: (shell: ReadyShell) => ReactElement }) {
+export function SellerGate({ render }: { readonly render: (shell: ReadyShell) => ReactElement }) {
   const shell = useShell();
   if (shell.sessionLoading || (shell.hasSession && shell.me === undefined)) {
     return (

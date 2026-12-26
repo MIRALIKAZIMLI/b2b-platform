@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { browseCurrency } from './browse-view';
 import { formatMoney } from './format';
 import type { OrderStatus } from './orders';
-import { cashCollectedSchema } from './payments';
+import { type CashCollected, cashCollectedSchema } from './payments';
 
 export const DELIVERY_STATUSES = [
   'assigned',
@@ -371,12 +371,13 @@ export interface GeoPoint {
   readonly lng: number;
 }
 
-/** İstemcinin gönderdiği "Teslim ettim" gövdesi (`cashCollected` F5.7b'ye kadar yok). */
+/** İstemcinin gönderdiği "Teslim ettim" gövdesi (F5.7b: kapıda nakit `cashCollected`, US-051 AC2). */
 export interface DeliveredRequestBody {
   readonly deliveredAt: string;
   readonly lat?: number;
   readonly lng?: number;
   readonly photoFileId?: string;
+  readonly cashCollected?: CashCollected;
 }
 
 /** İstemcinin gönderdiği "Teslim edilemedi" gövdesi. */
@@ -392,11 +393,13 @@ export function deliveredRequestBody(input: {
   readonly deliveredAt: string;
   readonly location?: GeoPoint | undefined;
   readonly photoFileId?: string | undefined;
+  readonly cashCollected?: CashCollected | undefined;
 }): DeliveredRequestBody {
   return {
     deliveredAt: input.deliveredAt,
     ...(input.location === undefined ? {} : { lat: input.location.lat, lng: input.location.lng }),
     ...(input.photoFileId === undefined ? {} : { photoFileId: input.photoFileId }),
+    ...(input.cashCollected === undefined ? {} : { cashCollected: input.cashCollected }),
   };
 }
 

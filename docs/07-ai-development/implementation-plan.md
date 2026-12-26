@@ -627,8 +627,8 @@ Onayımı bekle.
 - **Dosyalar:** `payments`, `courier_cash`, `/api/v1/payments*`, `/api/v1/courier-cash*`, tahsilat ekranları (muhasebe web, kargocu ve temsilci mobil).
 - **Kabul:** US-051 AC1–AC4.
 - **Test:** Entegrasyon + E2E-08.
-- **Bölündü:** F5.7a API (kart [docs/tasks/F5.7a.md](../tasks/F5.7a.md); migration 0061; S3 = A, K1 = A `payment_posted`; Mimar M1–M3) → F5.7b ekranlar + E2E-08 kısmi.
-- **Durum:** 🔄 F5.7a PR açık.
+- **Bölündü:** F5.7a API (kart [docs/tasks/F5.7a.md](../tasks/F5.7a.md); migration 0061; S3 = A, K1 = A `payment_posted`; Mimar M1–M3) → F5.7b ekranlar + E2E-08 kısmi (kart [docs/tasks/F5.7b.md](../tasks/F5.7b.md); ek uç `GET /courier-cash/mine`, `Payment.enteredByName`, `CourierCash.courierName`).
+- **Durum:** ✅ F5.7a #134 · 🔄 F5.7b PR açık.
 
 ### F5.8 — Ekstre PDF
 

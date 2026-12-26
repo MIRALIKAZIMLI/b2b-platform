@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-26 (F5.7a tahsilat).
+Son güncelleme: 2026-12-26 (F5.7b tahsilat ekranları).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -53,7 +53,8 @@ Son güncelleme: 2026-12-26 (F5.7a tahsilat).
 | F5.6a | #128 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances`, `/ledger/entries`; açılış + düzeltme (`ledger.adjust`) |
 | F5.6b | #132 | web cari `/seller/ledger` (+ açılış/düzeltme), `/buyer/ledger`; `ledger-view.ts` |
 | F5.6c | #133 | mobil "Borcum" `/ledger`, `/ledger/[id]` (salt okunur) |
-| F5.7a | 🔄 | tahsilat (0061): `/payments` (+ `/review`), kapıda nakit `/delivered` `cashCollected`, `/courier-cash` (+ `/hand-over`) |
+| F5.7a | #134 | tahsilat (0061): `/payments` (+ `/review`), kapıda nakit `/delivered` `cashCollected`, `/courier-cash` (+ `/hand-over`) |
+| F5.7b | 🔄 | web `/seller/payments`, `/seller/courier-cash`, cari "Tahsilat gir"; mobil kapıda nakit, `/my-cash`, `/collect-payment`; `GET /courier-cash/mine`; E2E-08 kısmi |
 
 Son migration `0061`. **F1–F4 tamam**, F5 sürüyor ([spesifikasyon](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı).
 

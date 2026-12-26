@@ -6377,6 +6377,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courier-cash/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Üzerimdeki nakit (kargocu; US-051 AC2, F5.7b)
+         * @description F5.7b (#134 E8). İzin `delivery.update_own` (`assigned`). Yalnız çağıranın kargocu üyeliğinin
+         *     (`courierMembershipId` = çağıran) kayıtları; kargocu süzgeci istemciden alınmaz. Süzgeç `status`
+         *     (varsayılan `held`). `totals` süzgece uyan tüm satırların para birimi başına toplamı. Sıra ve imleç
+         *     `/courier-cash` ile aynı. Salt-okunur.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "held" | "handed_over";
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Liste */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CourierCashList"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courier-cash/{id}/hand-over": {
         parameters: {
             query?: never;
@@ -10864,6 +10914,8 @@ export interface components {
             deliveryId: string | null;
             /** Format: uuid */
             enteredByUserId: string | null;
+            /** @description F5.7b (Mimar E2) girenin adı; yalnız toptancı bakışında, perakendeciye her zaman null. */
+            enteredByName: string | null;
             /** Format: uuid */
             reviewedByUserId: string | null;
             /** Format: date-time */
@@ -10891,6 +10943,8 @@ export interface components {
             buyerId: string;
             /** Format: uuid */
             courierMembershipId: string;
+            /** @description F5.7b (Mimar E3) kargocunun adı; üyelik kaldırılmışsa null. */
+            courierName: string | null;
             currency: components["schemas"]["CurrencyCode"];
             amount: components["schemas"]["Decimal"];
             /** @enum {string} */

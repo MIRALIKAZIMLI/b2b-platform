@@ -7,6 +7,7 @@
 // - Tablo: tarih, tür, belge (sipariş varsa `orderId` ile detaya; numara API'de yok), borç, alacak,
 //   yürüyen bakiye, gerekçe. Dar ekranda yatay kaydırma.
 // - `ledger.adjust` varsa "Açılış bakiyesi" ve "Düzeltme" düğmeleri (iki adımlı pencere).
+// - F5.7b: `ledger.payment.create` varsa "Tahsilat gir" (temsilcide "muhasebe onayına gider").
 import {
   canAdjustLedger,
   canViewLedger,
@@ -17,6 +18,7 @@ import {
   ledgerDefaultRange,
   type LedgerFormKind,
   ledgerSign,
+  paymentCreateScope,
 } from '@b2b/shared';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -24,6 +26,7 @@ import { useState } from 'react';
 import { ApiError } from '../admin-sellers/api';
 import { DEFAULT_TIMEZONE } from '../admin-sellers/form';
 import { LoadFailed } from '../seller-settings/status';
+import { PaymentDialog } from '../payments/payment-dialog';
 import { useShell } from '../shell/use-shell';
 import { Badge, Button, Card, Field, PageHeader, TextInput } from '../ui/primitives';
 import { type LedgerEntryRow, useCounterpartyBalance, useLedgerEntries } from './api';
@@ -43,6 +46,8 @@ export function LedgerEntriesPage({
   const permissions = shell.me?.activeBusiness?.permissions ?? [];
   const allowed = canViewLedger(permissions);
   const canAdjust = canAdjustLedger(permissions, side);
+  const paymentScope = side === 'seller' ? paymentCreateScope(permissions) : null;
+  const [paying, setPaying] = useState(false);
   const businessId = allowed ? shell.activeBusinessId : undefined;
   const zone = shell.me?.activeBusiness?.timezone ?? DEFAULT_TIMEZONE;
   const chain = { user: shell.me?.timezone ?? null, business: zone, country: DEFAULT_TIMEZONE };
@@ -85,25 +90,40 @@ export function LedgerEntriesPage({
         title={name ?? t(`detail.title_unknown_${side}`)}
         description={t(`detail.description_${side}`)}
         action={
-          canAdjust && !notFound ? (
+          (canAdjust || paymentScope !== null) && !notFound ? (
             <div className="flex flex-wrap gap-3">
-              <Button
-                variant="secondary"
-                data-testid="ledger-open-opening"
-                onClick={() => {
-                  setDialog('opening');
-                }}
-              >
-                {t('detail.add_opening')}
-              </Button>
-              <Button
-                data-testid="ledger-open-adjustment"
-                onClick={() => {
-                  setDialog('adjustment');
-                }}
-              >
-                {t('detail.add_adjustment')}
-              </Button>
+              {paymentScope !== null && (
+                <Button
+                  variant={canAdjust ? 'secondary' : 'primary'}
+                  data-testid="ledger-open-payment"
+                  onClick={() => {
+                    setPaying(true);
+                  }}
+                >
+                  {t('detail.add_payment')}
+                </Button>
+              )}
+              {canAdjust && (
+                <>
+                  <Button
+                    variant="secondary"
+                    data-testid="ledger-open-opening"
+                    onClick={() => {
+                      setDialog('opening');
+                    }}
+                  >
+                    {t('detail.add_opening')}
+                  </Button>
+                  <Button
+                    data-testid="ledger-open-adjustment"
+                    onClick={() => {
+                      setDialog('adjustment');
+                    }}
+                  >
+                    {t('detail.add_adjustment')}
+                  </Button>
+                </>
+              )}
             </div>
           ) : undefined
         }
@@ -288,6 +308,21 @@ export function LedgerEntriesPage({
             </div>
           )}
         </div>
+      )}
+
+      {paying && paymentScope !== null && (
+        <PaymentDialog
+          businessId={businessId}
+          buyerId={counterpartyId}
+          buyerName={name}
+          scope={paymentScope}
+          currencies={currencies.includes('AZN') ? currencies : ['AZN', ...currencies]}
+          initialCurrency={currency}
+          timeZone={zone}
+          onClose={() => {
+            setPaying(false);
+          }}
+        />
       )}
 
       {dialog !== null && (

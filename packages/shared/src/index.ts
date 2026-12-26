@@ -24,6 +24,7 @@ export * from './ledger-view';
 export * from './localized-text';
 export * from './menu';
 export * from './payments';
+export * from './payment-view';
 export * from './permissions';
 export * from './platform-roles';
 export * from './pricing';
