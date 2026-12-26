@@ -32,6 +32,7 @@ import { OutboxWriter } from '../../core/outbox';
 import type { TenantContext } from '../../core/tenant-context';
 import { SellerSetupRepository } from '../businesses';
 import { FilesService } from '../files';
+import { PaymentsService } from '../ledger';
 import {
   type DecisionOrderRow,
   type DeliveryOrderInfo,
@@ -65,6 +66,7 @@ export class DeliveryService {
     @Inject(SettingsService) private readonly settings: SettingsService,
     @Inject(SellerSetupRepository) private readonly sellerSetup: SellerSetupRepository,
     @Inject(FilesService) private readonly files: Pick<FilesService, 'readyFile'>,
+    @Inject(PaymentsService) private readonly payments: Pick<PaymentsService, 'postDoorCashTx'>,
   ) {}
 
   /**
@@ -288,8 +290,8 @@ export class DeliveryService {
 
   /**
    * `POST /deliveries/{id}/delivered` (US-047 AC1–AC3; SF-06; V5–V8). Yalnız kendi `in_transit`
-   * teslimatı (başkasınınki `404`, başka durum `409`). Sıra: `cashCollected` (F5.7a'ya kadar `422`,
-   * hiçbir şey yazılmaz) → kilitler → geçiş → zaman → fotoğraf → konum → kanıt → teslimat
+   * teslimatı (başkasınınki `404`, başka durum `409`). Sıra: `cashCollected` izni → zaman →
+   * fotoğraf → kilitler → geçiş → kapıda tahsilat (F5.7a) → konum → kanıt → teslimat
    * `delivered_pending` → sipariş `delivered_pending_confirmation` + geçmiş + bildirim. Aynı
    * `Idempotency-Key` aynı yanıtı döner (interceptor); farklı anahtarla ikinci çağrı `409`.
    */
@@ -298,7 +300,10 @@ export class DeliveryService {
     deliveryId: string,
     body: DeliveryDelivered,
   ): Promise<DeliveryView> {
-    if (body.cashCollected !== undefined) throw new DomainError('CASH_COLLECTION_NOT_AVAILABLE');
+    // F5.7a (E2): kapıda tahsilat tahsilat izni ister (kargocu rolünde `assigned`); biçim şemada.
+    if (body.cashCollected !== undefined && !tenant.permissions.has('ledger.payment.create')) {
+      throw new DomainError('PERMISSION_DENIED');
+    }
     const now = this.clock.now();
     // Ayarlar ve dosya denetimi kendi bağlantısıyla okunur: işlem açılmadan önce (iç içe işlem yok).
     const deliveredAt = await this.reportedAt(tenant, body.deliveredAt, now);
@@ -312,6 +317,18 @@ export class DeliveryService {
       const { order, delivery } = await this.lockOwnTx(tx, tenant, deliveryId);
       DeliveryStateMachine.assertTransition(delivery.status, 'delivered_pending', 'courier');
       OrderStateMachine.assertTransition(order.status, 'delivered_pending_confirmation', 'seller');
+      // F5.7a kapıda tahsilat (US-051 AC2; S3 = A; M1): kanıttan önce, teslimat hâlâ `in_transit`;
+      // ödeme + cari alacağı + kargocu nakdi aynı işlemde (hata her şeyi geri alır).
+      if (body.cashCollected !== undefined) {
+        await this.payments.postDoorCashTx(tx, tenant, {
+          deliveryId,
+          sellerId: order.sellerId,
+          buyerId: order.buyerId,
+          orderCurrency: order.currencyCode,
+          receivedAt: deliveredAt,
+          cash: body.cashCollected,
+        });
+      }
       const fileId = await this.photoTx(tx, tenant, body.photoFileId);
 
       const info = (await this.orderViews.deliveryOrdersTx(tx, tenant.businessId, [order.id])).get(

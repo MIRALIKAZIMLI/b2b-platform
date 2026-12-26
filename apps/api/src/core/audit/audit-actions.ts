@@ -107,6 +107,11 @@ export const AUDIT_ACTIONS = [
   // perakendeci (gerekçe serbest metin: audit'e girmez, kayıtta değişmez saklı).
   'ledger.opening_balance_posted',
   'ledger.adjustment_posted',
+  // F5.7a (US-051): tahsilat girişi (after çift, durum, yöntem, tutar, para birimi, teslimat), karar
+  // (onay/red) ve kargocu nakdinin teslim alınması. Not ve inceleme notu audit'e girmez.
+  'payment.created',
+  'payment.reviewed',
+  'courier_cash.handed_over',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -172,6 +177,9 @@ export const AUDIT_TARGET_TYPES = [
   'delivery',
   // F5.6a: hedef kimliği ledger_entries.id (işletme = toptancı).
   'ledger_entry',
+  // F5.7a: hedef kimliği payments.id / courier_cash.id (işletme = toptancı).
+  'payment',
+  'courier_cash',
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

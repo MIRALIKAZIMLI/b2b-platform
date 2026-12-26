@@ -5768,10 +5768,18 @@ export interface paths {
          * Teslim ettim (US-047)
          * @description F5.2a (SF-06; R60, R61; Mimar V5–V8). İzin `delivery.update_own` (`assigned`); yalnız kendi
          *     teslimatı (başkasınınki `404`), teslimat `in_transit` değilse `409 INVALID_STATE_TRANSITION`.
-         *     `Idempotency-Key` zorunlu (aynı anahtar aynı yanıtı döner; tek kanıt). Sıra: `cashCollected`
-         *     varsa `422 CASH_COLLECTION_NOT_AVAILABLE` (F5.7a'ya kadar; hiçbir şey yazılmaz) → zaman →
-         *     fotoğraf → konum → kanıt → teslimat `delivered_pending` → sipariş
-         *     `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları).
+         *     `Idempotency-Key` zorunlu (aynı anahtar aynı yanıtı döner; tek kanıt, tek ödeme; R66). Sıra:
+         *     `cashCollected` biçimi ve izni → zaman → fotoğraf → kilit + geçiş → **kapıda tahsilat** → konum →
+         *     kanıt → teslimat `delivered_pending` → sipariş `delivered_pending_confirmation` →
+         *     `order_delivered_pending` bildirimi (şube onaylayıcıları).
+         *     **Kapıda tahsilat (F5.7a; US-051 AC2; S3 = A; V12; Mimar M1, E2):** yalnız nakit; tutar > 0, en
+         *     çok 2 ondalık (sipariş toplamından farklı olabilir: eski borç ödemesi); para birimi siparişinki
+         *     (aksi `422 VALIDATION_FAILED`, `reason = CASH_CURRENCY_MISMATCH`); kargocuda
+         *     `ledger.payment.create` yoksa `403`. Aynı işlemde ödeme (`cash`, `posted`, `deliveryId`,
+         *     `receivedAt` = teslim anı) + cari alacağı + kargocu nakdi (`held`) yazılır; herhangi bir hata
+         *     işlemi geri alır (kanıt dahil hiçbir şey yazılmaz). Teslimat başına bir kapıda tahsilat. Teslim
+         *     sonra itiraz ya da kesinleşme beklese de alacak kalır. Perakendecinin adminlerine
+         *     `payment_posted` (K1 = A). Dış kargo (`manual_carrier`) yolu nakit almaz.
          *     **Zaman:** `deliveredAt` yoksa sunucu zamanı; `delivery.offline_max_age_hours`'tan (24) eski
          *     `422 DELIVERY_TIMESTAMP_TOO_OLD`, `delivery.client_clock_skew_minutes`'tan (5) ileri `422
          *     DELIVERY_TIMESTAMP_IN_FUTURE`. `autoConfirmAt = sunucu kayıt anı + delivery.auto_confirm_hours`
@@ -5807,10 +5815,10 @@ export interface paths {
                          * @description Çevrimdışı gönderimde istemci zamanı
                          */
                         deliveredAt?: string;
-                        /** @description F5.7a'ya kadar `422 CASH_COLLECTION_NOT_AVAILABLE` */
+                        /** @description F5.7a kapıda nakit tahsilatı (yalnız kendi kargocu) */
                         cashCollected?: {
-                            amount?: components["schemas"]["Decimal"];
-                            currency?: components["schemas"]["CurrencyCode"];
+                            amount: components["schemas"]["Decimal"];
+                            currency: components["schemas"]["CurrencyCode"];
                         };
                     };
                 };
@@ -5918,6 +5926,8 @@ export interface paths {
          *     fotoğraf yok, `locationMismatch` false. Sıra: kanıt (`seller_delivered`) → teslimat `delivered_pending` → sipariş
          *     `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları). İsteğe bağlı
          *     `Idempotency-Key`: aynı anahtar aynı yanıtı döner; anahtarsız ikinci çağrı 409.
+         *     F5.7a (Mimar C2): bu yol nakit almaz; gövdede `cashCollected` gelirse `422 VALIDATION_FAILED` (`reason =
+         *     CASH_COLLECTION_OWN_COURIER_ONLY`; hiçbir şey yazılmaz). Kapıda tahsilat yalnız kendi kargocunun `/delivered` yolunda.
          */
         post: {
             parameters: {
@@ -5945,6 +5955,7 @@ export interface paths {
                 403: components["responses"]["Error"];
                 404: components["responses"]["Error"];
                 409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -6171,42 +6182,84 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Tahsilatlar (F5.7a; muhasebe onay kuyruğu, temsilci girişleri, perakendeci ödemeleri)
+         * @description İzin `ledger.view`. Satıcı `all` tümü; `assigned` (temsilci) yalnız çiftin son bağlantısında temsilcisi
+         *     olduğu perakendecilerin tahsilatları; alıcı yalnız `posted` ödemelerini görür (Mimar E3; onay bekleyen ve
+         *     reddedilen satıcının iç kaydıdır). Sıra `receivedAt` azalan, `id` azalan; imleç son satırın kimliği.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending_review" | "posted" | "rejected";
+                    counterpartyId?: string;
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Liste */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentList"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
         put?: never;
-        /** Tahsilat gir (US-051) — yalnızca seller */
+        /**
+         * Tahsilat gir (US-051 AC1, AC4) — yalnız seller
+         * @description F5.7a (state-machines §7; R64, R67, R68; Mimar M2, M3, E1, E4). İzin `ledger.payment.create`. Kapsam `all`
+         *     (muhasebe, işletme admini) → `posted`; aynı işlemde cariye alacak (`payment`) yazılır, bakiye düşer ve
+         *     perakendecinin adminlerine `payment_posted` bildirimi gider (K1 = A). Kapsam `assigned` → yalnız çiftin
+         *     **son** bağlantısında temsilcisi olan üye için `pending_review` (cari değişmez; `ledger.payment.review`
+         *     yetkililerine `payment_pending_review`); temsilcisi olmadığı perakendeci `404` (kargocu bu uçtan giremez,
+         *     kapıda tahsilat yalnız `/deliveries/{id}/delivered`). Çiftin bağlantı kaydı yoksa (iptal edilmiş olabilir,
+         *     R68) `404 LEDGER_PAIR_NOT_FOUND`. `receivedAt` sunucu saatinden `delivery.client_clock_skew_minutes`'tan
+         *     (5) ileri olamaz (`422 VALIDATION_FAILED`, `reason = RECEIVED_AT_IN_FUTURE`). Tutar > 0, en çok 2 ondalık
+         *     ve 999999999999.99. `Idempotency-Key` zorunlu (aynı anahtar aynı yanıt, tek ödeme). Perakendeci tahsilat
+         *     giremez (M3). 🔒 Not log, audit ve bildirime girmez.
+         */
         post: {
             parameters: {
                 query?: never;
                 header: {
                     "X-Business-Id": components["parameters"]["BusinessId"];
-                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                    "Idempotency-Key": string;
                 };
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        buyerId: string;
-                        amount: components["schemas"]["Decimal"];
-                        currency: components["schemas"]["CurrencyCode"];
-                        /** @enum {string} */
-                        method: "cash" | "bank_transfer" | "card";
-                        /** Format: date-time */
-                        receivedAt: string;
-                        note?: string;
-                    };
+                    "application/json": components["schemas"]["PaymentInput"];
                 };
             };
             responses: {
-                /** @description Kaydedildi (posted veya pending_review) */
+                /** @description Kaydedildi (`posted` veya `pending_review`) */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Payment"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -6224,7 +6277,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Temsilci tahsilatını onayla / reddet (US-051 AC4) */
+        /**
+         * Temsilci tahsilatını onayla / reddet (US-051 AC4)
+         * @description F5.7a (V14; Mimar M2). İzin `ledger.payment.review` (`all`). Ödeme kilitlenir (`FOR UPDATE`); `pending_review`
+         *     değilse `409 INVALID_STATE_TRANSITION` (eşzamanlı ikinci karar dahil). Tahsilatı giren kişi kendi kaydına
+         *     karar veremez (`403 FORBIDDEN`). `post` → `posted`, aynı işlemde cariye alacak + `payment_posted` (K1 = A);
+         *     `reject` → `rejected`, cariye hiçbir şey yazılmaz, girene `payment_rejected`. `note` isteğe bağlı (yalnız
+         *     kayıtta; log, audit ve bildirime girmez).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -6236,22 +6296,29 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
                         /** @enum {string} */
                         decision: "post" | "reject";
+                        note?: string;
                     };
                 };
             };
             responses: {
-                /** @description Güncellendi */
+                /** @description Karar verildi */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Payment"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -6267,10 +6334,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Kargocularda bekleyen nakit (US-051 AC2) */
+        /**
+         * Kargocularda bekleyen nakit (US-051 AC2)
+         * @description F5.7a. İzin `ledger.courier_cash.manage` (`all`). Süzgeç `status` (varsayılan `held`) ve
+         *     `courierMembershipId`. `totals`: süzgece uyan **tüm** satırların para birimi başına toplamı (sayfadan
+         *     bağımsız). Sıra `createdAt` azalan, `id` azalan; imleç son satırın kimliği.
+         */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    status?: "held" | "handed_over";
+                    courierMembershipId?: string;
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
                 header: {
                     "X-Business-Id": components["parameters"]["BusinessId"];
                 };
@@ -6284,8 +6361,12 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CourierCashList"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -6305,7 +6386,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Nakit teslim alındı (US-051 AC3) */
+        /**
+         * Nakit teslim alındı (US-051 AC3)
+         * @description F5.7a. İzin `ledger.courier_cash.manage` (`all`). Satır kilitlenir (`FOR UPDATE`); `held` değilse `409
+         *     INVALID_STATE_TRANSITION` (ikinci teslim alma dahil). `handedOverAt` sunucu saati, `confirmedBy` çağıran.
+         *     Cari değişmez (alacak kapıda tahsilatta yazıldı; S3 = A). Kendi nakdini teslim almak serbest (Mimar E9).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -6324,8 +6410,13 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CourierCash"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -10735,6 +10826,87 @@ export interface components {
             /** @description > 0, en çok 999999999999.99 */
             amount: string;
             note: string;
+        };
+        /** @enum {string} */
+        PaymentMethod: "cash" | "bank_transfer" | "card";
+        /** @enum {string} */
+        PaymentStatus: "pending_review" | "posted" | "rejected";
+        PaymentInput: {
+            /** Format: uuid */
+            buyerId: string;
+            /** @description > 0, en çok 999999999999.99 */
+            amount: string;
+            currency: components["schemas"]["CurrencyCode"];
+            method: components["schemas"]["PaymentMethod"];
+            /** Format: date-time */
+            receivedAt: string;
+            note?: string;
+        };
+        /**
+         * @description F5.7a tahsilat (state-machines §7). `posted` olurken aynı işlemde cari alacağı yazılır (`ledgerEntryId`).
+         *     Satıcıya tüm alanlar; alıcıya yalnız `posted` ödemeler ve `note`, `reviewNote`, giren/inceleyen kimlikleri boş.
+         */
+        Payment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            counterpartyId: string;
+            currency: components["schemas"]["CurrencyCode"];
+            amount: components["schemas"]["Decimal"];
+            method: components["schemas"]["PaymentMethod"];
+            status: components["schemas"]["PaymentStatus"];
+            /** Format: date-time */
+            receivedAt: string;
+            /**
+             * Format: uuid
+             * @description Kapıda tahsilat
+             */
+            deliveryId: string | null;
+            /** Format: uuid */
+            enteredByUserId: string | null;
+            /** Format: uuid */
+            reviewedByUserId: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            note: string | null;
+            reviewNote: string | null;
+            /** Format: uuid */
+            ledgerEntryId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PaymentList: {
+            items: components["schemas"]["Payment"][];
+            nextCursor: string | null;
+        };
+        /** @description F5.7a kargocuda bekleyen nakit (US-051 AC2, AC3); `held → handed_over` bir kez. */
+        CourierCash: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            paymentId: string;
+            /** Format: uuid */
+            deliveryId: string;
+            /** Format: uuid */
+            buyerId: string;
+            /** Format: uuid */
+            courierMembershipId: string;
+            currency: components["schemas"]["CurrencyCode"];
+            amount: components["schemas"]["Decimal"];
+            /** @enum {string} */
+            status: "held" | "handed_over";
+            /** Format: date-time */
+            handedOverAt: string | null;
+            /** Format: uuid */
+            confirmedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CourierCashList: {
+            items: components["schemas"]["CourierCash"][];
+            /** @description Süzgece uyan tüm satırların para birimi başına toplamı */
+            totals: components["schemas"]["Money"][];
+            nextCursor: string | null;
         };
         DocumentRef: {
             /** Format: uuid */

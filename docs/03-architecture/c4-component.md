@@ -77,6 +77,8 @@ flowchart LR
 
     ledger --> businesses
     ledger --> connections
+    ledger --> settings
+    ledger -.->|"salt-okunur: tahsilat inceleyicileri (F5.7a)"| access
     delivery --> orders
     delivery --> ledger
     delivery --> files
@@ -172,7 +174,8 @@ flowchart LR
 | `CartService.submit(cartId)` | cart | sepet | oluşan siparişler | Tek işlemde bölünme (US-042 AC5). |
 | `OrderStateMachine` | orders | sipariş, olay | yeni durum | Geçiş tablosu [state-machines.md](state-machines.md) ile birebir. |
 | `LedgerService.postTx(tx, entry)` | ledger | hareket (tür, çift, para birimi, `Money` tutar, vade, gerekçe) | kayıt | Diğer modüllerin cariye tek yazma yolu; yalnızca ekleme; bakiye hesaplanır, saklanmaz (F5.6a). |
-| `LedgerService.reverseTx(tx, entryId, reason)` | ledger | kayıt kimliği, gerekçe | ters kayıt | Aynı çift/para birimi/tutar, borç↔alacak ters; kayıt başına bir kez (`409 LEDGER_ALREADY_REVERSED`); F5.4 / F5.7a kullanır. |
+| `LedgerService.reverseTx(tx, entryId, reason)` | ledger | kayıt kimliği, gerekçe | ters kayıt | Aynı çift/para birimi/tutar, borç↔alacak ters; kayıt başına bir kez (`409 LEDGER_ALREADY_REVERSED`); F5.4 kullanır (F5.7a: yanlış ödeme düzeltmesi `adjustment` ile, C3). |
+| `PaymentsService.postDoorCashTx(tx, tenant, delivery, cash)` | ledger | teslimat + sipariş kimliği, çift, para birimi, `Money` tutar, teslim anı | ödeme | F5.7a kapıda tahsilat (US-051 AC2, S3 = A): ödeme `posted` + cari alacağı + kargocu nakdi `held`, çağıranın (`delivery`) işleminde; teslimat başına bir kez. |
 
 ## 5. İzin kataloğu
 

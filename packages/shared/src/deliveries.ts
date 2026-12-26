@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { browseCurrency } from './browse-view';
 import { formatMoney } from './format';
 import type { OrderStatus } from './orders';
+import { cashCollectedSchema } from './payments';
 
 export const DELIVERY_STATUSES = [
   'assigned',
@@ -77,8 +78,8 @@ function geoPair(value: { lat?: number | undefined; lng?: number | undefined }):
 }
 
 /**
- * `POST /deliveries/{id}/delivered` (US-047 AC1–AC3; SF-06). `cashCollected` sözleşmede var ama
- * F5.7a'ya kadar servis `422 CASH_COLLECTION_NOT_AVAILABLE` döner (biçimi burada denetlenmez).
+ * `POST /deliveries/{id}/delivered` (US-047 AC1–AC3; SF-06). F5.7a: `cashCollected` kapıda nakit
+ * tahsilatı (US-051 AC2; yalnız nakit, tutar > 0; para birimi servis katmanında siparişle eşleşir).
  */
 export const deliveryDeliveredSchema = z
   .strictObject({
@@ -86,7 +87,7 @@ export const deliveryDeliveredSchema = z
     lat: latitude.optional(),
     lng: longitude.optional(),
     deliveredAt: z.iso.datetime({ offset: true }).optional(),
-    cashCollected: z.unknown().optional(),
+    cashCollected: cashCollectedSchema.optional(),
   })
   .refine(geoPair, { path: ['lat'], message: 'geo_pair' });
 export type DeliveryDelivered = z.infer<typeof deliveryDeliveredSchema>;

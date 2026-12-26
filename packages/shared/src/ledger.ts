@@ -21,31 +21,32 @@ export const LEDGER_NOTE_MAX = 500;
 export const LEDGER_PAGE_MAX = 100;
 export const LEDGER_PAGE_DEFAULT = 50;
 
-const amountSchema = z
+/** Cari / tahsilat tutarı (openapi `^[0-9]{1,12}(\.[0-9]{1,2})?$`, > 0). F5.7a ödemelerde de. */
+export const ledgerAmountSchema = z
   .string()
   .regex(LEDGER_AMOUNT_PATTERN)
   .refine((value) => /[1-9]/.test(value), { message: 'amount_must_be_positive' });
-const currencySchema = z.string().regex(/^[A-Z]{3}$/);
-const noteSchema = z.string().trim().min(1).max(LEDGER_NOTE_MAX);
+export const ledgerCurrencySchema = z.string().regex(/^[A-Z]{3}$/);
+export const ledgerNoteSchema = z.string().trim().min(1).max(LEDGER_NOTE_MAX);
 
 /** `POST /ledger/opening-balances` (S5 = A; K1 = A: vade isteğe bağlı). */
 export const ledgerOpeningBalanceSchema = z.strictObject({
   buyerId: z.uuid(),
-  currency: currencySchema,
+  currency: ledgerCurrencySchema,
   side: z.enum(LEDGER_SIDES),
-  amount: amountSchema,
+  amount: ledgerAmountSchema,
   dueDate: z.iso.date().nullable().optional(),
-  note: noteSchema,
+  note: ledgerNoteSchema,
 });
 export type LedgerOpeningBalanceInput = z.infer<typeof ledgerOpeningBalanceSchema>;
 
 /** `POST /ledger/adjustments` (S6 = A). */
 export const ledgerAdjustmentSchema = z.strictObject({
   buyerId: z.uuid(),
-  currency: currencySchema,
+  currency: ledgerCurrencySchema,
   side: z.enum(LEDGER_SIDES),
-  amount: amountSchema,
-  note: noteSchema,
+  amount: ledgerAmountSchema,
+  note: ledgerNoteSchema,
 });
 export type LedgerAdjustmentInput = z.infer<typeof ledgerAdjustmentSchema>;
 
@@ -60,7 +61,7 @@ export type LedgerBalancesQuery = z.infer<typeof ledgerBalancesQuerySchema>;
 export const ledgerEntriesQuerySchema = z
   .strictObject({
     counterpartyId: z.uuid(),
-    currency: currencySchema.optional(),
+    currency: ledgerCurrencySchema.optional(),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
     cursor: z.uuid().optional(),

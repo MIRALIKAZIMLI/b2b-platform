@@ -540,6 +540,48 @@ export const NOTIFICATION_TEMPLATES: Readonly<
       body: 'Toptancı cari hesabınıza {amount} {currency} tutarında bir kayıt (açılış bakiyesi ya da düzeltme) ekledi. Gerekçesi cari ekranında.',
     },
   },
+  payment_posted: {
+    az: {
+      title: 'Ödənişiniz qeydə alındı',
+      body: 'Topdançı {amount} {currency} məbləğində ödənişinizi cari hesabınıza yazdı.',
+    },
+    ru: {
+      title: 'Ваш платёж зарегистрирован',
+      body: 'Поставщик зачёл ваш платёж на {amount} {currency} во взаиморасчёты.',
+    },
+    tr: {
+      title: 'Ödemeniz kaydedildi',
+      body: 'Toptancı {amount} {currency} tutarındaki ödemenizi cari hesabınıza yazdı.',
+    },
+  },
+  payment_pending_review: {
+    az: {
+      title: 'Təsdiq gözləyən ödəniş',
+      body: 'Satış nümayəndəsi müştəridən ödəniş qeyd etdi. Cari hesaba yazılması üçün təsdiq edin və ya rədd edin.',
+    },
+    ru: {
+      title: 'Платёж ожидает подтверждения',
+      body: 'Торговый представитель зарегистрировал платёж клиента. Подтвердите или отклоните его, чтобы он попал во взаиморасчёты.',
+    },
+    tr: {
+      title: 'Onay bekleyen tahsilat',
+      body: 'Satış temsilcisi bir müşteriden tahsilat girdi. Cariye yazılması için onaylayın ya da reddedin.',
+    },
+  },
+  payment_rejected: {
+    az: {
+      title: 'Ödəniş rədd edildi',
+      body: 'Daxil etdiyiniz ödəniş mühasibat tərəfindən rədd edildi. Ətraflı məlumat tahsilat siyahısındadır.',
+    },
+    ru: {
+      title: 'Платёж отклонён',
+      body: 'Бухгалтерия отклонила введённый вами платёж. Подробности в списке платежей.',
+    },
+    tr: {
+      title: 'Tahsilat reddedildi',
+      body: 'Girdiğiniz tahsilat muhasebe tarafından reddedildi. Ayrıntı tahsilat listesinde.',
+    },
+  },
 };
 
 export interface NotificationsSeedResult {

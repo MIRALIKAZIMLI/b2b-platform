@@ -23,6 +23,7 @@ export * from './ledger';
 export * from './ledger-view';
 export * from './localized-text';
 export * from './menu';
+export * from './payments';
 export * from './permissions';
 export * from './platform-roles';
 export * from './pricing';

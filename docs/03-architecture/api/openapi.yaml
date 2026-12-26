@@ -3107,10 +3107,18 @@ paths:
       description: |
         F5.2a (SF-06; R60, R61; Mimar V5–V8). İzin `delivery.update_own` (`assigned`); yalnız kendi
         teslimatı (başkasınınki `404`), teslimat `in_transit` değilse `409 INVALID_STATE_TRANSITION`.
-        `Idempotency-Key` zorunlu (aynı anahtar aynı yanıtı döner; tek kanıt). Sıra: `cashCollected`
-        varsa `422 CASH_COLLECTION_NOT_AVAILABLE` (F5.7a'ya kadar; hiçbir şey yazılmaz) → zaman →
-        fotoğraf → konum → kanıt → teslimat `delivered_pending` → sipariş
-        `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları).
+        `Idempotency-Key` zorunlu (aynı anahtar aynı yanıtı döner; tek kanıt, tek ödeme; R66). Sıra:
+        `cashCollected` biçimi ve izni → zaman → fotoğraf → kilit + geçiş → **kapıda tahsilat** → konum →
+        kanıt → teslimat `delivered_pending` → sipariş `delivered_pending_confirmation` →
+        `order_delivered_pending` bildirimi (şube onaylayıcıları).
+        **Kapıda tahsilat (F5.7a; US-051 AC2; S3 = A; V12; Mimar M1, E2):** yalnız nakit; tutar > 0, en
+        çok 2 ondalık (sipariş toplamından farklı olabilir: eski borç ödemesi); para birimi siparişinki
+        (aksi `422 VALIDATION_FAILED`, `reason = CASH_CURRENCY_MISMATCH`); kargocuda
+        `ledger.payment.create` yoksa `403`. Aynı işlemde ödeme (`cash`, `posted`, `deliveryId`,
+        `receivedAt` = teslim anı) + cari alacağı + kargocu nakdi (`held`) yazılır; herhangi bir hata
+        işlemi geri alır (kanıt dahil hiçbir şey yazılmaz). Teslimat başına bir kapıda tahsilat. Teslim
+        sonra itiraz ya da kesinleşme beklese de alacak kalır. Perakendecinin adminlerine
+        `payment_posted` (K1 = A). Dış kargo (`manual_carrier`) yolu nakit almaz.
         **Zaman:** `deliveredAt` yoksa sunucu zamanı; `delivery.offline_max_age_hours`'tan (24) eski
         `422 DELIVERY_TIMESTAMP_TOO_OLD`, `delivery.client_clock_skew_minutes`'tan (5) ileri `422
         DELIVERY_TIMESTAMP_IN_FUTURE`. `autoConfirmAt = sunucu kayıt anı + delivery.auto_confirm_hours`
@@ -3135,7 +3143,9 @@ paths:
                 deliveredAt: { type: string, format: date-time, description: Çevrimdışı gönderimde istemci zamanı }
                 cashCollected:
                   type: object
-                  description: F5.7a'ya kadar `422 CASH_COLLECTION_NOT_AVAILABLE`
+                  additionalProperties: false
+                  required: [amount, currency]
+                  description: F5.7a kapıda nakit tahsilatı (yalnız kendi kargocu)
                   properties:
                     amount: { $ref: '#/components/schemas/Decimal' }
                     currency: { $ref: '#/components/schemas/CurrencyCode' }
@@ -3196,6 +3206,8 @@ paths:
         fotoğraf yok, `locationMismatch` false. Sıra: kanıt (`seller_delivered`) → teslimat `delivered_pending` → sipariş
         `delivered_pending_confirmation` → `order_delivered_pending` bildirimi (şube onaylayıcıları). İsteğe bağlı
         `Idempotency-Key`: aynı anahtar aynı yanıtı döner; anahtarsız ikinci çağrı 409.
+        F5.7a (Mimar C2): bu yol nakit almaz; gövdede `cashCollected` gelirse `422 VALIDATION_FAILED` (`reason =
+        CASH_COLLECTION_OWN_COURIER_ONLY`; hiçbir şey yazılmaz). Kapıda tahsilat yalnız kendi kargocunun `/delivered` yolunda.
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
       responses:
         '200':
@@ -3206,6 +3218,7 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   # ---------------------------------------------------------------- ledger
   /api/v1/ledger/balances:
@@ -3302,52 +3315,117 @@ paths:
   /api/v1/payments:
     post:
       tags: [ledger]
-      summary: Tahsilat gir (US-051) — yalnızca seller
-      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/IdempotencyKey' } ]
+      summary: Tahsilat gir (US-051 AC1, AC4) — yalnız seller
+      description: |
+        F5.7a (state-machines §7; R64, R67, R68; Mimar M2, M3, E1, E4). İzin `ledger.payment.create`. Kapsam `all`
+        (muhasebe, işletme admini) → `posted`; aynı işlemde cariye alacak (`payment`) yazılır, bakiye düşer ve
+        perakendecinin adminlerine `payment_posted` bildirimi gider (K1 = A). Kapsam `assigned` → yalnız çiftin
+        **son** bağlantısında temsilcisi olan üye için `pending_review` (cari değişmez; `ledger.payment.review`
+        yetkililerine `payment_pending_review`); temsilcisi olmadığı perakendeci `404` (kargocu bu uçtan giremez,
+        kapıda tahsilat yalnız `/deliveries/{id}/delivered`). Çiftin bağlantı kaydı yoksa (iptal edilmiş olabilir,
+        R68) `404 LEDGER_PAIR_NOT_FOUND`. `receivedAt` sunucu saatinden `delivery.client_clock_skew_minutes`'tan
+        (5) ileri olamaz (`422 VALIDATION_FAILED`, `reason = RECEIVED_AT_IN_FUTURE`). Tutar > 0, en çok 2 ondalık
+        ve 999999999999.99. `Idempotency-Key` zorunlu (aynı anahtar aynı yanıt, tek ödeme). Perakendeci tahsilat
+        giremez (M3). 🔒 Not log, audit ve bildirime girmez.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 16, maxLength: 64 } } ]
       requestBody:
+        required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [buyerId, amount, currency, method, receivedAt]
-              properties:
-                buyerId: { type: string, format: uuid }
-                amount: { $ref: '#/components/schemas/Decimal' }
-                currency: { $ref: '#/components/schemas/CurrencyCode' }
-                method: { type: string, enum: [cash, bank_transfer, card] }
-                receivedAt: { type: string, format: date-time }
-                note: { type: string }
+            schema: { $ref: '#/components/schemas/PaymentInput' }
       responses:
-        '201': { description: Kaydedildi (posted veya pending_review) }
+        '201':
+          description: Kaydedildi (`posted` veya `pending_review`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [ledger]
+      summary: Tahsilatlar (F5.7a; muhasebe onay kuyruğu, temsilci girişleri, perakendeci ödemeleri)
+      description: |
+        İzin `ledger.view`. Satıcı `all` tümü; `assigned` (temsilci) yalnız çiftin son bağlantısında temsilcisi
+        olduğu perakendecilerin tahsilatları; alıcı yalnız `posted` ödemelerini görür (Mimar E3; onay bekleyen ve
+        reddedilen satıcının iç kaydıdır). Sıra `receivedAt` azalan, `id` azalan; imleç son satırın kimliği.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { name: status, in: query, schema: { type: string, enum: [pending_review, posted, rejected] } }, { name: counterpartyId, in: query, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
+      responses:
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentList' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/payments/{id}/review:
     post:
       tags: [ledger]
       summary: Temsilci tahsilatını onayla / reddet (US-051 AC4)
+      description: |
+        F5.7a (V14; Mimar M2). İzin `ledger.payment.review` (`all`). Ödeme kilitlenir (`FOR UPDATE`); `pending_review`
+        değilse `409 INVALID_STATE_TRANSITION` (eşzamanlı ikinci karar dahil). Tahsilatı giren kişi kendi kaydına
+        karar veremez (`403 FORBIDDEN`). `post` → `posted`, aynı işlemde cariye alacak + `payment_posted` (K1 = A);
+        `reject` → `rejected`, cariye hiçbir şey yazılmaz, girene `payment_rejected`. `note` isteğe bağlı (yalnız
+        kayıtta; log, audit ve bildirime girmez).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [decision]
               properties:
                 decision: { type: string, enum: [post, reject] }
+                note: { type: string, minLength: 1, maxLength: 500 }
       responses:
-        '200': { description: Güncellendi }
+        '200':
+          description: Karar verildi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/courier-cash:
     get:
       tags: [ledger]
       summary: Kargocularda bekleyen nakit (US-051 AC2)
-      parameters: [ { $ref: '#/components/parameters/BusinessId' } ]
+      description: |
+        F5.7a. İzin `ledger.courier_cash.manage` (`all`). Süzgeç `status` (varsayılan `held`) ve
+        `courierMembershipId`. `totals`: süzgece uyan **tüm** satırların para birimi başına toplamı (sayfadan
+        bağımsız). Sıra `createdAt` azalan, `id` azalan; imleç son satırın kimliği.
+      parameters: [ { $ref: '#/components/parameters/BusinessId' }, { name: status, in: query, schema: { type: string, enum: [held, handed_over], default: held } }, { name: courierMembershipId, in: query, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
       responses:
-        '200': { description: Liste }
+        '200':
+          description: Liste
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierCashList' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /api/v1/courier-cash/{id}/hand-over:
     post:
       tags: [ledger]
       summary: Nakit teslim alındı (US-051 AC3)
+      description: |
+        F5.7a. İzin `ledger.courier_cash.manage` (`all`). Satır kilitlenir (`FOR UPDATE`); `held` değilse `409
+        INVALID_STATE_TRANSITION` (ikinci teslim alma dahil). `handedOverAt` sunucu saati, `confirmedBy` çağıran.
+        Cari değişmez (alacak kapıda tahsilatta yazıldı; S3 = A). Kendi nakdini teslim almak serbest (Mimar E9).
       parameters: [ { $ref: '#/components/parameters/BusinessId' }, { $ref: '#/components/parameters/Id' } ]
       responses:
-        '200': { description: Kapandı }
+        '200':
+          description: Kapandı
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CourierCash' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /api/v1/statements:
     post:
       tags: [documents]
@@ -6458,6 +6536,77 @@ components:
         side: { type: string, enum: [debit, credit] }
         amount: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: '> 0, en çok 999999999999.99' }
         note: { type: string, minLength: 1, maxLength: 500 }
+    PaymentMethod:
+      type: string
+      enum: [cash, bank_transfer, card]
+    PaymentStatus:
+      type: string
+      enum: [pending_review, posted, rejected]
+    PaymentInput:
+      type: object
+      additionalProperties: false
+      required: [buyerId, amount, currency, method, receivedAt]
+      properties:
+        buyerId: { type: string, format: uuid }
+        amount: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: '> 0, en çok 999999999999.99' }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        receivedAt: { type: string, format: date-time }
+        note: { type: string, minLength: 1, maxLength: 500 }
+    Payment:
+      type: object
+      description: |
+        F5.7a tahsilat (state-machines §7). `posted` olurken aynı işlemde cari alacağı yazılır (`ledgerEntryId`).
+        Satıcıya tüm alanlar; alıcıya yalnız `posted` ödemeler ve `note`, `reviewNote`, giren/inceleyen kimlikleri boş.
+      required: [id, counterpartyId, currency, amount, method, status, receivedAt, deliveryId, enteredByUserId, reviewedByUserId, reviewedAt, note, reviewNote, ledgerEntryId, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        counterpartyId: { type: string, format: uuid }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        method: { $ref: '#/components/schemas/PaymentMethod' }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        receivedAt: { type: string, format: date-time }
+        deliveryId: { type: [string, 'null'], format: uuid, description: Kapıda tahsilat }
+        enteredByUserId: { type: [string, 'null'], format: uuid }
+        reviewedByUserId: { type: [string, 'null'], format: uuid }
+        reviewedAt: { type: [string, 'null'], format: date-time }
+        note: { type: [string, 'null'] }
+        reviewNote: { type: [string, 'null'] }
+        ledgerEntryId: { type: [string, 'null'], format: uuid }
+        createdAt: { type: string, format: date-time }
+    PaymentList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Payment' } }
+        nextCursor: { type: [string, 'null'] }
+    CourierCash:
+      type: object
+      description: F5.7a kargocuda bekleyen nakit (US-051 AC2, AC3); `held → handed_over` bir kez.
+      required: [id, paymentId, deliveryId, buyerId, courierMembershipId, currency, amount, status, handedOverAt, confirmedBy, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        paymentId: { type: string, format: uuid }
+        deliveryId: { type: string, format: uuid }
+        buyerId: { type: string, format: uuid }
+        courierMembershipId: { type: string, format: uuid }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        status: { type: string, enum: [held, handed_over] }
+        handedOverAt: { type: [string, 'null'], format: date-time }
+        confirmedBy: { type: [string, 'null'], format: uuid }
+        createdAt: { type: string, format: date-time }
+    CourierCashList:
+      type: object
+      required: [items, totals, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CourierCash' } }
+        totals:
+          type: array
+          description: Süzgece uyan tüm satırların para birimi başına toplamı
+          items: { $ref: '#/components/schemas/Money' }
+        nextCursor: { type: [string, 'null'] }
     DocumentRef:
       type: object
       required: [id, status, downloadUrl]

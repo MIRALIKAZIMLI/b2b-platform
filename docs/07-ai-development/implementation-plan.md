@@ -594,7 +594,7 @@ Onayımı bekle.
 - **Kabul:** US-050 AC2–AC4; `order_delivered` için kısmi unique; AC1 F5.3'te teslim akışıyla doğrulanır.
 - **Test:** Entegrasyon + izolasyon.
 - **Bölündü:** F5.6a API (kart [docs/tasks/F5.6a.md](../tasks/F5.6a.md); migration 0058; S5 = A açılış bakiyesi, S6 = A `ledger.adjust`, K1 = A, K2 = A) → F5.6b web cari → F5.6c mobil "Borcum".
-- **Durum:** ✅ F5.6a #128; ✅ F5.6b #132 (kart [docs/tasks/F5.6b.md](../tasks/F5.6b.md)); 🔄 F5.6c PR açık (kart [docs/tasks/F5.6c.md](../tasks/F5.6c.md); mobil "Borcum", yalnız okuma, API değişikliği yok).
+- **Durum:** ✅ F5.6a #128; ✅ F5.6b #132 (kart [docs/tasks/F5.6b.md](../tasks/F5.6b.md)); ✅ F5.6c #133 (kart [docs/tasks/F5.6c.md](../tasks/F5.6c.md); mobil "Borcum", yalnız okuma).
 
 ### F5.3 — Teslim onayı, itiraz, otomatik onay
 
@@ -627,6 +627,8 @@ Onayımı bekle.
 - **Dosyalar:** `payments`, `courier_cash`, `/api/v1/payments*`, `/api/v1/courier-cash*`, tahsilat ekranları (muhasebe web, kargocu ve temsilci mobil).
 - **Kabul:** US-051 AC1–AC4.
 - **Test:** Entegrasyon + E2E-08.
+- **Bölündü:** F5.7a API (kart [docs/tasks/F5.7a.md](../tasks/F5.7a.md); migration 0061; S3 = A, K1 = A `payment_posted`; Mimar M1–M3) → F5.7b ekranlar + E2E-08 kısmi.
+- **Durum:** 🔄 F5.7a PR açık.
 
 ### F5.8 — Ekstre PDF
 

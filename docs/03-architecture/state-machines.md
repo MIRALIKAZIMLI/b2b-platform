@@ -194,7 +194,20 @@ stateDiagram-v2
     rejected --> [*]
 ```
 
-`posted` olurken aynı işlemde `ledger_entries` alacak kaydı oluşur. Hatalı bir `posted` ödeme silinmez; `reversal` cari kaydıyla düzeltilir.
+`posted` olurken aynı işlemde `ledger_entries` alacak kaydı oluşur. Hatalı bir `posted` ödeme silinmez ve değiştirilmez; gerekçeli düzeltme kaydıyla (`POST /ledger/adjustments`, borç) düzeltilir. `reverseTx` ucu ileride açılabilir; şimdilik gerekçeli düzeltme.
+
+**F5.7a (`0061_payments.sql`; US-051; S3 = A; Mimar M2, E1):** `[*] → posted` kapsamı `all` olan `ledger.payment.create` sahibi (muhasebe, işletme admini) ya da kendi kargocusunun kapıda tahsilatı (`/deliveries/{id}/delivered` + `cashCollected`; teslimatla aynı işlemde); `[*] → pending_review` kapsamı `assigned` olan temsilci (yalnız çiftin son bağlantısındaki temsilci); `pending_review → posted | rejected` yalnız `ledger.payment.review` sahibi ve girenden farklı kişi, bir kez (`FOR UPDATE`; ikinci karar `409`). `rejected` cariye hiçbir şey yazmaz. Bekçi `payments_update_guard` geri dönüşü ve ikinci kararı reddeder.
+
+### 7a. Kargocu nakdi (`courier_cash.status`, F5.7a)
+
+```mermaid
+stateDiagram-v2
+    [*] --> held: kargocu kapıda nakit alır (ödeme posted ile aynı işlemde)
+    held --> handed_over: muhasebe nakdi teslim aldığını onaylar
+    handed_over --> [*]
+```
+
+Tek yön ve bir kez (`ledger.courier_cash.manage`; `FOR UPDATE`, ikinci istek `409`). Cari değişmez (alacak kapıda tahsilatta yazıldı). Satır silinmez.
 
 ## 8. Abonelik (`subscriptions.status`)
 

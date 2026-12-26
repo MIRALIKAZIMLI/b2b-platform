@@ -189,6 +189,8 @@ export const PLATFORM_WRITE_FORBIDDEN_TABLES: readonly string[] = [
   'disputes',
   'ledger_entries',
   'payments',
+  // F5.7a: kargocu nakdi; platform yalnız okur.
+  'courier_cash',
   'price_lists',
   'price_list_items',
   'customer_prices',

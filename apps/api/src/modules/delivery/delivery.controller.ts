@@ -25,6 +25,7 @@ import {
 import { z } from 'zod';
 import { type AuditHttpRequest, requestAuditContext } from '../../core/audit';
 import { RequirePermission } from '../../core/auth/access-decorators';
+import { DomainError } from '../../core/errors/domain-error';
 import { CurrentTenant, type TenantContext } from '../../core/tenant-context';
 import { DeliveryService } from './delivery.service';
 
@@ -138,7 +139,12 @@ export class DeliveriesController {
   async carrierDelivered(
     @CurrentTenant() tenant: TenantContext,
     @Param('id') id: string,
+    @Body() body: unknown,
   ): Promise<DeliveryView> {
+    // F5.7a (Mimar C2): dış kargo yolu nakit almaz; kapıda tahsilat yalnız kendi kargocunun `/delivered`'ı.
+    if (typeof body === 'object' && body !== null && 'cashCollected' in body) {
+      throw new DomainError('VALIDATION_FAILED', { reason: 'CASH_COLLECTION_OWN_COURIER_ONLY' });
+    }
     return await this.deliveries.carrierDelivered(tenant, idSchema.parse(id));
   }
 

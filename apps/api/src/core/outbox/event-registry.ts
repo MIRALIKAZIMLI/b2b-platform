@@ -142,6 +142,29 @@ export const OUTBOX_EVENTS = {
   // (`delivery_failed_recipients`). Neden ve konum yüke girmez (🔒 R61).
   // F5.6a (K2 = A): toptancı açılış bakiyesi ya da düzeltme girdi; perakendecinin her aktif admini
   // için bir olay (`ledger_buyer_admins`). Gerekçe yüke girmez (serbest metin, §3).
+  // F5.7a (K1 = A): tahsilat kesinleşti (muhasebe girişi, onaylanan temsilci tahsilatı, kapıda
+  // nakit); perakendecinin her aktif admini için bir olay. Not yüke girmez.
+  'payment.posted': {
+    queue: 'notifications',
+    fields: {
+      paymentId: 'id',
+      sellerId: 'id',
+      buyerId: 'id',
+      userId: 'id',
+      amount: 'decimal',
+      currency: 'currency',
+    },
+  },
+  // F5.7a (US-051 AC4): temsilci tahsilatı onay bekliyor → `ledger.payment.review` yetkilileri
+  // (giren hariç); reddedildi → giren temsilci (V14). Yükte yalnız kimlik.
+  'payment.pending_review': {
+    queue: 'notifications',
+    fields: { paymentId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
+  },
+  'payment.rejected': {
+    queue: 'notifications',
+    fields: { paymentId: 'id', sellerId: 'id', buyerId: 'id', userId: 'id' },
+  },
   'ledger.entry_posted': {
     queue: 'notifications',
     fields: {

@@ -60,6 +60,10 @@ export const ledgerEntries = pgTable(
       .where(sql`${table.type} = 'opening_balance'`),
     // Bir kayıt en çok bir kez ters çevrilir.
     uniqueIndex('ledger_entries_reverses_uq').on(table.reversesEntryId),
+    // F5.7a: ödeme başına tek alacak (`payment_id` FK'sı 0061'de elle; döngüsel içe aktarma yok).
+    uniqueIndex('ledger_entries_payment_uq')
+      .on(table.paymentId)
+      .where(sql`${table.type} = 'payment'`),
     check(
       'ledger_entries_type_check',
       sql`${table.type} in ('order_delivered', 'payment', 'adjustment', 'reversal', 'opening_balance')`,

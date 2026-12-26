@@ -529,14 +529,15 @@ describe('F5.2a teslim kanıtı ve iptal yolları (entegrasyon)', () => {
     expect(await movements(t.placed)).toEqual([]);
   });
 
-  it('F5.2a-AC9 cashCollected → 422 CASH_COLLECTION_NOT_AVAILABLE, hiçbir şey yazılmaz', async () => {
+  // F5.7a: kapıda tahsilat açıldı (R66); geçersiz nakit (sipariş dışı para birimi) hâlâ hiçbir şey yazmaz.
+  it('F5.2a-AC9 geçersiz cashCollected → 422, hiçbir şey yazılmaz', async () => {
     const t = await inTransit();
     const res = await deliveredAs(t, {
       ...BRANCH,
-      cashCollected: { amount: '10.00', currency: 'AZN' },
+      cashCollected: { amount: '10.00', currency: 'XXX' },
     });
     expect(res.status).toBe(422);
-    expect(code(res.body)).toBe('CASH_COLLECTION_NOT_AVAILABLE');
+    expect(code(res.body)).toBe('VALIDATION_FAILED');
     expect(await proofs(t)).toEqual([]);
     expect((await deliveryRow(t))?.status).toBe('in_transit');
     expect(await o.status(t.placed)).toBe('shipped');
