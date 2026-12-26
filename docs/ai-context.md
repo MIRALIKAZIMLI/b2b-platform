@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-26 (F5.6b web cari).
+Son güncelleme: 2026-12-26 (F5.6c mobil Borcum).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -53,13 +53,14 @@ Son güncelleme: 2026-12-26 (F5.6b web cari).
 | F5.1b | #123 | toptancı web: kargocu atama penceresi, detayda kargocu kartı, `/seller/deliveries` |
 | F5.1c | #124 | kargocu mobil "Bugün" (`delivery.update_own`), Yola çıktım, push yönlendirmesi |
 | F5.2a | #125 | kanıt + deneme (0056); `/deliveries/{id}/delivered`, `/failed`; satıcı iptali `ready_to_ship` / denemeli `shipped` (ADR-0025) |
-| F5.2b | #126 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `/failed` isteğe bağlı Idempotency-Key |
+| F5.2b | #126 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `/failed` Idempotency-Key |
 | F5.5 | #127 | dış kargo (0057): firma + takip no → `in_transit` → `shipped`; `/deliveries/{id}/carrier-delivered` (sunucu zamanı) |
 | F5.6a | #128 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances`, `/ledger/entries`; açılış + düzeltme (`ledger.adjust`) |
 | F5.3a | #129 | onay/itiraz (0059): `/orders/{id}/confirm-delivery`, `/dispute` (`disputes`); iş `delivery.auto_confirm` (+ 24. sa hatırlatma, K1 = A); borç aynı işlemde |
-| F5.3b | #130 | onay/itiraz ekranları (web + mobil); toptancıda kanıt + itiraz kartı; denemeli yolda iptal; E2E-07 |
+| F5.3b | #130 | onay/itiraz ekranları (web + mobil); kanıt + itiraz kartı; denemeli yolda iptal |
 | F5.4 | #131 | itiraz çözümü (0060): `/orders/{id}/resolve-dispute` kabul (`qty_delivered`) / ret, not zorunlu; tek borç; web "İtirazı çöz" |
-| F5.6b | 🔄 | web cari: `/seller/ledger` (+ açılış, düzeltme), `/buyer/ledger` "Borcum"; kural `ledger-view.ts` |
+| F5.6b | #132 | web cari `/seller/ledger` (+ açılış/düzeltme), `/buyer/ledger`; `ledger-view.ts` |
+| F5.6c | 🔄 | mobil "Borcum" `/ledger`, `/ledger/[id]` (salt okunur) |
 
 Son migration `0060`. **F1–F4 tamam**, F5 sürüyor ([spesifikasyon](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı).
 
