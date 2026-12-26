@@ -44,6 +44,9 @@ describe('İzinden menü', () => {
       'prices',
       'orders',
       'ledger',
+      // F5.7b: temsilci tahsilat girer (ledger.view + ledger.payment.create); collect_payment yalnız mobilde çizilir.
+      'payments',
+      'collect_payment',
       'reports',
     ]);
     expect(keys('seller', rep)).not.toContain('team');
