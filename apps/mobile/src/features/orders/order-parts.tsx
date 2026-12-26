@@ -154,6 +154,12 @@ function OrderItemRow({
       ) : (
         <LineEditor item={item} unit={unit} editing={editing} />
       )}
+      {/* F5.4: itiraz kabulünde düzeltilen satır (web ile aynı). */}
+      {item.qtyDelivered !== null && (
+        <Text style={styles.delivered} testID="order-item-delivered">
+          {t('orders.line.delivered', { qty: `${formatOrderQty(item.qtyDelivered)} ${unit}` })}
+        </Text>
+      )}
     </View>
   );
 }
@@ -577,6 +583,12 @@ const styles = StyleSheet.create({
     marginTop: space.xs,
   },
   qty: { flex: 1, fontSize: 14, color: colors.text, fontVariant: ['tabular-nums'] },
+  delivered: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.warningText,
+    fontVariant: ['tabular-nums'],
+  },
   qtyStrong: { fontWeight: '700', color: colors.text },
   lineTotal: { fontSize: 15, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   editor: {

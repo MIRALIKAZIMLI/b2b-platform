@@ -38,6 +38,7 @@ export const NOTIFICATION_TYPES = [
   'order_delivered',
   'order_disputed',
   'order_confirm_reminder',
+  'order_dispute_resolved',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -191,6 +192,9 @@ const orderDeliveredPayload = orderSubmittedPayload.extend({
 });
 const orderDisputedPayload = orderSubmittedPayload.extend({
   disputeType: z.enum(['missing', 'damaged', 'not_received']),
+});
+const orderDisputeResolvedPayload = orderSubmittedPayload.extend({
+  decision: z.enum(['accepted', 'rejected']),
 });
 
 /** F5.2a: toptancı tarafındaki teslimat bildirimleri (konu teslimat; yükte yalnız kimlik). */
@@ -523,6 +527,23 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
           type: 'order_disputed',
           subjectId: event.orderId,
           // Tür sipariş detayında çevrilmiş görünür; şablon kod çevirmez.
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F5.4 (US-048 AC4): perakendeciye (itirazı açan + şube onaylayıcıları); konu sipariş. Karar kod;
+    // toptancının notu bildirime girmez (sipariş detayında).
+    'order.dispute_resolved',
+    (payload: unknown): NotificationIntent[] => {
+      const event = orderDisputeResolvedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'order_dispute_resolved',
+          subjectId: event.orderId,
           params: {},
         },
       ];

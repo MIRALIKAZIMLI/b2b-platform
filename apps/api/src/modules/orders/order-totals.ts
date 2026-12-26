@@ -5,7 +5,6 @@
 // birim fiyat, kademe ve indirim yüzdesi değişmez (US-043 VARSAYIM, plan T1); yalnız miktar.
 import {
   add,
-  compare,
   fromDecimalString,
   type Money,
   multiply,
@@ -16,6 +15,7 @@ import {
   vatFromNet,
   ZERO,
 } from '../../core/money';
+import { orderTotals, type OrderTotalsLineInput, type OrderTotalsResult } from '@b2b/shared';
 
 export interface LineAmounts {
   /** Fiyat listesinin gösterdiği satır tutarı (KDV dahil listede brüt, hariç listede net). */
@@ -67,48 +67,10 @@ export function moneyText(value: Money): string {
   return toDecimalString(value, 2);
 }
 
-/** Onaylanan satır: sipariş satırının fiyat kopyası + onaylanan miktar. */
-export interface ApprovedLineInput {
-  readonly unitPrice: string;
-  readonly baseUnitPrice: string;
-  readonly qty: string;
-  readonly vatIncluded: boolean;
-  readonly vatRate: string;
-}
-
-export interface OrderTotals {
-  readonly subtotal: string;
-  readonly discountTotal: string;
-  readonly vatTotal: string;
-  readonly total: string;
-}
-
 /**
- * Sipariş toplamları (F4.3a taslağıyla aynı kural): `subtotal` = Σ net, `vat_total` = Σ KDV,
- * `total` = Σ brüt, `discount_total` = Σ (taban satır tutarı − satır tutarı), 2 hane.
+ * Sipariş toplamları (F4.3a taslağıyla aynı kural; F5.4 Mimar E5): tek kaynak `@b2b/shared`
+ * `orderTotals` (web itiraz önizlemesi de onu kullanır; DB eşi `order_totals_from_items`).
  */
-export function orderTotals(lines: readonly ApprovedLineInput[]): OrderTotals {
-  const amounts: LineAmounts[] = [];
-  let discount = ZERO;
-  for (const line of lines) {
-    const current = lineAmounts({
-      finalUnitPrice: line.unitPrice,
-      qty: line.qty,
-      vatIncluded: line.vatIncluded,
-      vatRate: line.vatRate,
-    });
-    amounts.push(current);
-    const baseLine = roundLineTotal(
-      multiply(fromDecimalString(line.baseUnitPrice), fromDecimalString(line.qty)),
-    );
-    const diff = subtract(baseLine, current.lineTotal);
-    if (compare(diff, ZERO) > 0) discount = add(discount, diff);
-  }
-  const totals = sumLines(amounts);
-  return {
-    subtotal: moneyText(totals.subtotal),
-    discountTotal: toDecimalString(discount, 2),
-    vatTotal: moneyText(totals.vatTotal),
-    total: moneyText(totals.total),
-  };
-}
+export type ApprovedLineInput = OrderTotalsLineInput;
+export type OrderTotals = OrderTotalsResult;
+export { orderTotals };

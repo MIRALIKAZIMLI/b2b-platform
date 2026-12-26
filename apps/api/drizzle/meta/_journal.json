@@ -421,6 +421,13 @@
       "when": 1798212184632,
       "tag": "0059_delivery_confirmation",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798261476229,
+      "tag": "0060_dispute_resolution",
+      "breakpoints": true
     }
   ]
 }

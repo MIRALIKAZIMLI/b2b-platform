@@ -51,6 +51,7 @@ function item(id: string, qtyOrdered: string, qtyApproved: string | null): Order
     unitCode: 'pcs',
     qtyOrdered,
     qtyApproved,
+    qtyDelivered: null,
     unitPrice: '10.0000',
     priceSource: 'price_list',
     tierDiscountPercent: '0.0000',

@@ -183,7 +183,7 @@ Eklenmeyenler (ayrı karar): `@next/eslint-plugin-next`, `eslint-plugin-react-ho
 
 | Paket / araç | Kurulu sürüm | Not |
 | --- | --- | --- |
-| `decimal.js` | 10.6.0 | api (`core/money.ts`) |
+| `decimal.js` | 10.6.0 | api (`core/money.ts`), shared (`order-totals.ts`, F5.4) |
 | `pino` | 9.14.0 | api; `fastify` kendi içinde `pino` 10.x getirir, uygulama logu 9.x |
 | `nestjs-pino` | 4.6.1 | api |
 | `pino-http` | 10.5.0 | api; `nestjs-pino` zorunlu peer |

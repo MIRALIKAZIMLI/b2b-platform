@@ -155,7 +155,8 @@ describe('F5.3a-ISO teslim onayı ve itiraz: izolasyon ve DB bekçileri', () => 
     return [
       `insert into ledger_entries (id, seller_id, buyer_id, currency_code, type, debit, credit,
                                    order_id, due_date, posted_at, created_by, created_at)
-       values ($1, $2, $3, $4, 'order_delivered', $5, 0, $6, current_date, now(), $7, now())`,
+       values ($1, $2, $3, $4, 'order_delivered', $5, 0, $6, ledger_order_due_date($6), now(), $7, now())`,
+      // F5.4 (#129 a): vade DB'de doğrulanır; doğru kayıt teslim günü + vade ile yazılır.
       [
         randomUUID(),
         t.placed.seller.businessId,

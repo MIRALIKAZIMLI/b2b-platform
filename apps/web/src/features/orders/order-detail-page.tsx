@@ -17,7 +17,11 @@
 // - Yükleniyor iskelet; bulunamadı / kapsam dışı `404` ayrı metin; diğer hata yeniden dene.
 import {
   approveErrorLines,
+  browseCurrency,
+  buildResolveDisputeBody,
   canAssignCourier,
+  canResolveDispute,
+  createIdempotencyKey,
   canConfirmDelivery,
   carrierDeliveredAllowed,
   deliveryDecisionErrorTarget,
@@ -27,6 +31,7 @@ import {
   buildApproveLines,
   checkApproveForm,
   formatDateTime,
+  formatMoney,
   initialApproveEdits,
   orderActions,
   orderCancelAllowed,
@@ -56,6 +61,7 @@ import {
   useOrder,
   usePrepareOrder,
   useRejectOrder,
+  useResolveDispute,
 } from './api';
 import {
   ApproveDialog,
@@ -78,6 +84,7 @@ import {
   DisputeDialog,
   OrderDisputeCard,
   OrderProofCard,
+  ResolveDisputeDialog,
   useMinuteNow,
 } from './delivery-confirm-parts';
 import { OrderDocumentButton } from './document-button';
@@ -171,6 +178,7 @@ function LoadedOrder({
 }) {
   const t = useTranslations('orders');
   const tErrors = useTranslations('errors');
+  const locale = useLocale();
   const shell = useShell();
   const permissions = shell.me?.activeBusiness?.permissions ?? [];
   const actions = orderActions(side, order.status, permissions);
@@ -193,6 +201,18 @@ function LoadedOrder({
     decisionCode !== null && deliveryDecisionErrorTarget(decisionCode) === 'refresh';
   const decisionText =
     decisionError === null || decisionConflict ? null : tErrors(decisionCode ?? 'INTERNAL_ERROR');
+  // F5.4: itiraz çözümü (toptancı). Anahtar pencere açılışında üretilir, pencere boyunca sabit.
+  const canResolve = canResolveDispute(side, order, permissions);
+  const resolveDispute = useResolveDispute(businessId, order.id);
+  const [resolveKey, setResolveKey] = useState<string | null>(null);
+  const resolveCode = resolveDispute.error instanceof ApiError ? resolveDispute.error.code : null;
+  const resolveText =
+    resolveDispute.error === null ||
+    (resolveCode !== null && deliveryDecisionErrorTarget(resolveCode) === 'refresh')
+      ? null
+      : tErrors(resolveCode ?? 'INTERNAL_ERROR');
+  const resolveConflict =
+    resolveCode !== null && deliveryDecisionErrorTarget(resolveCode) === 'refresh';
   const canCarrierDeliver = carrierDeliveredAllowed(side, order, permissions);
   const carrierDelivered = useCarrierDelivered(businessId);
   const [markingDelivered, setMarkingDelivered] = useState(false);
@@ -221,7 +241,8 @@ function LoadedOrder({
     cancel.isPending ||
     carrierDelivered.isPending ||
     confirmDelivery.isPending ||
-    dispute.isPending;
+    dispute.isPending ||
+    resolveDispute.isPending;
   const approveError = approve.error instanceof ApiError ? approve.error : null;
   const serverErrors = (
     approveError === null ? [] : approveErrorLines(approveError.code, approveError.details)
@@ -468,7 +489,20 @@ function LoadedOrder({
               }}
             />
           )}
-          <OrderDisputeCard order={order} formatAt={formatAt} />
+          {resolveConflict && resolveKey === null && (
+            <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              {t('resolve.conflict')}
+            </p>
+          )}
+          <OrderDisputeCard
+            order={order}
+            formatAt={formatAt}
+            canResolve={canResolve && !busy}
+            onResolve={() => {
+              resolveDispute.reset();
+              setResolveKey(createIdempotencyKey());
+            }}
+          />
           <OrderTotalsCard order={order} />
           <OrderCourierCard order={order} formatAt={formatAt} />
           <OrderProofCard order={order} side={side} formatAt={formatAt} />
@@ -532,6 +566,43 @@ function LoadedOrder({
                     deliveryDecisionErrorTarget(error.code) === 'refresh'
                   ) {
                     setDisputing(false);
+                  }
+                },
+              },
+            );
+          }}
+        />
+      )}
+      {resolveKey !== null && (
+        <ResolveDisputeDialog
+          order={order}
+          unitText={unitText}
+          money={(amount) =>
+            formatMoney(
+              { amount, currency: order.currency },
+              locale,
+              browseCurrency(order.currency),
+            )
+          }
+          busy={resolveDispute.isPending}
+          error={resolveText}
+          onClose={() => {
+            setResolveKey(null);
+          }}
+          onSubmit={(form) => {
+            resolveDispute.mutate(
+              { body: buildResolveDisputeBody(order.items, form), key: resolveKey },
+              {
+                onSuccess: () => {
+                  setResolveKey(null);
+                },
+                onError: (error) => {
+                  // 409: başkası çözdü / durum değişti → pencere kapanır, sayfa onSettled ile yenilenir.
+                  if (
+                    error instanceof ApiError &&
+                    deliveryDecisionErrorTarget(error.code) === 'refresh'
+                  ) {
+                    setResolveKey(null);
                   }
                 },
               },

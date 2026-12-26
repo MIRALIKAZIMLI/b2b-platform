@@ -57,6 +57,8 @@ const EXPECTED_FUNCTIONS = [
   'delivery_due_auto_confirms',
   // F5.2a (V7, V13, E6): kanıt fotoğrafı nesnesi, teslim edilemedi ve "onaylayın" alıcıları.
   'delivery_failed_recipients',
+  // F5.4 (#129 b): alıcı bağlamında toptancı personeline teslim/itiraz bildirimi (değer döndürmez).
+  'delivery_notify_seller_staff',
   'delivery_proof_file_ref',
   'dev_sms_outbox_insert',
   'dev_sms_outbox_list',
@@ -86,6 +88,8 @@ const EXPECTED_FUNCTIONS = [
   // F5.6a (K2 = A, R65): cari karşı tarafları ve açılış/düzeltme bildirimi alıcıları.
   'ledger_buyer_admins',
   'ledger_counterparties',
+  // F5.4 (#129 a): `order_delivered` borç vadesi (bekçi bununla karşılaştırır).
+  'ledger_order_due_date',
   'list_my_memberships',
   // F4.4a (US-054): onay/red bildirimi alıcıları (gönderen + şube onaylayıcıları).
   'order_cancel_recipients',
@@ -96,6 +100,8 @@ const EXPECTED_FUNCTIONS = [
   'order_item_packaging_matches',
   // F4.3a (V7): toptancı + yıl başına sipariş numarası.
   'order_next_number',
+  // F5.4: itiraz çözüldü bildirimi (açan + şube onaylayıcıları; değer döndürmez).
+  'order_notify_dispute_resolved',
   // F4.6a: sipariş listesi/detayında taraf ünvanları (yalnız ortak siparişli işletme).
   'order_party_names',
   // F4.3a (US-054 "Yeni sipariş"): satıcının `orders.approve` izinli aktif üyeleri.

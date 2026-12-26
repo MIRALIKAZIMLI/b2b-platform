@@ -24,7 +24,24 @@ const messages = {
       auto_confirmed: 'Avtomatik təsdiqlənib',
     },
     dispute: { action: 'Etiraz et', type: { damaged: 'Zədəli' } },
-    dispute_card: { title: 'Etiraz', status: { open: 'Açıq' }, opened_at: 'Açılıb' },
+    dispute_card: {
+      title: 'Etiraz',
+      status: { open: 'Açıq', accepted: 'Qəbul edilib', rejected: 'Rədd edilib' },
+      opened_at: 'Açılıb',
+    },
+    resolve: {
+      action: 'Etirazı həll et',
+      title: 'Etirazı həll et',
+      body: 'Qərarı seçin',
+      decision_label: 'Qərar',
+      decision: { accept: 'Qəbul et', reject: 'Rədd et' },
+      decision_hint: { accept: 'Azaldın', reject: 'Dəyişmir' },
+      note_label: 'Alıcıya qeyd',
+      note_title: 'Satıcının cavabı',
+      resolved_at: 'Həll edilib:',
+      next: 'Davam et',
+      cancel: 'İmtina',
+    },
     proof: {
       title: 'Sübut',
       delivered_at: 'Vaxt',
@@ -158,6 +175,8 @@ describe('delivery-confirm-parts', () => {
             status: 'open',
             openedAt: '2026-12-25T09:30:00Z',
             photoUrl: null,
+            resolutionNote: null,
+            resolvedAt: null,
           },
         })}
         formatAt={(iso) => iso}
@@ -167,6 +186,58 @@ describe('delivery-confirm-parts', () => {
     expect(html).toContain('2 qutu əzilib');
     expect(html).toContain('Açıq');
     expect(html).not.toContain('<button');
+  });
+
+  it('F5.4-AC8 açık itirazda yalnız çözme yetkisi olan toptancıya "İtirazı çöz" düğmesi', () => {
+    const disputed = order({
+      status: 'disputed',
+      dispute: {
+        id: 'x',
+        type: 'damaged',
+        description: '2 qutu əzilib',
+        status: 'open',
+        openedAt: '2026-12-25T09:30:00Z',
+        photoUrl: null,
+        resolutionNote: null,
+        resolvedAt: null,
+      },
+    });
+    const html = wrap(
+      <OrderDisputeCard
+        order={disputed}
+        formatAt={(iso) => iso}
+        canResolve
+        onResolve={() => undefined}
+      />,
+    );
+    expect(html).toContain('data-testid="order-dispute-resolve"');
+    expect(html).toContain('Etirazı həll et');
+  });
+
+  it('US-048-AC4 çözülen itiraz kararı ve toptancının notunu gösterir, düğme yok', () => {
+    const html = wrap(
+      <OrderDisputeCard
+        order={order({
+          status: 'delivered',
+          dispute: {
+            id: 'x',
+            type: 'damaged',
+            description: '2 qutu əzilib',
+            status: 'accepted',
+            openedAt: '2026-12-25T09:30:00Z',
+            photoUrl: null,
+            resolutionNote: '2 qutu çıxıldı',
+            resolvedAt: '2026-12-25T11:00:00Z',
+          },
+        })}
+        formatAt={(iso) => iso}
+        canResolve
+      />,
+    );
+    expect(html).toContain('Qəbul edilib');
+    expect(html).toContain('2 qutu çıxıldı');
+    expect(html).toContain('Həll edilib: 2026-12-25T11:00:00Z');
+    expect(html).not.toContain('order-dispute-resolve');
   });
 
   it('otomatik onay rozeti', () => {

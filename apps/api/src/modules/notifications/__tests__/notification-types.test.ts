@@ -345,4 +345,30 @@ describe('teslimat bildirimleri (F5.1a, V13)', () => {
       ]);
     }
   });
+  it('US-048-AC4 itiraz sonucu perakendeciye, konu sipariş; karar kod, not yükte yok; 3 dil', () => {
+    const order = {
+      orderId: '0190a5b2-7c3e-7d4f-8a1b-2c3d4e5f6a70',
+      sellerId: '0190a5b2-7c3e-7d4f-8a1b-2c3d4e5f6a71',
+      buyerId: '0190a5b2-7c3e-7d4f-8a1b-2c3d4e5f6a72',
+      userId: '0190a5b2-7c3e-7d4f-8a1b-2c3d4e5f6a73',
+    };
+    expect(intentsForEvent('order.dispute_resolved', { ...order, decision: 'accepted' })).toEqual([
+      {
+        userId: order.userId,
+        businessId: order.buyerId,
+        type: 'order_dispute_resolved',
+        subjectId: order.orderId,
+        params: {},
+      },
+    ]);
+    expect(() =>
+      intentsForEvent('order.dispute_resolved', { ...order, decision: 'Bir koli əskik idi' }),
+    ).toThrow();
+    expect(NOTIFICATION_EVENT_TYPES).toContain('order.dispute_resolved');
+    expect(Object.keys(NOTIFICATION_TEMPLATES.order_dispute_resolved ?? {}).sort()).toEqual([
+      'az',
+      'ru',
+      'tr',
+    ]);
+  });
 });

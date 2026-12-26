@@ -122,8 +122,11 @@ export async function disputeSummaryTx(
     status: DisputeStatus;
     created_at: Date | string;
     file_id: string | null;
+    resolution_note: string | null;
+    resolved_at: Date | string | null;
   }>(
-    sql`select id, type, description, status, created_at, file_id from disputes
+    sql`select id, type, description, status, created_at, file_id, resolution_note, resolved_at
+          from disputes
          where order_id = ${orderId} order by created_at desc, id desc limit 1`,
   );
   const row = rows.rows[0];
@@ -143,6 +146,8 @@ export async function disputeSummaryTx(
       description: row.description,
       status: row.status,
       openedAt: iso(row.created_at),
+      resolutionNote: row.resolution_note,
+      resolvedAt: isoOrNull(row.resolved_at),
     },
     photo,
   };

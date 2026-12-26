@@ -405,7 +405,7 @@ test('E2E-07 F5.5-AC7 dış kargo: firma + takip no ile gönderim, iki tarafta f
   await sellerPage.context().close();
 });
 
-test('E2E-07 US-048-AC2 F5.3b-AC4: denemeli yolda toptancı iptal düğmesi, perakendeci itirazı ve itiraz kartı', async ({
+test('E2E-07 US-048-AC2 F5.3b-AC4 US-048-AC4 F5.4-AC8: denemeli yolda toptancı iptal düğmesi, perakendeci itirazı, toptancı kabulü', async ({
   browser,
 }) => {
   const id = randomUUID().replaceAll('-', '').slice(0, 6);
@@ -496,7 +496,7 @@ test('E2E-07 US-048-AC2 F5.3b-AC4: denemeli yolda toptancı iptal düğmesi, per
   await expect(buyerPage.getByTestId('order-dispute-card')).toContainText('Zədəli məhsul');
   await expect(buyerPage.getByTestId('order-confirm-card')).toHaveCount(0);
 
-  // Toptancı itirazı iki tarafla aynı içerikte görür; çözüm düğmesi yok (F5.4).
+  // Toptancı itirazı iki tarafla aynı içerikte görür.
   await sellerPage.reload();
   await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Etiraz edilib/);
   await expect(sellerPage.getByTestId('order-dispute-text')).toHaveText(
@@ -508,6 +508,41 @@ test('E2E-07 US-048-AC2 F5.3b-AC4: denemeli yolda toptancı iptal düğmesi, per
   // Cari: itirazda borç yazılmaz (çözüm F5.4).
   const open = await ledgerBalances(sellerPage, sellerId);
   expect(open.filter((row) => Number(row.balance) !== 0)).toHaveLength(0);
+
+  // F5.4-AC8: toptancı kabul eder — 2 → 1 teslim; önizleme yeni toplamı gösterir; not zorunlu.
+  const oldTotal = (await sellerPage.getByTestId('order-total').first().textContent()) ?? '';
+  await sellerPage.getByTestId('order-dispute-resolve').click();
+  const resolve = sellerPage.getByTestId('order-resolve-dialog');
+  await resolve.getByTestId('order-resolve-next').click();
+  await expect(resolve.getByText('Qərarı seçin.', { exact: true })).toBeVisible();
+  await resolve.getByTestId('order-resolve-accept').check();
+  await resolve.getByTestId('order-resolve-qty').fill('1');
+  const preview = resolve.getByTestId('order-resolve-preview');
+  await expect(preview).toContainText(oldTotal.trim());
+  await resolve.getByTestId('order-resolve-next').click();
+  await expect(resolve.getByText('Qeyd yazın.', { exact: true })).toBeVisible();
+  await resolve.getByTestId('order-resolve-note').fill('1 ədəd zədəli çıxıldı');
+  await shot(sellerPage, '23-toptanci-itiraz-cozumu-az');
+  await resolve.getByTestId('order-resolve-next').click();
+  const debt = (await resolve.getByTestId('order-resolve-review-debt').textContent()) ?? '';
+  await resolve.getByTestId('order-resolve-submit').click();
+  await expect(resolve).toHaveCount(0);
+  await expect(sellerPage.getByTestId('order-status').first()).toHaveText(/Çatdırılıb/);
+  await expect(sellerPage.getByTestId('order-total').first()).toHaveText(debt.trim());
+  await expect(sellerPage.getByTestId('order-dispute-status')).toHaveText('Qəbul edilib');
+
+  // Perakendeci: karar, not ve "teslim edilen" miktar; cariye tek borç (yarı tutar).
+  await buyerPage.reload();
+  await expect(buyerPage.getByTestId('order-dispute-status')).toHaveText('Qəbul edilib');
+  await expect(buyerPage.getByTestId('order-dispute-resolution')).toContainText(
+    '1 ədəd zədəli çıxıldı',
+  );
+  await expect(buyerPage.getByTestId('order-item-delivered')).toContainText('1');
+  await shot(buyerPage, '24-perakendeci-itiraz-sonucu-az');
+  const after = (await ledgerBalances(sellerPage, sellerId)).filter(
+    (row) => Number(row.balance) !== 0,
+  );
+  expect(after).toHaveLength(1);
 
   await buyerPage.context().close();
   await sellerPage.context().close();

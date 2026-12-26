@@ -61,6 +61,17 @@ export interface ItemChangeWrite {
   readonly reason: string | null;
 }
 
+/** F5.4: itiraz çözümündeki satır (fiyat kopyası + onaylanan / teslim edilen miktar). */
+export interface DisputeItemRow {
+  readonly id: string;
+  readonly qtyApproved: string | null;
+  readonly qtyDelivered: string | null;
+  readonly unitPrice: string;
+  readonly baseUnitPrice: string;
+  readonly vatRate: string;
+  readonly vatIncluded: boolean;
+}
+
 export interface ActiveConnectionRow {
   readonly id: string;
   readonly sellerId: string;
@@ -340,6 +351,8 @@ export class OrdersRepository {
       buyerId: string;
       userId: string;
       changes: readonly ItemChangeWrite[];
+      /** F5.4 (Mimar E7): `dispute` itiraz kabulü; varsayılan `approval` (F4.4a). */
+      kind?: 'approval' | 'dispute';
       now: Date;
     },
   ): Promise<void> {
@@ -354,6 +367,7 @@ export class OrdersRepository {
         oldQty: change.oldQty,
         newQty: change.newQty,
         reason: change.reason,
+        kind: input.kind ?? 'approval',
         userId: input.userId,
         createdAt: input.now,
       })),
@@ -472,6 +486,108 @@ export class OrdersRepository {
       .for('update');
     const row = rows[0];
     return row === undefined ? undefined : { ...row, status: row.status as OrderStatus };
+  }
+
+  /** F5.4: satıcının siparişi `FOR UPDATE` (itiraz çözümü; kilit sırası sipariş → teslimat → itiraz). */
+  async lockSellerConfirmOrderTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+  ): Promise<ConfirmOrderRow | undefined> {
+    const rows = await tx
+      .select({
+        id: orders.id,
+        number: orders.number,
+        sellerId: orders.sellerId,
+        buyerId: orders.buyerId,
+        branchId: orders.branchId,
+        status: orders.status,
+        currencyCode: orders.currencyCode,
+        subtotal: orders.subtotal,
+        discountTotal: orders.discountTotal,
+        vatTotal: orders.vatTotal,
+        total: orders.total,
+        fulfillmentWarehouseId: orders.fulfillmentWarehouseId,
+        paymentTermDays: orders.paymentTermDays,
+      })
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.sellerId, sellerId)))
+      .for('update');
+    const row = rows[0];
+    return row === undefined ? undefined : { ...row, status: row.status as OrderStatus };
+  }
+
+  /** F5.4: itiraz çözümünde siparişin satırları (toplam yeniden hesabı için fiyat kopyası). */
+  async disputeItemsTx(tx: Tx, sellerId: string, orderId: string): Promise<DisputeItemRow[]> {
+    return await tx
+      .select({
+        id: orderItems.id,
+        qtyApproved: orderItems.qtyApproved,
+        qtyDelivered: orderItems.qtyDelivered,
+        unitPrice: orderItems.unitPrice,
+        baseUnitPrice: orderItems.baseUnitPrice,
+        vatRate: orderItems.vatRate,
+        vatIncluded: orderItems.vatIncluded,
+      })
+      .from(orderItems)
+      .where(and(eq(orderItems.orderId, orderId), eq(orderItems.sellerId, sellerId)))
+      .orderBy(orderItems.createdAt, orderItems.id);
+  }
+
+  /** F5.4 (E1): teslim edilen miktarlar tek ifadede; guard yalnız `qty_delivered` değişimine izin verir. */
+  async writeDeliveredQtyTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+    items: readonly { readonly id: string; readonly qtyDelivered: string }[],
+  ): Promise<void> {
+    if (items.length === 0) return;
+    await tx.execute(
+      sql`update order_items i
+             set qty_delivered = v."qtyDelivered"
+            from jsonb_to_recordset(${JSON.stringify(items)}::jsonb)
+                 as v(id uuid, "qtyDelivered" numeric)
+           where i.id = v.id and i.order_id = ${orderId}::uuid and i.seller_id = ${sellerId}`,
+    );
+  }
+
+  /**
+   * F5.4 (US-048 AC4): `disputed → delivered`; guard yalnız `status`, `delivered_at`, toplamlar ve
+   * `updated_at` değişimine izin verir, kabulde toplamları satırlardan denetler.
+   */
+  async markResolvedTx(
+    tx: Tx,
+    orderId: string,
+    input: {
+      readonly now: Date;
+      readonly totals: {
+        readonly subtotal: string;
+        readonly discountTotal: string;
+        readonly vatTotal: string;
+        readonly total: string;
+      } | null;
+    },
+  ): Promise<void> {
+    await tx
+      .update(orders)
+      .set({
+        status: 'delivered',
+        deliveredAt: input.now,
+        ...(input.totals ?? {}),
+        updatedAt: input.now,
+      })
+      .where(eq(orders.id, orderId));
+  }
+
+  /** F5.4: itiraz çözümü bildirimi (DEFINER `order_notify_dispute_resolved` outbox'a yazar). */
+  async notifyDisputeResolvedTx(
+    tx: Tx,
+    orderId: string,
+    decision: 'accepted' | 'rejected',
+  ): Promise<void> {
+    await tx.execute(
+      sql`select order_notify_dispute_resolved(${orderId}::uuid, ${decision}::text)`,
+    );
   }
 
   /** F5.3a (V10): kesinleşme; guard yalnız `status`, `delivered_at`, `auto_confirmed`, `updated_at`. */

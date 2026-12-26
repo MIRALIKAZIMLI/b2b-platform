@@ -310,8 +310,9 @@ describe('F5.2a-ISO teslim kanıtı ve deneme kiracı izolasyonu', () => {
     expect(strangerRef).toEqual([]);
     expect(await sqlAs({ platform: true }, (c) => c.query(ref, [t.deliveryId]))).toBe('42501');
     // Bildirim alıcıları DEFINER'ları üçüncü işletmeye boş, platforma 42501. `order_confirm_recipients`
-    // yalnız satıcıya; F5.3a'dan beri `delivery_failed_recipients` alıcıya da dolu döner (onay ve
-    // itiraz bildirimi alıcı bağlamında yazılır; alıcılar yine toptancının yetkilileri).
+    // yalnız satıcıya. F5.4 (#129 b, F5.4-AC7): `delivery_failed_recipients` alıcı bağlamında artık
+    // 42501 (toptancı personel kimliği alıcıya dönmez); alıcı bağlamındaki onay/itiraz bildirimi
+    // DEFINER `delivery_notify_seller_staff` ile yazılır.
     for (const fn of ['delivery_failed_recipients', 'order_confirm_recipients']) {
       const arg = fn === 'delivery_failed_recipients' ? t.deliveryId : t.placed.orderId;
       expect(
@@ -341,14 +342,10 @@ describe('F5.2a-ISO teslim kanıtı ve deneme kiracı izolasyonu', () => {
       ).toBe('ok');
       expect(own.length, fn).toBeGreaterThan(0);
       if (fn === 'delivery_failed_recipients') {
-        let buyerRows: unknown[] = [];
         expect(
-          await sqlAs(buyerCtx(t.placed), async (c) => {
-            buyerRows = (await c.query(`select * from ${fn}($1)`, [arg])).rows;
-          }),
+          await sqlAs(buyerCtx(t.placed), (c) => c.query(`select * from ${fn}($1)`, [arg])),
           fn,
-        ).toBe('ok');
-        expect(buyerRows, fn).toEqual(own);
+        ).toBe('42501');
       }
     }
   });

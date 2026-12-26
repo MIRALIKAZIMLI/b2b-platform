@@ -9,6 +9,7 @@ export * from './cart-submit';
 export * from './orders';
 export * from './deliveries';
 export * from './order-view';
+export * from './order-totals';
 export * from './documents';
 export * from './browse-view';
 export * from './buyer-registration';

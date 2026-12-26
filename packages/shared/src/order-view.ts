@@ -5,6 +5,7 @@ import { TZDate } from '@date-fns/tz';
 import { CART_QTY_PATTERN } from './cart';
 import { DISPUTE_TYPES, type DisputeType } from './deliveries';
 import { ORDER_STATUSES, type OrderStatus } from './orders';
+import { orderTotals } from './order-totals';
 import { compareDecimalText } from './tier-prices';
 
 // ---------------------------------------------------------------- liste
@@ -571,4 +572,144 @@ export function failedAttemptCancelAllowed(
     order.delivery.provider === 'own_courier' &&
     order.delivery.attemptCount >= 1
   );
+}
+
+// ---------------------------------------------------------------- F5.4 itiraz çözümü (web + mobil)
+
+/** Çözüm notu üst sınırı (openapi `resolve-dispute`; K1 = A iki kararda zorunlu). */
+export const RESOLUTION_NOTE_MAX = 1000;
+
+/** "İtirazı çöz" düğmesi: toptancı, `orders.resolve_dispute`, sipariş `disputed` ve açık itiraz. */
+export function canResolveDispute(
+  side: 'seller' | 'buyer',
+  order: {
+    readonly status: OrderStatus;
+    readonly dispute: { readonly status: string } | null;
+  },
+  permissions: readonly { readonly code: string }[],
+): boolean {
+  return (
+    side === 'seller' &&
+    order.status === 'disputed' &&
+    order.dispute?.status === 'open' &&
+    hasPermission(permissions, 'orders.resolve_dispute')
+  );
+}
+
+export type DisputeDecision = 'accept' | 'reject';
+
+export interface ResolutionItemRef {
+  readonly id: string;
+  readonly qtyApproved: string | null;
+  readonly unitPrice: string;
+  readonly vatRate: string;
+}
+
+export interface ResolutionForm {
+  readonly decision: DisputeDecision | null;
+  readonly note: string;
+  /** Satır kimliği → teslim edilen miktar metni (yalnız kabulde; boş satır onaylanan sayılır). */
+  readonly delivered: ReadonlyMap<string, string>;
+}
+
+export type ResolutionLineError = 'invalid' | 'exceeds';
+export type ResolutionFormError =
+  'decision_required' | 'note_required' | 'note_too_long' | 'lines_invalid' | 'no_reduction';
+
+/** Varsayılan: karar yok, not boş, her satır onaylanan miktarla dolu. */
+export function initialResolutionForm(items: readonly ResolutionItemRef[]): ResolutionForm {
+  return {
+    decision: null,
+    note: '',
+    delivered: new Map(items.map((item) => [item.id, formatOrderQty(item.qtyApproved ?? '0')])),
+  };
+}
+
+/**
+ * Form denetimi (sunucu da denetler): karar ve not (kırpılmış 1–1000) zorunlu; kabulde her satır geçerli
+ * miktar, onaylanandan büyük değil, en az bir satır azalmış.
+ */
+export function checkResolutionForm(
+  items: readonly ResolutionItemRef[],
+  form: ResolutionForm,
+): {
+  readonly error: ResolutionFormError | null;
+  readonly lines: ReadonlyMap<string, ResolutionLineError>;
+} {
+  const lines = new Map<string, ResolutionLineError>();
+  let reduced = 0;
+  if (form.decision === 'accept') {
+    for (const item of items) {
+      const approved = item.qtyApproved ?? '0';
+      const text = (form.delivered.get(item.id) ?? '').trim();
+      const value = text === '' ? approved : text;
+      if (!CART_QTY_PATTERN.test(value)) {
+        lines.set(item.id, 'invalid');
+        continue;
+      }
+      const cmp = compareDecimalText(value, approved);
+      if (cmp > 0) lines.set(item.id, 'exceeds');
+      else if (cmp < 0) reduced += 1;
+    }
+  }
+  const note = form.note.trim();
+  let error: ResolutionFormError | null = null;
+  if (form.decision === null) error = 'decision_required';
+  else if (lines.size > 0) error = 'lines_invalid';
+  else if (form.decision === 'accept' && reduced === 0) error = 'no_reduction';
+  else if (note.length === 0) error = 'note_required';
+  else if (note.length > RESOLUTION_NOTE_MAX) error = 'note_too_long';
+  return { error, lines };
+}
+
+/** `POST /orders/{id}/resolve-dispute` gövdesi (form geçerli olmalı). Yalnız azalan satırlar gider. */
+export function buildResolveDisputeBody(
+  items: readonly ResolutionItemRef[],
+  form: ResolutionForm,
+):
+  | {
+      readonly decision: 'accept';
+      readonly note: string;
+      readonly lines: { itemId: string; qtyDelivered: string }[];
+    }
+  | { readonly decision: 'reject'; readonly note: string } {
+  if (checkResolutionForm(items, form).error !== null || form.decision === null) {
+    throw new Error('resolution form invalid');
+  }
+  const note = form.note.trim();
+  if (form.decision === 'reject') return { decision: 'reject', note };
+  const lines = items.flatMap((item) => {
+    const approved = item.qtyApproved ?? '0';
+    const text = (form.delivered.get(item.id) ?? '').trim();
+    const value = text === '' ? approved : text;
+    return compareDecimalText(value, approved) < 0
+      ? [{ itemId: item.id, qtyDelivered: value }]
+      : [];
+  });
+  return { decision: 'accept', note, lines };
+}
+
+/**
+ * Kabul önizlemesi: yeni sipariş toplamı (tek kaynak `orderTotals`; sunucu yine hesaplar). Geçersiz
+ * miktar varsa null. İndirim toplamı önizlemede gösterilmez (taban fiyat görünümde yok).
+ */
+export function previewResolutionTotal(
+  items: readonly ResolutionItemRef[],
+  form: ResolutionForm,
+  vatIncluded: boolean,
+): string | null {
+  if (checkResolutionForm(items, { ...form, decision: 'accept' }).lines.size > 0) return null;
+  return orderTotals(
+    items.map((item) => {
+      const approved = item.qtyApproved ?? '0';
+      const text = (form.delivered.get(item.id) ?? '').trim();
+      return {
+        unitPrice: item.unitPrice,
+        baseUnitPrice: item.unitPrice,
+        vatRate: item.vatRate,
+        vatIncluded,
+        qty: text === '' ? approved : text,
+      };
+    }),
+  ).total;
 }

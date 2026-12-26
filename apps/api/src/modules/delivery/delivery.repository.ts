@@ -260,6 +260,57 @@ export class DeliveryRepository {
     });
   }
 
+  /** F5.4: siparişin açık itirazı `FOR UPDATE` (kilit sırası sipariş → teslimat → itiraz). */
+  async lockOpenDisputeTx(
+    tx: Tx,
+    sellerId: string,
+    orderId: string,
+  ): Promise<{ readonly id: string; readonly type: string } | undefined> {
+    const rows = await tx
+      .select({ id: disputes.id, type: disputes.type })
+      .from(disputes)
+      .where(
+        and(
+          eq(disputes.orderId, orderId),
+          eq(disputes.sellerId, sellerId),
+          eq(disputes.status, 'open'),
+        ),
+      )
+      .for('update');
+    return rows[0];
+  }
+
+  /** F5.4 (K1 = A): itiraz çözümü; 🔒 not yalnız tabloya (log/outbox/audit'e girmez). */
+  async resolveDisputeTx(
+    tx: Tx,
+    disputeId: string,
+    input: {
+      readonly status: 'accepted' | 'rejected';
+      readonly note: string;
+      readonly resolvedBy: string;
+      readonly now: Date;
+    },
+  ): Promise<void> {
+    await tx
+      .update(disputes)
+      .set({
+        status: input.status,
+        resolutionNote: input.note,
+        resolvedBy: input.resolvedBy,
+        resolvedAt: input.now,
+        updatedAt: input.now,
+      })
+      .where(eq(disputes.id, disputeId));
+  }
+
+  /** F5.4: `disputed → resolved` (satıcı; guard yalnız durum ve `updated_at`). */
+  async markResolvedTx(tx: Tx, deliveryId: string, now: Date): Promise<void> {
+    await tx
+      .update(deliveries)
+      .set({ status: 'resolved', updatedAt: now })
+      .where(eq(deliveries.id, deliveryId));
+  }
+
   /** F5.3a (US-048 AC3): süresi dolmuş, onay bekleyen siparişler (yalnız bağlamsız sistem işlemi). */
   async dueAutoConfirmsTx(
     tx: Tx,
@@ -390,6 +441,21 @@ export class DeliveryRepository {
       sql`select user_id from delivery_failed_recipients(${deliveryId}::uuid)`,
     );
     return rows.rows.map((row) => row.user_id);
+  }
+
+  /**
+   * F5.4 (#129 b, Mimar E4): alıcı bağlamında toptancı personeline bildirim. DEFINER
+   * `delivery_notify_seller_staff` alıcıları DB'de çözer ve outbox'a yazar; kimlik uygulamaya dönmez.
+   */
+  async notifySellerStaffTx(
+    tx: Tx,
+    deliveryId: string,
+    type: 'order.delivered' | 'order.disputed',
+    code: string,
+  ): Promise<void> {
+    await tx.execute(
+      sql`select delivery_notify_seller_staff(${deliveryId}::uuid, ${type}::text, ${code}::text)`,
+    );
   }
 
   /**

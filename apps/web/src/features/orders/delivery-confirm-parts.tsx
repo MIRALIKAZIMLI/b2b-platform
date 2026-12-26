@@ -8,9 +8,15 @@
 //   🔒 Açıklama yalnız istek gövdesinde gider; hata metnine ve log'a girmez.
 // - `409` (süre doldu, başkası onayladı, itiraz edilmiş) bilgi gösterir ve sayfa kendiliğinden yenilenir.
 // - Toptancıda "Çatdırılma sübutu" kartı: fotoğraf (süreli bağlantı), teslim anı; konum uyuşmazlığı ve
-//   mesafe YALNIZ toptancıya (V7). İtiraz kartı iki tarafa; çözüm düğmesi F5.4'te.
+//   mesafe YALNIZ toptancıya (V7). İtiraz kartı iki tarafa.
+// - F5.4 (US-048 AC4): itiraz kartında toptancıya "İtirazı çöz" (yalnız `orders.resolve_dispute`, açık
+//   itiraz). Pencere iki adımlı: (1) Kabul / Ret seçimi; kabulde satır başına teslim edilen miktar
+//   (onaylananla dolu, yalnız azaltılabilir) ve yeni toplam önizlemesi; not iki kararda zorunlu (K1 = A).
+//   (2) Özet: "cariye X borç yazılacak, geri alınamaz" → gönder. Anahtar pencere başına sabit (tek sonuç).
+//   Çözülen itirazda kart karar rozeti ve toptancının notunu iki tarafa gösterir.
 import {
   checkDisputeForm,
+  checkResolutionForm,
   confirmTimeLeft,
   createSingleFlight,
   DISPUTE_DESCRIPTION_MAX,
@@ -18,11 +24,17 @@ import {
   type DisputeForm,
   type DisputeType,
   EMPTY_DISPUTE_FORM,
+  formatOrderQty,
+  initialResolutionForm,
+  pickLocalizedText,
+  previewResolutionTotal,
+  RESOLUTION_NOTE_MAX,
+  type ResolutionForm,
 } from '@b2b/shared';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../ui/dialog';
-import { Button, Card, Field, TextArea } from '../ui/primitives';
+import { Button, Card, Field, TextArea, TextInput } from '../ui/primitives';
 import { DISPUTE_PHOTO_CONTENT_TYPES, type Order } from './api';
 
 /** Dakikada bir yenilenen "şimdi" (kalan süre metni için; geri sayım yok). */
@@ -393,23 +405,40 @@ export function OrderProofCard({
   );
 }
 
-/** İtiraz kartı: tür, açıklama, fotoğraf, açılış zamanı (iki taraf). Çözüm düğmesi yok (F5.4). */
+const DISPUTE_STATUS_TONE: Record<'open' | 'accepted' | 'rejected', string> = {
+  open: 'bg-rose-50 text-rose-700 ring-rose-600/20',
+  accepted: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+  rejected: 'bg-slate-100 text-slate-700 ring-slate-500/20',
+};
+
+/**
+ * İtiraz kartı: tür, açıklama, fotoğraf, açılış zamanı (iki taraf). F5.4: çözülünce karar ve not;
+ * açıkken toptancıya "İtirazı çöz" (yalnız `canResolve`).
+ */
 export function OrderDisputeCard({
   order,
   formatAt,
+  canResolve = false,
+  onResolve,
 }: {
   order: Order;
   formatAt: (iso: string) => string;
+  canResolve?: boolean;
+  onResolve?: () => void;
 }) {
   const t = useTranslations('orders');
   const dispute = order.dispute;
   if (dispute === null) return null;
+  const resolved = dispute.status !== 'open';
   return (
-    <Card className="space-y-3 border-rose-200/80 p-5">
+    <Card className={`space-y-3 p-5 ${resolved ? '' : 'border-rose-200/80'}`}>
       <div data-testid="order-dispute-card" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-900">{t('dispute_card.title')}</h2>
-          <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-rose-600/20 ring-inset">
+          <span
+            data-testid="order-dispute-status"
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${DISPUTE_STATUS_TONE[dispute.status]}`}
+          >
             {t(`dispute_card.status.${dispute.status}`)}
           </span>
         </div>
@@ -435,8 +464,282 @@ export function OrderDisputeCard({
         <p className="text-xs text-slate-500 tabular-nums">
           {t('dispute_card.opened_at')} {formatAt(dispute.openedAt)}
         </p>
+        {resolved && dispute.resolutionNote !== null && (
+          <div
+            className="space-y-1 rounded-xl bg-slate-50 px-3.5 py-3"
+            data-testid="order-dispute-resolution"
+          >
+            <p className="text-xs font-medium text-slate-500">{t('resolve.note_title')}</p>
+            <p className="text-sm break-words whitespace-pre-wrap text-slate-800">
+              {dispute.resolutionNote}
+            </p>
+            {dispute.resolvedAt !== null && (
+              <p className="text-xs text-slate-500 tabular-nums">
+                {t('resolve.resolved_at')} {formatAt(dispute.resolvedAt)}
+              </p>
+            )}
+          </div>
+        )}
+        {canResolve && !resolved && (
+          <Button data-testid="order-dispute-resolve" onClick={onResolve}>
+            {t('resolve.action')}
+          </Button>
+        )}
       </div>
     </Card>
+  );
+}
+
+/**
+ * F5.4 itiraz çözümü penceresi (US-048 AC4). Adım 1 form, adım 2 özet + gönder. Çift tıklama tek
+ * istek (tek uçuş kilidi + sabit anahtar çağıranda). 🔒 Not yalnız istek gövdesinde gider.
+ */
+export function ResolveDisputeDialog({
+  order,
+  unitText,
+  money,
+  busy,
+  error,
+  onClose,
+  onSubmit,
+}: {
+  order: Order;
+  unitText: (code: string) => string;
+  money: (amount: string) => string;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSubmit: (form: ResolutionForm) => void;
+}) {
+  const t = useTranslations('orders');
+  const locale = useLocale();
+  const items = order.items;
+  const [form, setForm] = useState<ResolutionForm>(() => initialResolutionForm(items));
+  const [touched, setTouched] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const flight = useRef(createSingleFlight());
+  useEffect(() => {
+    if (!busy) flight.current.release();
+  }, [busy]);
+  const check = checkResolutionForm(items, form);
+  const problem = touched ? check.error : null;
+  const preview =
+    form.decision === 'accept' ? previewResolutionTotal(items, form, order.vatIncluded) : null;
+  const debt = form.decision === 'accept' ? (preview ?? order.total) : order.total;
+  return (
+    <Dialog labelledBy="order-resolve-title" describedBy="order-resolve-body" onClose={onClose}>
+      <div className="space-y-5" data-testid="order-resolve-dialog">
+        <div className="space-y-1">
+          <h2 id="order-resolve-title" className="text-lg font-semibold text-slate-900">
+            {reviewing ? t('resolve.review_title') : t('resolve.title')}
+          </h2>
+          <p id="order-resolve-body" className="text-sm text-slate-500">
+            {reviewing ? t('resolve.review_body') : t('resolve.body')}
+          </p>
+        </div>
+        {reviewing ? (
+          <dl className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 text-sm">
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">{t('resolve.decision_label')}</dt>
+              <dd
+                className="font-medium text-slate-900"
+                data-testid="order-resolve-review-decision"
+              >
+                {t(`resolve.decision.${form.decision ?? 'reject'}`)}
+              </dd>
+            </div>
+            {form.decision === 'accept' && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">{t('resolve.old_total')}</dt>
+                <dd className="text-slate-400 tabular-nums line-through">{money(order.total)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-3">
+              <dt className="text-slate-500">{t('resolve.debt')}</dt>
+              <dd
+                className="font-semibold text-slate-900 tabular-nums"
+                data-testid="order-resolve-review-debt"
+              >
+                {money(debt)}
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <>
+            <fieldset className="grid gap-2 sm:grid-cols-2">
+              <legend className="mb-2 text-sm font-medium text-slate-900">
+                {t('resolve.decision_label')}
+              </legend>
+              {(['accept', 'reject'] as const).map((decision) => (
+                <label
+                  key={decision}
+                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200/80 px-3.5 py-3 text-sm text-slate-800 transition-colors duration-200 hover:border-slate-300 has-[:checked]:border-indigo-400 has-[:checked]:bg-indigo-50/60"
+                >
+                  <input
+                    type="radio"
+                    name="resolve-decision"
+                    value={decision}
+                    className="mt-0.5"
+                    checked={form.decision === decision}
+                    disabled={busy}
+                    data-testid={`order-resolve-${decision}`}
+                    onChange={() => {
+                      setForm((current) => ({ ...current, decision }));
+                    }}
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block font-medium">{t(`resolve.decision.${decision}`)}</span>
+                    <span className="block text-xs text-slate-500">
+                      {t(`resolve.decision_hint.${decision}`)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              {problem === 'decision_required' && (
+                <p role="alert" className="text-xs font-medium text-rose-600 sm:col-span-2">
+                  {t('resolve.error.decision_required')}
+                </p>
+              )}
+            </fieldset>
+            {form.decision === 'accept' && (
+              <div className="space-y-3" data-testid="order-resolve-lines">
+                <p className="text-sm font-medium text-slate-900">{t('resolve.lines_label')}</p>
+                <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
+                  {items.map((item) => {
+                    const lineError = check.lines.get(item.id);
+                    const value = form.delivered.get(item.id) ?? '';
+                    const approved = formatOrderQty(item.qtyApproved ?? '0');
+                    const reduced =
+                      value.trim() !== '' && value.trim() !== approved && lineError === undefined;
+                    return (
+                      <li
+                        key={item.id}
+                        data-testid="order-resolve-line"
+                        className={`grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_9rem] sm:items-center ${
+                          reduced ? 'bg-amber-50/60' : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900">
+                            {pickLocalizedText(item.name, locale) ?? ''}
+                          </p>
+                          <p className="text-xs text-slate-500 tabular-nums">
+                            {t('resolve.approved_qty', {
+                              qty: approved,
+                              unit: unitText(item.unitCode),
+                            })}
+                          </p>
+                        </div>
+                        <div className="space-y-1">
+                          <TextInput
+                            aria-label={t('resolve.delivered_label')}
+                            inputMode="decimal"
+                            value={value}
+                            disabled={busy}
+                            invalid={touched && lineError !== undefined}
+                            data-testid="order-resolve-qty"
+                            onChange={(event) => {
+                              const next = new Map(form.delivered);
+                              next.set(item.id, event.target.value);
+                              setForm((current) => ({ ...current, delivered: next }));
+                            }}
+                          />
+                          {touched && lineError !== undefined && (
+                            <p role="alert" className="text-xs font-medium text-rose-600">
+                              {t(`resolve.error.line_${lineError}`)}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="text-slate-500">{t('resolve.new_total')}</span>
+                  <span className="tabular-nums" data-testid="order-resolve-preview">
+                    {preview !== null && preview !== order.total && (
+                      <span className="mr-2 text-slate-400 line-through">{money(order.total)}</span>
+                    )}
+                    <span className="font-semibold text-slate-900">
+                      {preview === null ? '—' : money(preview)}
+                    </span>
+                  </span>
+                </div>
+                {problem === 'no_reduction' && (
+                  <p role="alert" className="text-xs font-medium text-rose-600">
+                    {t('resolve.error.no_reduction')}
+                  </p>
+                )}
+              </div>
+            )}
+            <Field
+              id="order-resolve-note"
+              label={t('resolve.note_label')}
+              error={
+                problem === 'note_required' || problem === 'note_too_long'
+                  ? t(`resolve.error.${problem}`)
+                  : undefined
+              }
+            >
+              <TextArea
+                id="order-resolve-note"
+                rows={3}
+                maxLength={RESOLUTION_NOTE_MAX}
+                value={form.note}
+                disabled={busy}
+                invalid={problem === 'note_required'}
+                data-testid="order-resolve-note"
+                onChange={(event) => {
+                  setForm((current) => ({ ...current, note: event.target.value }));
+                }}
+              />
+            </Field>
+          </>
+        )}
+        {error !== null && (
+          <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              if (reviewing) setReviewing(false);
+              else onClose();
+            }}
+          >
+            {reviewing ? t('resolve.back') : t('resolve.cancel')}
+          </Button>
+          {reviewing ? (
+            <Button
+              data-autofocus
+              disabled={busy}
+              data-testid="order-resolve-submit"
+              onClick={() => {
+                flight.current.run(() => {
+                  onSubmit(form);
+                });
+              }}
+            >
+              {busy ? t('busy') : t('resolve.submit')}
+            </Button>
+          ) : (
+            <Button
+              disabled={busy}
+              data-testid="order-resolve-next"
+              onClick={() => {
+                setTouched(true);
+                if (check.error === null) setReviewing(true);
+              }}
+            >
+              {t('resolve.next')}
+            </Button>
+          )}
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

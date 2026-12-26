@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-25 (F5.3b teslim onay ekranları).
+Son güncelleme: 2026-12-26 (F5.4 itiraz çözümü).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -50,17 +50,18 @@ Son güncelleme: 2026-12-25 (F5.3b teslim onay ekranları).
 | F4 | #106–#120 | şube sepeti + şube onayı; sipariş çekirdeği ve sepet bölünmesi; toptancı onay/red/hazırlık + stok rezervasyonu; sipariş listesi/detayı (web + mobil); iptaller + bağlantı iptali kancaları; sipariş PDF belgesi (`documents`); tekrar sipariş |
 | F4.9 | #121 | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
 
-| F5.1a | #122 | `deliveries` (0055) + `DeliveryStateMachine`; kargocu atama/yeniden atama (`ready_to_ship`), yola çıktım (stok `ship` → teslimat `in_transit` → sipariş `shipped`); `/deliveries`, `/mine`, `/couriers` |
+| F5.1a | #122 | `deliveries` (0055) + `DeliveryStateMachine`; kargocu atama, yola çıktım (stok `ship` → `in_transit` → `shipped`); `/deliveries`, `/mine`, `/couriers` |
 | F5.1b | #123 | toptancı web: kargocu atama penceresi, sipariş detayında kargocu kartı, `/seller/deliveries` |
-| F5.1c | #124 | kargocu mobil "Bugün" (`delivery.update_own`, yalnız mobil), Yola çıktım, tel/harita, push yönlendirmesi |
-| F5.2a | #125 | kanıt + deneme (0056); `/deliveries/{id}/delivered` (Idempotency-Key, foto/konum/çevrimdışı an), `/failed`; satıcı iptali `ready_to_ship` / denemeli `shipped` (ADR-0025 port) |
-| F5.2b | #126 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `requireDeliveryPhoto`; `/failed` isteğe bağlı Idempotency-Key |
-| F5.5 | #127 | dış kargo (0057): `manual_carrier` firma + takip no → `in_transit` → stok `ship` → `shipped`; `/deliveries/{id}/carrier-delivered` (sunucu zamanı); iptal denemesiz |
-| F5.6a | #128 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances` (FIFO `overdue`, `dueNext7Days`), `/ledger/entries` (devir, yürüyen bakiye), açılış + düzeltme (`ledger.adjust`) |
+| F5.1c | #124 | kargocu mobil "Bugün" (`delivery.update_own`), Yola çıktım, push yönlendirmesi |
+| F5.2a | #125 | kanıt + deneme (0056); `/deliveries/{id}/delivered`, `/failed`; satıcı iptali `ready_to_ship` / denemeli `shipped` (ADR-0025) |
+| F5.2b | #126 | mobil `/deliveries/[id]` (konum, foto, 5 neden); `/failed` isteğe bağlı Idempotency-Key |
+| F5.5 | #127 | dış kargo (0057): firma + takip no → `in_transit` → `shipped`; `/deliveries/{id}/carrier-delivered` (sunucu zamanı) |
+| F5.6a | #128 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances`, `/ledger/entries`; açılış + düzeltme (`ledger.adjust`) |
 | F5.3a | #129 | onay/itiraz (0059): `/orders/{id}/confirm-delivery`, `/dispute` (`disputes`); iş `delivery.auto_confirm` (+ 24. sa hatırlatma, K1 = A); borç aynı işlemde |
-| F5.3b | 🔄 | teslim onayı/itiraz ekranları (web + mobil): kalan süre, `Qəbul etdim`, itiraz (tür, açıklama, fotoğraf); toptancıda kanıt (konum uyuşmazlığı yalnız burada) ve itiraz kartı; denemeli yolda toptancı iptali; E2E-07 tamamı |
+| F5.3b | #130 | onay/itiraz ekranları (web + mobil); toptancıda kanıt + itiraz kartı; denemeli yolda iptal; E2E-07 |
+| F5.4 | 🔄 | itiraz çözümü (0060): `/orders/{id}/resolve-dispute` kabul (`qty_delivered`) / ret, not zorunlu; tek borç; web "İtirazı çöz" |
 
-Son migration `0059`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
+Son migration `0060`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks/F5-faz-spesifikasyonu.md](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı). F4 adım ayrıntısı arşivde.
 
 **F5.1a:** kilit sipariş → teslimat; iki durum aynı işlemde (`delivery → inventory` yok). Uygun kargocu = aktif üye + `delivery.update_own`. `orders` teslimat/itiraz tablolarını yalnız `orders/delivery-read.ts`'te okur.
 
@@ -68,7 +69,7 @@ Son migration `0059`. **F1–F4 tamam**, F5 sürüyor (spesifikasyon [docs/tasks
 
 **F5.6a cari:** yazım yalnız `LedgerService.postTx` (satıcı bağlamı + `created_by`; `payment` bekçide F5.7a'ya kadar 23514); `app_user` UPDATE yetkisi yok → `FOR UPDATE` yok, yarış benzersiz dizinle. Karşı taraf adı/saat dilimi DEFINER `ledger_counterparties`; temsilci = çiftin son bağlantısındaki `sales_rep`.
 
-**F5.3a:** onay ve otomatik onay siparişin **alıcı** bağlamında tek yol (`DeliveryConfirmationService.confirmTx`; otomatikte kullanıcı boş); borç `postOrderDeliveredTx` (bekçi tutarı siparişe kilitler, ertelenmiş kısıt borçsuz `delivered`'ı reddeder, toplam 0 hariç). DB süreyi `now()` ile denetler: testte fikstür gerçek saatten ~50 sa geride. İtiraz açıklaması log/outbox/audit'e girmez.
+**F5.3a:** onay ve otomatik onay siparişin **alıcı** bağlamında tek yol (`DeliveryConfirmationService.confirmTx`; otomatikte kullanıcı boş); borç `postOrderDeliveredTx` (bekçi tutarı siparişe kilitler, ertelenmiş kısıt borçsuz `delivered`'ı reddeder, toplam 0 hariç). DB süreyi `now()` ile denetler: testte fikstür gerçek saatten ~50 sa geride. İtiraz açıklaması ve çözüm notu log/outbox/audit'e girmez. **F5.4:** sipariş toplamı tek kaynak `@b2b/shared` `orderTotals` = SQL `order_totals_from_items`; borç vadesi DB'de `ledger_order_due_date`; alıcı bağlamında toptancı personeline bildirim yalnız DEFINER `delivery_notify_seller_staff`.
 
 **F5.2b kuyruk** (`mobile/.../deliveries/offline-queue.ts`): dokunuş önce diske, sonra gönderim; anahtar + an bir kez; foto `fileId` kayıtta; çıkışta silinir.
 

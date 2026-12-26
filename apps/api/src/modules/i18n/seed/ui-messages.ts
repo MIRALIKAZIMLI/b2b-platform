@@ -7,7 +7,7 @@
 // F2.5b: şubeler ve onay kuralı; F3.1: birim kataloğu; F3.2b: kategori, marka, faaliyet alanı;
 // F3.3b: toptancı ürün listesi ve formu; F3.6b: fiyat ekranları; F3.5b: Excel içe aktarma sihirbazı;
 // F3.11c: Excel stok sayımı; F3.11d: mobil depo ekranı; F3.12b: perakendeci ürün ekranı; F4.1b:
-// şube sepeti; F4.6b: sipariş listesi ve detay).
+// şube sepeti; F4.6b: sipariş listesi ve detay; F5.4: itiraz çözümü `orders.resolve.*`).
 // Taslak AI tarafından yazıldı; platform sahibi PR'da gözden geçirir (az/ru/tr onayı bekliyor).
 // Yer tutucular next-intl (ICU) biçiminde: {phone}.
 import type { ErrorMessageText } from './error-messages';
@@ -10522,5 +10522,160 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     az: 'Məkan uyğun gəlmir',
     ru: 'Местоположение не совпадает',
     tr: 'Konum uyuşmuyor',
+  },
+  'orders.line.delivered': {
+    az: 'Təhvil verilən: {qty}',
+    ru: 'Доставлено: {qty}',
+    tr: 'Teslim edilen: {qty}',
+  },
+  'orders.resolve.action': {
+    az: 'Etirazı həll et',
+    ru: 'Рассмотреть претензию',
+    tr: 'İtirazı çöz',
+  },
+  'orders.resolve.title': {
+    az: 'Etirazı həll et',
+    ru: 'Рассмотрение претензии',
+    tr: 'İtirazı çöz',
+  },
+  'orders.resolve.body': {
+    az: 'Qərarı seçin və alıcıya qeyd yazın. Qeyd hər iki qərarda məcburidir.',
+    ru: 'Выберите решение и напишите комментарий покупателю. Комментарий обязателен при любом решении.',
+    tr: 'Kararı seçin ve alıcıya not yazın. Not iki kararda da zorunludur.',
+  },
+  'orders.resolve.decision_label': {
+    az: 'Qərar',
+    ru: 'Решение',
+    tr: 'Karar',
+  },
+  'orders.resolve.decision.accept': {
+    az: 'Qəbul et',
+    ru: 'Принять',
+    tr: 'Kabul et',
+  },
+  'orders.resolve.decision.reject': {
+    az: 'Rədd et',
+    ru: 'Отклонить',
+    tr: 'Reddet',
+  },
+  'orders.resolve.decision_hint.accept': {
+    az: 'Təhvil verilən miqdarı azaldın; borc yeni məbləğlə yazılır.',
+    ru: 'Уменьшите доставленное количество; долг запишется по новой сумме.',
+    tr: 'Teslim edilen miktarı azaltın; borç yeni tutarla yazılır.',
+  },
+  'orders.resolve.decision_hint.reject': {
+    az: 'Sifariş dəyişmir; borc tam məbləğlə yazılır.',
+    ru: 'Заказ не меняется; долг запишется на полную сумму.',
+    tr: 'Sipariş değişmez; borç tam tutarla yazılır.',
+  },
+  'orders.resolve.lines_label': {
+    az: 'Təhvil verilən miqdar',
+    ru: 'Доставленное количество',
+    tr: 'Teslim edilen miktar',
+  },
+  'orders.resolve.approved_qty': {
+    az: 'Təsdiqlənən: {qty} {unit}',
+    ru: 'Подтверждено: {qty} {unit}',
+    tr: 'Onaylanan: {qty} {unit}',
+  },
+  'orders.resolve.delivered_label': {
+    az: 'Təhvil verilən miqdar',
+    ru: 'Доставленное количество',
+    tr: 'Teslim edilen miktar',
+  },
+  'orders.resolve.new_total': {
+    az: 'Yeni məbləğ',
+    ru: 'Новая сумма',
+    tr: 'Yeni tutar',
+  },
+  'orders.resolve.old_total': {
+    az: 'Əvvəlki məbləğ',
+    ru: 'Прежняя сумма',
+    tr: 'Önceki tutar',
+  },
+  'orders.resolve.note_label': {
+    az: 'Alıcıya qeyd',
+    ru: 'Комментарий покупателю',
+    tr: 'Alıcıya not',
+  },
+  'orders.resolve.note_title': {
+    az: 'Satıcının cavabı',
+    ru: 'Ответ продавца',
+    tr: 'Satıcının yanıtı',
+  },
+  'orders.resolve.resolved_at': {
+    az: 'Həll edilib:',
+    ru: 'Рассмотрена:',
+    tr: 'Çözüldü:',
+  },
+  'orders.resolve.next': {
+    az: 'Davam et',
+    ru: 'Далее',
+    tr: 'Devam et',
+  },
+  'orders.resolve.back': {
+    az: 'Geri',
+    ru: 'Назад',
+    tr: 'Geri',
+  },
+  'orders.resolve.cancel': {
+    az: 'İmtina',
+    ru: 'Отмена',
+    tr: 'Vazgeç',
+  },
+  'orders.resolve.review_title': {
+    az: 'Qərarı təsdiqləyin',
+    ru: 'Подтвердите решение',
+    tr: 'Kararı onaylayın',
+  },
+  'orders.resolve.review_body': {
+    az: 'Göstərilən məbləğ alıcının cari hesabına borc kimi yazılacaq. Bu addım geri qaytarılmır.',
+    ru: 'Указанная сумма будет записана в долг покупателя. Это действие нельзя отменить.',
+    tr: 'Gösterilen tutar alıcının carisine borç olarak yazılacak. Bu adım geri alınamaz.',
+  },
+  'orders.resolve.debt': {
+    az: 'Cariyə yazılacaq borc',
+    ru: 'Долг к записи',
+    tr: 'Cariye yazılacak borç',
+  },
+  'orders.resolve.submit': {
+    az: 'Təsdiqlə və göndər',
+    ru: 'Подтвердить и отправить',
+    tr: 'Onayla ve gönder',
+  },
+  'orders.resolve.conflict': {
+    az: 'Etiraz artıq həll edilib və ya vəziyyət dəyişib. Səhifə yeniləndi.',
+    ru: 'Претензия уже рассмотрена или статус изменился. Страница обновлена.',
+    tr: 'İtiraz zaten çözülmüş ya da durum değişmiş. Sayfa yenilendi.',
+  },
+  'orders.resolve.error.decision_required': {
+    az: 'Qərarı seçin.',
+    ru: 'Выберите решение.',
+    tr: 'Kararı seçin.',
+  },
+  'orders.resolve.error.note_required': {
+    az: 'Qeyd yazın.',
+    ru: 'Напишите комментарий.',
+    tr: 'Not yazın.',
+  },
+  'orders.resolve.error.note_too_long': {
+    az: 'Qeyd çox uzundur (ən çox 1000 simvol).',
+    ru: 'Комментарий слишком длинный (не более 1000 символов).',
+    tr: 'Not çok uzun (en çok 1000 karakter).',
+  },
+  'orders.resolve.error.no_reduction': {
+    az: 'Ən azı bir sətrin miqdarını azaldın və ya rədd edin.',
+    ru: 'Уменьшите количество хотя бы в одной строке или отклоните претензию.',
+    tr: 'En az bir satırın miktarını azaltın ya da reddedin.',
+  },
+  'orders.resolve.error.line_invalid': {
+    az: 'Düzgün miqdar yazın.',
+    ru: 'Введите корректное количество.',
+    tr: 'Geçerli bir miktar yazın.',
+  },
+  'orders.resolve.error.line_exceeds': {
+    az: 'Təsdiqlənən miqdardan çox ola bilməz.',
+    ru: 'Не может превышать подтверждённое количество.',
+    tr: 'Onaylanan miktardan fazla olamaz.',
   },
 };

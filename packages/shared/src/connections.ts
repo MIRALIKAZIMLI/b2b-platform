@@ -553,6 +553,8 @@ const ORDER_PUSH_TYPES: ReadonlySet<string> = new Set([
   'order_delivered',
   'order_disputed',
   'order_confirm_reminder',
+  // F5.4: itiraz sonucu (perakendeci).
+  'order_dispute_resolved',
 ]);
 const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

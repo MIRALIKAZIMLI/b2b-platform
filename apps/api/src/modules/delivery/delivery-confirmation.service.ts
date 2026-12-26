@@ -6,7 +6,8 @@
 // Bağlantı iptali akışı kesmez (R68): bağlantı durumuna bakılmaz. Arşivli perakendeci uçları
 // erişim bekçisinde kapalıdır (403); otomatik onay yine çalışır.
 // 🔒 İtiraz açıklaması log / audit / outbox'a girmez (yalnız `disputes` tablosunda).
-// API ve worker ortak: yalnız depo, sipariş yazıcısı, cari, outbox, audit, saat ve kimlik üreticisi.
+// API ve worker ortak: yalnız depo, sipariş yazıcısı, cari, audit, saat ve kimlik üreticisi. Toptancıya
+// bildirim DEFINER `delivery_notify_seller_staff` ile (F5.4, #129 b; alıcı bağlamına personel kimliği dönmez).
 import { Inject, Injectable } from '@nestjs/common';
 import type { OrderDispute } from '@b2b/shared';
 import { AuditService } from '../../core/audit';
@@ -15,7 +16,6 @@ import { Clock } from '../../core/clock';
 import { type Tx, withTenantTx } from '../../core/db';
 import { DomainError } from '../../core/errors/domain-error';
 import { IdGenerator } from '../../core/id-generator';
-import { OutboxWriter } from '../../core/outbox';
 import type { TenantContext } from '../../core/tenant-context';
 import { LedgerService } from '../ledger';
 import { type ConfirmOrderRow, OrderConfirmationWriter, OrderStateMachine } from '../orders';
@@ -37,7 +37,6 @@ export class DeliveryConfirmationService {
     @Inject(DeliveryRepository) private readonly repository: DeliveryRepository,
     @Inject(OrderConfirmationWriter) private readonly orders: OrderConfirmationWriter,
     @Inject(LedgerService) private readonly ledger: Pick<LedgerService, 'postOrderDeliveredTx'>,
-    @Inject(OutboxWriter) private readonly outbox: OutboxWriter,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(IdGenerator) private readonly ids: IdGenerator,
     @Inject(Clock) private readonly clock: Clock,
@@ -116,21 +115,8 @@ export class DeliveryConfirmationService {
         after: { orderId, disputeId, type: body.type, hasPhoto: body.fileId !== undefined },
         context,
       });
-      for (const userId of await this.repository.failedRecipientsTx(tx, delivery.id)) {
-        await this.outbox.write(tx, {
-          type: 'order.disputed',
-          aggregateType: 'order',
-          aggregateId: orderId,
-          businessIds: [order.sellerId, order.buyerId],
-          payload: {
-            orderId,
-            sellerId: order.sellerId,
-            buyerId: order.buyerId,
-            userId,
-            disputeType: body.type,
-          },
-        });
-      }
+      // #129 b (Mimar E4): toptancı alıcılarını DB çözer ve outbox'a kendisi yazar (kimlik dönmez).
+      await this.repository.notifySellerStaffTx(tx, delivery.id, 'order.disputed', body.type);
     });
   }
 
@@ -213,21 +199,7 @@ export class DeliveryConfirmationService {
       createdBy: input.userId,
       viewerBusinessId: order.buyerId,
     });
-    for (const userId of await this.repository.failedRecipientsTx(tx, delivery.id)) {
-      await this.outbox.write(tx, {
-        type: 'order.delivered',
-        aggregateType: 'order',
-        aggregateId: order.id,
-        businessIds: [order.sellerId, order.buyerId],
-        payload: {
-          orderId: order.id,
-          sellerId: order.sellerId,
-          buyerId: order.buyerId,
-          userId,
-          by: actor,
-        },
-      });
-    }
+    await this.repository.notifySellerStaffTx(tx, delivery.id, 'order.delivered', actor);
   }
 }
 

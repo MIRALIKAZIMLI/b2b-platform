@@ -124,6 +124,9 @@ export interface DisputeSummaryView {
   readonly status: DisputeStatus;
   readonly openedAt: string;
   readonly photoUrl: string | null;
+  /** F5.4: toptancının çözüm notu (K1 = A iki kararda dolu; açıkken null). */
+  readonly resolutionNote: string | null;
+  readonly resolvedAt: string | null;
 }
 
 /** openapi `DeliverySummary`: sipariş liste/detayındaki teslimat özeti (iki taraf). */

@@ -178,6 +178,18 @@ export const OUTBOX_EVENTS = {
       disputeType: ['missing', 'damaged', 'not_received'],
     },
   },
+  // F5.4 (US-048 AC4): toptancı itirazı çözdü; itirazı açan + şube onaylayıcıları (DEFINER
+  // `order_notify_dispute_resolved` yazar). Not yüke girmez (serbest metin, §3).
+  'order.dispute_resolved': {
+    queue: 'notifications',
+    fields: {
+      orderId: 'id',
+      sellerId: 'id',
+      buyerId: 'id',
+      userId: 'id',
+      decision: ['accepted', 'rejected'],
+    },
+  },
   // F5.3a (K1 = A): "teslimatı onaylamayı unutmayın"; şube onaylayıcıları. `hours` kalan süre.
   'order.confirm_reminder': {
     queue: 'notifications',

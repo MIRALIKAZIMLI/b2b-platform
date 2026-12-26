@@ -363,11 +363,21 @@ export function OrderDisputeCard({
   const { t } = useTranslation();
   const dispute = order.dispute;
   if (dispute === null) return null;
+  const resolved = dispute.status !== 'open';
   return (
-    <View style={[ui.card, styles.disputeCard]} testID="order-dispute-card">
+    <View style={[ui.card, !resolved && styles.disputeCard]} testID="order-dispute-card">
       <View style={styles.row}>
         <Text style={ui.cardTitle}>{t('orders.dispute_card.title')}</Text>
-        <Text style={styles.statusText}>{t(`orders.dispute_card.status.${dispute.status}`)}</Text>
+        <Text
+          style={[
+            styles.statusText,
+            dispute.status === 'accepted' && styles.statusAccepted,
+            dispute.status === 'rejected' && styles.statusRejected,
+          ]}
+          testID="order-dispute-status"
+        >
+          {t(`orders.dispute_card.status.${dispute.status}`)}
+        </Text>
       </View>
       <Text style={styles.strong} testID="order-dispute-type">
         {t(`orders.dispute.type.${dispute.type}`)}
@@ -385,6 +395,18 @@ export function OrderDisputeCard({
       <Text style={styles.hint}>
         {t('orders.dispute_card.opened_at')} {formatAt(dispute.openedAt)}
       </Text>
+      {/* F5.4: toptancının kararı ve notu (yalnız gösterim; çözüm web'de). */}
+      {resolved && dispute.resolutionNote !== null && (
+        <View style={styles.resolution} testID="order-dispute-resolution">
+          <Text style={styles.hint}>{t('orders.resolve.note_title')}</Text>
+          <Text style={styles.body}>{dispute.resolutionNote}</Text>
+          {dispute.resolvedAt !== null && (
+            <Text style={styles.hint}>
+              {t('orders.resolve.resolved_at')} {formatAt(dispute.resolvedAt)}
+            </Text>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -462,6 +484,14 @@ const styles = StyleSheet.create({
   },
   disputeCard: { borderColor: colors.danger },
   statusText: { fontSize: 12, fontWeight: '700', color: colors.danger },
+  statusAccepted: { color: colors.successText },
+  statusRejected: { color: colors.textMuted },
+  resolution: {
+    gap: space.xs,
+    padding: space.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceMuted,
+  },
   chip: {
     alignSelf: 'flex-start',
     paddingHorizontal: space.sm + 2,

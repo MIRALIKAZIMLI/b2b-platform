@@ -222,6 +222,7 @@ export class OrderViewsService {
           unitCode: item.unitCode,
           qtyOrdered: item.qtyOrdered,
           qtyApproved: item.qtyApproved,
+          qtyDelivered: item.qtyDelivered,
           unitPrice: item.unitPrice,
           priceSource: item.priceSource,
           tierDiscountPercent: item.tierDiscountPct,

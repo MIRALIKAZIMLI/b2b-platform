@@ -101,6 +101,8 @@ export const AUDIT_ACTIONS = [
   // (after sipariş, itiraz kimliği, tür, fotoğraf var mı; 🔒 açıklama audit'e girmez).
   'delivery.confirmed',
   'delivery.disputed',
+  // F5.4 (US-048 AC4): toptancı itirazı çözdü (karar, değişen satır sayısı, tutar; not girmez).
+  'delivery.dispute_resolved',
   // F5.6a (S5 = A, S6 = A): açılış bakiyesi ve elle düzeltme; after tür, taraf, tutar, para birimi,
   // perakendeci (gerekçe serbest metin: audit'e girmez, kayıtta değişmez saklı).
   'ledger.opening_balance_posted',
