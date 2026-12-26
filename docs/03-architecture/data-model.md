@@ -37,7 +37,7 @@ Her istek işleminin başında uygulama `SET LOCAL app.business_id = '<uuid>'` �
 **Ek RLS kuralları:**
 
 - `withSystemTx` yalnızca bağlamsız sistem okumaları (ayar, worker) içindir; kiracı verisi göremez: `app.business_id`, `app.user_id` ve `app.is_platform` boştur, T/P/U tablolarında 0 satır döner. S tablolarına yalnızca `SECURITY DEFINER` fonksiyonlarla erişir (F1.4a).
-- Platform bağlamı (`app.is_platform = true`) `orders`, `order_items`, `ledger_entries`, `payments`, `price_lists`, `price_list_items`, `customer_prices`, `branch_discounts` (F3.8), `tier_prices` (F3.9) tablolarında **yazma** iznine sahip değildir (US-016 AC5). F3.3a (R39): `products`, `product_variants`, `product_packaging`, `product_visibility` ve F3.4a'da `product_images`, F3.5a'da `import_jobs`, F4.3a'da `order_status_history` ve `seller_sequences`, F4.4a'da `order_item_changes`, F4.7'de `documents`, F5.1a'da `deliveries`, F5.2a'da `delivery_proofs` ve `delivery_attempts`, F5.3a'da `disputes` da bu listededir (platform yalnız okur).
+- Platform bağlamı (`app.is_platform = true`) `orders`, `order_items`, `ledger_entries`, `payments`, `price_lists`, `price_list_items`, `customer_prices`, `branch_discounts` (F3.8), `tier_prices` (F3.9) tablolarında **yazma** iznine sahip değildir (US-016 AC5). F3.3a (R39): `products`, `product_variants`, `product_packaging`, `product_visibility` ve F3.4a'da `product_images`, F3.5a'da `import_jobs`, F4.3a'da `order_status_history` ve `seller_sequences`, F4.4a'da `order_item_changes`, F4.7'de `documents`, F5.1a'da `deliveries`, F5.2a'da `delivery_proofs` ve `delivery_attempts`, F5.3a'da `disputes`, F5.7a'da `courier_cash` da bu listededir (platform yalnız okur).
 - T tablolarında kiracı politikasının yanında ayrı bir platform politikası bulunur: `current_setting('app.is_platform', true) = 'true'` iken USING ve WITH CHECK (c4-component §7; `withPlatformTx` `app.business_id`'yi boş bıraktığı için kiracı politikası platforma 0 satır gösterir). İlk uygulama F1.7 (`businesses` grubu). US-016 AC5 listesindeki tablolara bu politika **asla** eklenmez. F2.18: `pnpm check-rls` bu listeyi (`PLATFORM_WRITE_FORBIDDEN_TABLES`, `check-rls.ts`) denetler: listedeki tabloda `app.is_platform` geçen veya kiracı koşulu taşımayan yazma politikası (INSERT, UPDATE, DELETE, FOR ALL) CI'ı kırar; tablo henüz yoksa kural atlanır.
 - Alıcı, satıcının ürün ve fiyat tablolarını yalnızca **aktif bağlantı** varsa okuyabilir: bu sorgular `catalog` modülünün `buyer_visible_products` fonksiyonu (ve F3.12a fiyat girdileri için `buyer_price_inputs`) üzerinden yapılır; perakendeci bağlamdan alınır, fonksiyon aktif bağlantıyı kontrol eder.
 
@@ -1202,6 +1202,8 @@ Bekçiler (ikinci savunma; birinci `LedgerService`): `ledger_entries_guard` (BEF
 
 **F5.3a (`0059_delivery_confirmation.sql`; US-048 AC1, AC3; R63; Mimar E1, E6).** Teslim borcu siparişin **alıcı** bağlamında yazılır (perakendeci onayı ve otomatik onay aynı yol). Politika `ledger_entries_buyer_order_insert` (`buyer_id = app.business_id AND type = 'order_delivered'`). `ledger_entries_guard` yeniden yazılır: platform ya da bağlamsız `42501`; `order_delivered` → bağlam çiftin satıcısı ya da alıcısı, sipariş çift ve para birimiyle eşleşir ve `delivered`, `debit = orders.total`, `credit = 0`, `due_date` dolu, `note`/`payment_id`/`reverses_entry_id` boş, `created_by = app.user_id` (boş yalnız `orders.auto_confirmed` ise); diğer türler satıcı bağlamı ister, `payment` hâlâ `23514` (F5.7a). Ertelenmiş kısıt tetikleyicisi `orders_delivered_ledger` (`AFTER UPDATE OF status`, `DEFERRABLE INITIALLY DEFERRED`, sipariş `delivered`'a geçerken): toplamı `> 0` olan siparişin `order_delivered` kaydı yoksa commit'te `23514`; **toplamı 0 olan sipariş borçsuz kapanır** (E6; tutar `> 0` CHECK'i nedeniyle kayıt yazılmaz). Vade = `deliveries.delivered_at` günü satıcının saat diliminde + `orders.payment_term_days` (S9 = A).
 
+**F5.7a (`0061_payments.sql`; US-051).** FK `payment_id` → `payments(id)`; benzersiz `ledger_entries_payment_uq (payment_id) WHERE type = 'payment'` (ödeme başına tek alacak). `ledger_entries_guard` `payment` dalı açılır: satıcı bağlamı, `created_by = app.user_id`; ödeme var, aynı çift ve para birimi, `status = 'posted'`; `credit = amount`, `debit = 0`; `due_date`, `order_id`, `reverses_entry_id`, `note` boş. Ödeme `posted` olurken aynı işlemde yazılır (`payments_posted_ledger` ertelenmiş kısıtı tersini denetler). `reversal` hedefi `payment` olabilir (kural değişmez).
+
 `business_has_history` ve `dormant_eligible` `ledger_entries`'i (alıcı) sayar; `business_purge_rows` cari satırını silmez (geçmişi olan işletme kalıcı silinmez, arşivlenir; R40, R64).
 
 DEFINER `ledger_counterparties(p_ids uuid[])` (yalnız işletme bağlamı): çağıranla karşı taraf arasında en az bir bağlantı kaydı varsa karşı tarafın `legal_name`'i, satıcının `timezone`'u ve çiftin **son** bağlantısının (`started_at` en yeni) `status`, `payment_term_days`, `sales_rep_membership_id`'si (alıcı satıcının `businesses` satırını RLS ile göremez). `connection_counterpart_admins` K2 bildirim alıcıları için kullanılır.
@@ -1218,11 +1220,40 @@ DEFINER `ledger_counterparties(p_ids uuid[])` (yalnız işletme bağlamı): ça�
 | status | text | `pending_review` / `posted` / `rejected` | |
 | entered_by_user_id | uuid | | |
 | reviewed_by_user_id | uuid | null | |
+| reviewed_at | timestamptz | null | F5.7a |
+| review_note | text | null | F5.7a: red/onay notu (V14), 1–500, kırpılmış |
 | delivery_id | uuid | null | Kapıda tahsilat |
 | provider | text | default `manual` | İleride ödeme sağlayıcısı (D1) |
-| note | text | null | |
+| note | text | null | 1–500, kırpılmış |
 
-#### `courier_cash` (T: `seller_id`) — `seller_id`, `courier_membership_id`, `payment_id unique`, `amount`, `currency_code`, `status (held/handed_over)`, `handed_over_at`, `confirmed_by`
+**F5.7a (`0061_payments.sql`; US-051, state-machines §7; R64, R66–R68; S3 = A, K1 = A; Mimar M1–M3, E1–E9, C1–C3).** Ek kolonlar: `id` (PK, UUIDv7), `reviewed_at`, `review_note`, `created_at`, `updated_at`. CHECK: yöntem ve durum listeleri, `amount > 0`, `currency_code ~ '^[A-Z]{3}$'`, `seller_id <> buyer_id`, `provider = 'manual'`, `note` / `review_note` boş ya da 1–500 ve kırpılmış, `delivery_id` doluysa `method = 'cash'`, inceleme alanları (`reviewed_by_user_id`, `reviewed_at`) birlikte dolu ya da boş. FK: `seller_id`, `buyer_id` → `businesses`; `entered_by_user_id`, `reviewed_by_user_id` → `users`; `delivery_id` → `deliveries(id)`. Benzersiz `payments_delivery_uq (delivery_id) WHERE delivery_id IS NOT NULL` (teslimat başına tek kapıda tahsilat; R66'nın DB savunması). İndeksler `(seller_id, status, received_at)`, `(buyer_id, status)`.
+
+`rls:P`, ENABLE + FORCE; `payments_party_select` (`seller_id = app.business_id OR (buyer_id = app.business_id AND status = 'posted')`; alıcı onay bekleyen ve reddedileni görmez, E3), `payments_seller_insert`, `payments_seller_update` (satıcı), `payments_platform_select`, `payments_definer_select` (migrator). `app_user`: SELECT, INSERT, UPDATE yalnız `status`, `reviewed_by_user_id`, `reviewed_at`, `review_note`, `updated_at`; DELETE yok. Platform yazamaz (§1.1).
+
+Bekçiler (ikinci savunma; birinci `PaymentsService`): `payments_guard` (BEFORE INSERT): bağlam satıcı (`seller_id = app.business_id`, platform/bağlamsız `42501`), `entered_by_user_id = app.user_id` (`42501`); çiftin en az bir bağlantı kaydı (iptal dahil, R68); `posted` ya da `pending_review` doğar; inceleme alanları boş; `delivery_id` doluysa teslimat bu çiftin `own_courier` + `in_transit` teslimatı, kargocusu çağıran (`delivery_courier_user`), para birimi siparişinki (M1) ve doğuş `posted` — aksi `23514`. `payments_update_guard` (BEFORE UPDATE): bağlam satıcı ve `reviewed_by_user_id = app.user_id` (`42501`); yalnız `pending_review → posted | rejected`, bir kez; inceleyen girenden farklı (M2, `42501`); `reviewed_at` dolu; diğer kolonlar değişmez (`23514`). `payments_no_delete` (BEFORE DELETE / TRUNCATE): her zaman `42501`.
+
+Ertelenmiş kısıtlar (C1; `DEFERRABLE INITIALLY DEFERRED` constraint trigger, 0059 `orders_delivered_ledger` kalıbı): `payments_posted_ledger` — `posted` doğan ya da `posted`'a geçen ödemenin commit'te tam bir `payment` cari kaydı olmalı (aynı çift, para birimi, `credit = amount`); `payments_delivery_cash` — `delivery_id` dolu ödemenin commit'te `courier_cash` satırı olmalı. Aksi `23514`.
+
+`business_has_history` ve `dormant_eligible` `payments`'ı (alıcı) sayar; `business_purge_rows` ödeme ve kargocu nakdine dokunmaz (geçmişi olan arşivlenir; R40, R64). 🔒 `note` / `review_note` log, audit ve outbox'a girmez.
+
+Yanlış `posted` ödeme silinmez ve değiştirilmez: düzeltme `POST /ledger/adjustments` (borç, gerekçeli; C3, state-machines §7). Ödeme `posted` kalır; düzeltme kargocu nakdine dokunmaz.
+
+#### `courier_cash` (T: `seller_id`)
+
+| Alan | Tip | Kısıt | Not |
+| --- | --- | --- | --- |
+| seller_id | uuid | | |
+| courier_membership_id | uuid | | Teslimatın kargocusu |
+| payment_id | uuid | unique | Kapıda tahsilat ödemesi |
+| delivery_id | uuid | | F5.7a |
+| buyer_id | uuid | | F5.7a (liste ve süzgeç) |
+| amount | numeric(14,2) | > 0 | |
+| currency_code | char(3) | | |
+| status | text | `held` / `handed_over` | |
+| handed_over_at | timestamptz | null | |
+| confirmed_by | uuid | null | Teslim alan kullanıcı |
+
+F5.7a (US-051 AC2, AC3). Ek kolonlar `id` (PK, UUIDv7), `created_at`, `updated_at`. CHECK: durum listesi, `amount > 0`, para birimi biçimi, `handed_over` ⇔ `handed_over_at` ve `confirmed_by` dolu. FK `(seller_id, courier_membership_id)` → `memberships(business_id, id)`; `payment_id` → `payments(id)`; `delivery_id` → `deliveries(id)`; `buyer_id` → `businesses`; `confirmed_by` → `users`. İndeks `(seller_id, status, courier_membership_id)`. `rls:T`, ENABLE + FORCE; `courier_cash_tenant` (`seller_id = app.business_id`), `courier_cash_definer_select` (migrator). `app_user`: SELECT, INSERT, UPDATE yalnız `status`, `handed_over_at`, `confirmed_by`, `updated_at`; DELETE yok. Platform yazamaz (§1.1). `courier_cash_guard` (BEFORE INSERT): satıcı bağlamı; ödeme aynı satıcının `posted` kapıda tahsilatı, tutar/para birimi/alıcı/teslimat ödemeyle eşit, kargocu teslimatın kargocusu; `held` doğar. `courier_cash_update_guard`: yalnız `held → handed_over` bir kez, `confirmed_by = app.user_id`; diğer kolonlar değişmez. DELETE / TRUNCATE `42501`.
 
 ### 4.15 `documents`
 

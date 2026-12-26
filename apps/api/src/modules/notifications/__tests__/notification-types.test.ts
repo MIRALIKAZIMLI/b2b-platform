@@ -371,4 +371,48 @@ describe('teslimat bildirimleri (F5.1a, V13)', () => {
       'tr',
     ]);
   });
+  it('F5.7a-AC7 tahsilat bildirimleri: posted perakendeciye tutar + para birimi, pending/rejected toptancıya; notsuz; 3 dil', () => {
+    const payment = {
+      paymentId: '0190a5b2-7c3e-7d4f-8a1b-2c3d4e5f6a80',
+      sellerId: '0190a5b2-7c3e-7d4f-8a1b-2c3d4e5f6a81',
+      buyerId: '0190a5b2-7c3e-7d4f-8a1b-2c3d4e5f6a82',
+      userId: '0190a5b2-7c3e-7d4f-8a1b-2c3d4e5f6a83',
+    };
+    expect(
+      intentsForEvent('payment.posted', { ...payment, amount: '120.50', currency: 'AZN' }),
+    ).toEqual([
+      {
+        userId: payment.userId,
+        businessId: payment.buyerId,
+        type: 'payment_posted',
+        subjectId: payment.paymentId,
+        params: { amount: '120.50', currency: 'AZN' },
+      },
+    ]);
+    for (const [event, type] of [
+      ['payment.pending_review', 'payment_pending_review'],
+      ['payment.rejected', 'payment_rejected'],
+    ] as const) {
+      expect(intentsForEvent(event, payment)).toEqual([
+        {
+          userId: payment.userId,
+          businessId: payment.sellerId,
+          type,
+          subjectId: payment.paymentId,
+          params: {},
+        },
+      ]);
+      expect(NOTIFICATION_EVENT_TYPES).toContain(event);
+    }
+    expect(() =>
+      intentsForEvent('payment.rejected', { ...payment, userId: 'not-a-uuid' }),
+    ).toThrow();
+    for (const type of ['payment_posted', 'payment_pending_review', 'payment_rejected'] as const) {
+      expect(Object.keys(NOTIFICATION_TEMPLATES[type] ?? {}).sort(), type).toEqual([
+        'az',
+        'ru',
+        'tr',
+      ]);
+    }
+  });
 });

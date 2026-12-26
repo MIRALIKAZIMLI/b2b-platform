@@ -101,3 +101,12 @@ Bu dosya `ai-context.md` §4'ün eski, ayrıntılı hâlidir (2026-12-04'te sık
 | F4.5 | #117: `POST /orders/{id}/cancel` (gerekçe zorunlu; alıcı `submitted` `orders.cancel_own`, satıcı `approved`/`preparing` `orders.cancel` + stok `release`); bağlantı iptali kancaları (sepet temizliği, `submitted` → `cancelled` system); stok hareketi sipariş durumu bekçisi (0053); K1 = A karşı tarafa bildirim |
 | F4.7 | #119: `POST /orders/{id}/document` (202/200) + `GET /documents/{id}`; `documents` (P, guard, içerik SHA-256 ile yeniden kullanım; DEFINER `document_file_ref`, `document_order_parties`) (0054); `documents` kuyruğu (pdfkit, yeniden deneme `documents.render_retry_delays_seconds`, onayda önden üretim); dosya amacı `order_document` (yükleme akışında yok); K1 = A yalnız `documents.generate` |
 | F4.8 | #120: `POST /orders/{id}/reorder` (`cart` modülü, `cart.edit` + sipariş `orders.view` kapsamında; migration yok): siparişin şubesinin sepetine sepet kurallarıyla; K1 = A `qty_ordered`, K2 = A sepette büyük olan kalır (Idempotency-Key yok), K3 = A her durum; gerekçeler `not_available`/`out_of_stock`/`no_price`/`cart_limit`; `@b2b/shared` `reorder.ts` |
+| F5.1a | #122: `deliveries` (0055) + `DeliveryStateMachine`; kargocu atama, yola çıktım (stok `ship` → `in_transit` → `shipped`); `/deliveries`, `/mine`, `/couriers` |
+| F5.1b | #123: toptancı web: kargocu atama penceresi, detayda kargocu kartı, `/seller/deliveries` |
+| F5.1c | #124: kargocu mobil "Bugün" (`delivery.update_own`), Yola çıktım, push yönlendirmesi |
+| F5.2a | #125: kanıt + deneme (0056); `/deliveries/{id}/delivered`, `/failed`; satıcı iptali `ready_to_ship` / denemeli `shipped` (ADR-0025) |
+| F5.2b | #126: mobil `/deliveries/[id]` (konum, foto, 5 neden); `/failed` Idempotency-Key |
+| F5.5 | #127: dış kargo (0057): firma + takip no → `in_transit` → `shipped`; `/deliveries/{id}/carrier-delivered` (sunucu zamanı) |
+| F5.3a | #129: onay/itiraz (0059): `/orders/{id}/confirm-delivery`, `/dispute` (`disputes`); iş `delivery.auto_confirm` (+ 24. sa hatırlatma, K1 = A); borç aynı işlemde |
+| F5.3b | #130: onay/itiraz ekranları (web + mobil); kanıt + itiraz kartı; denemeli yolda iptal |
+| F5.4 | #131: itiraz çözümü (0060): `/orders/{id}/resolve-dispute` kabul (`qty_delivered`) / ret, not zorunlu; tek borç; web "İtirazı çöz" |

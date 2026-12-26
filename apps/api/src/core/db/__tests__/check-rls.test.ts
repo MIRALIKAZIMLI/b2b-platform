@@ -195,6 +195,7 @@ describe('evaluateRlsTable — platformun yazamadığı tablolar (F2.18, US-016 
     expect([...PLATFORM_WRITE_FORBIDDEN_TABLES].sort()).toEqual(
       [
         'branch_discounts',
+        'courier_cash',
         'customer_prices',
         'deliveries',
         'delivery_attempts',

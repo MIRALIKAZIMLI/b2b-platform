@@ -39,6 +39,9 @@ export const NOTIFICATION_TYPES = [
   'order_disputed',
   'order_confirm_reminder',
   'order_dispute_resolved',
+  'payment_posted',
+  'payment_pending_review',
+  'payment_rejected',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -181,6 +184,17 @@ const ledgerEntryPostedPayload = z.object({
   userId: z.uuid(),
   kind: z.enum(['opening_balance', 'adjustment']),
   side: z.enum(['debit', 'credit']),
+  amount: z.string(),
+  currency: z.string(),
+});
+// F5.7a: tahsilat olayları (yükte kimlik; `payment.posted`'da tutar + para birimi kodu).
+const paymentPayload = z.object({
+  paymentId: z.uuid(),
+  sellerId: z.uuid(),
+  buyerId: z.uuid(),
+  userId: z.uuid(),
+});
+const paymentPostedPayload = paymentPayload.extend({
   amount: z.string(),
   currency: z.string(),
 });
@@ -584,6 +598,54 @@ const EVENTS: ReadonlyMap<string, (payload: unknown) => NotificationIntent[]> = 
           type: 'ledger_entry_posted',
           subjectId: event.entryId,
           params: { amount: event.amount, currency: event.currency },
+        },
+      ];
+    },
+  ],
+  [
+    // F5.7a (K1 = A): perakendecinin adminlerine; konu ödeme. Tutar ve para birimi kod/sayı.
+    'payment.posted',
+    (payload: unknown): NotificationIntent[] => {
+      const event = paymentPostedPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.buyerId,
+          type: 'payment_posted',
+          subjectId: event.paymentId,
+          params: { amount: event.amount, currency: event.currency },
+        },
+      ];
+    },
+  ],
+  [
+    // F5.7a (US-051 AC4): toptancının `ledger.payment.review` yetkililerine (giren hariç).
+    'payment.pending_review',
+    (payload: unknown): NotificationIntent[] => {
+      const event = paymentPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.sellerId,
+          type: 'payment_pending_review',
+          subjectId: event.paymentId,
+          params: {},
+        },
+      ];
+    },
+  ],
+  [
+    // F5.7a (V14): giren temsilciye; red notu bildirime girmez.
+    'payment.rejected',
+    (payload: unknown): NotificationIntent[] => {
+      const event = paymentPayload.parse(payload);
+      return [
+        {
+          userId: event.userId,
+          businessId: event.sellerId,
+          type: 'payment_rejected',
+          subjectId: event.paymentId,
+          params: {},
         },
       ];
     },

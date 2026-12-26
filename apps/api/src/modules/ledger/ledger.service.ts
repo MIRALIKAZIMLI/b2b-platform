@@ -67,6 +67,18 @@ export interface OrderDeliveredPostInput {
   readonly viewerBusinessId: string;
 }
 
+/** F5.7a tahsilat alacağı girdisi (ödeme aynı işlemde `posted`). */
+export interface PaymentPostInput {
+  readonly paymentId: string;
+  readonly sellerId: string;
+  readonly buyerId: string;
+  readonly currency: string;
+  /** `payments.amount` metni. */
+  readonly amount: string;
+  /** Ödemeyi kesinleştiren kullanıcı (giren ya da onaylayan; bekçi `app.user_id`). */
+  readonly createdBy: string;
+}
+
 /** Diğer modüllerin yazdığı kayıt (F5.6a'da yalnız açılış, düzeltme, ters kayıt; bekçi diğerlerini reddeder). */
 export interface LedgerPostInput {
   readonly sellerId: string;
@@ -175,6 +187,38 @@ export class LedgerService {
       });
     } catch (error) {
       if (pgErrorOf(error, '23505', 'ledger_entries_order_delivered_uq')) {
+        throw new DomainError('INVALID_STATE_TRANSITION');
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * F5.7a (US-051): kesinleşen tahsilatın alacağı (ödeme başına tek kayıt; vadesiz, gerekçesiz).
+   * Çağıran ödemeyi aynı işlemde önce `posted` yazar (bekçi ödemenin durumuna bakar). Tekillik
+   * ihlali (aynı ödemeye ikinci alacak) `409 INVALID_STATE_TRANSITION`.
+   */
+  async postPaymentTx(tx: Tx, input: PaymentPostInput): Promise<LedgerEntryRow> {
+    const amount = fromDecimalString(input.amount);
+    assertLedgerAmount(amount);
+    try {
+      return await this.repository.insertTx(tx, {
+        id: this.ids.next(),
+        sellerId: input.sellerId,
+        buyerId: input.buyerId,
+        currencyCode: input.currency,
+        type: 'payment',
+        debit: '0.00',
+        credit: toDecimalString(amount, LINE_TOTAL_SCALE),
+        reversesEntryId: null,
+        dueDate: null,
+        note: null,
+        paymentId: input.paymentId,
+        postedAt: this.clock.now(),
+        createdBy: input.createdBy,
+      });
+    } catch (error) {
+      if (pgErrorOf(error, '23505', 'ledger_entries_payment_uq')) {
         throw new DomainError('INVALID_STATE_TRANSITION');
       }
       throw error;

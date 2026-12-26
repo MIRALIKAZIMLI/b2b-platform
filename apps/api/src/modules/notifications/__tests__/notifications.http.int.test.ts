@@ -226,6 +226,9 @@ describe('F1.11 bildirim uç noktaları (entegrasyon)', () => {
       order_disputed: true,
       order_confirm_reminder: true,
       order_dispute_resolved: true,
+      payment_posted: true,
+      payment_pending_review: true,
+      payment_rejected: true,
     });
     expect(unknown.status).toBe(422);
     const stored = await withUserTx({ userId: a.id }, (tx) => repo.pushEnabled(tx, 'test'));

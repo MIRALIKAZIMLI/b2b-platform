@@ -48,6 +48,8 @@ export interface LedgerInsert {
   readonly note: string | null;
   /** F5.3a: yalnız `order_delivered`. */
   readonly orderId?: string;
+  /** F5.7a: yalnız `payment` (bekçi: kesinleşmiş ödeme, tutar kadar alacak). */
+  readonly paymentId?: string;
   readonly postedAt: Date;
   /** F5.3a: otomatik onay borcunda boş (bekçi: yalnız otomatik onaylı sipariş). */
   readonly createdBy: string | null;
@@ -125,7 +127,7 @@ function sideColumns(side: LedgerSideView): { mine: SQL; other: SQL } {
  * Temsilci kapsamı: çiftin **son** bağlantısında (en yeni `started_at`) temsilci bu üyelik. Satıcı
  * bağlamında `connections` satıcının kendi satırlarıdır (P RLS).
  */
-function assignedCondition(businessId: string, membershipId: string, buyerColumn: SQL): SQL {
+export function assignedCondition(businessId: string, membershipId: string, buyerColumn: SQL): SQL {
   return sql`exists (
     select 1 from connections c
      where c.seller_id = ${businessId}::uuid and c.buyer_id = ${buyerColumn}
