@@ -1,5 +1,7 @@
 # F5 — Teslimat ve cari: faz spesifikasyonu
 
+> 2026-12-27: F5 F5.9 dışında tamam (#122–#136); F5.9 ertelendi (F0.1 bekleniyor).
+
 | Alan | Değer |
 | --- | --- |
 | Hazırlayan | Mimar |

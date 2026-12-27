@@ -184,7 +184,7 @@ Onayımı bekle.
 ### F1.13 — Web iskeleti
 
 - **Amaç:** Giriş, dil, işletme seçici, izinlerden menü.
-- **Belgeler:** US-001, US-003, US-058, [product-report.md](../product-report.md) "Ekranlar ve rol bazlı görünüm".
+- **Belgeler:** US-001, US-003, US-058, [productreport.md](../productreport.md) "Ekranlar ve rol bazlı görünüm".
 - **Dosyalar:** `web/app/[locale]/(auth)/login/*`, `web/lib/{api.ts, session.ts, i18n.ts}`, `web/features/shell/*` (menü, işletme seçici, dil seçici), `web/app/[locale]/(admin)|(seller)|(buyer)/layout.tsx`.
 - **Kabul:** Mock SMS koduyla giriş; işletme değiştirince menü değişir; izin olmayan menü öğesi görünmez; az/ru/tr geçişi.
 - **Test:** Playwright E2E-01.
@@ -326,7 +326,7 @@ Onayımı bekle.
 ### F2.16b — Yükleme artıkları temizliği
 
 - **Belgeler:** F2.16 / F3.4 Müfettiş notları (iş sürerken silinen görselin kopyaları ve tamamlanmamış yüklemeler depoda kalır).
-- **Durum:** Kartı yok; F5.2a'dan önce önerilir.
+- **Durum:** Kartı yok; F6.7b'den önce önerilir (F6 spes §2 madde 8).
 
 ### F2.17 — Bağlantısız hesap politikası
 
@@ -355,7 +355,7 @@ Onayımı bekle.
 
 ### F3.1 — Birim kataloğu
 
-- **Belgeler:** US-028, [product-report.md](../product-report.md) "Birim ve ambalaj".
+- **Belgeler:** US-028, [productreport.md](../productreport.md) "Birim ve ambalaj".
 - **Dosyalar:** `m/catalog/units.*` (`units`, `unit_conversions`), seed (US-028 başlangıç listesi), admin ekranı.
 - **Kabul:** US-028 AC1–AC4.
 - **Test:** Entegrasyon.
@@ -636,7 +636,7 @@ Onayımı bekle.
 - **Dosyalar:** `POST /api/v1/statements`; ekstre içeriği `documents/statement-*.ts`, üretim sipariş belgesiyle aynı iş (`jobs/render-order-document.job.ts` belge türüne göre dallanır); migration 0062.
 - **Kabul:** US-052 AC1; Mimar E1–E6, C1–C4 (kart [docs/tasks/F5.8.md](../tasks/F5.8.md)).
 - **Test:** Entegrasyon + E2E-08 (istek; PDF içeriği entegrasyonda).
-- **Durum:** 🔄 PR açık.
+- **Durum:** ✅ #136.
 
 ### F5.9 — e-qaimə uyumlu dışa aktarma
 
@@ -644,17 +644,28 @@ Onayımı bekle.
 - **Dosyalar:** `jobs/export-einvoice.job.ts` (exceljs), `POST /api/v1/exports/einvoice`, `PUT /api/v1/orders/{id}/einvoice-number`.
 - **Kabul:** US-053 AC1–AC2; `feature.export` hakkı.
 - **Test:** Entegrasyon (dosya sütun doğrulaması).
+- **Durum:** ⏸ Ertelendi (platform sahibi, 2026-12-27): F0.1 mali müşavir görüşmesi bekleniyor. US-053 Should; M6'yı engellemez. F0.1 çıktısı gelince kart yazılır.
 
 ---
 
 ## F6 — Dashboard ve yayın hazırlığı
 
+Faz spesifikasyonu [docs/tasks/F6-faz-spesifikasyonu.md](../tasks/F6-faz-spesifikasyonu.md) (S1–S9 = A). Kod hattı ve yayın hattı (F0.4 → F6.7) paralel.
+
+### F6.0 — F5 kapanış belgeleri ve F6 spesifikasyonu
+
+- **Belgeler:** F5 kapanış raporu §4, F6 spesifikasyonu §8.
+- **Dosyalar:** yalnız belge (`implementation-plan.md`, `backlog.md`, `ai-context.md`, `user-stories.md` US-061 notu, F6 spesifikasyonunun kopyası).
+- **Kabul:** F6.0-AC1–AC5 (kart [docs/tasks/F6.0.md](../tasks/F6.0.md)).
+- **Durum:** 🔄 #137.
+
 ### F6.1 — Rol bazlı dashboardlar
 
-- **Belgeler:** US-056, [product-report.md](../product-report.md) "Dashboardlar", [observability.md](../06-operations/observability.md) §2.2.
+- **Belgeler:** US-056, [productreport.md](../productreport.md) "Dashboardlar", [observability.md](../06-operations/observability.md) §2.2.
 - **Dosyalar:** `m/reporting/*` (salt-okunur sorgular, kart tanımları role göre), `GET /api/v1/dashboard`, web ve mobil dashboard ekranları.
 - **Kabul:** US-056 AC1–AC4.
 - **Test:** Entegrasyon (her rol için kart seti) + performans.
+- **Bölme önerisi:** F6.1a reporting API + toptancı kartları · F6.1b platform admin kartları · F6.1c web dashboard · F6.1d mobil dashboard.
 
 ### F6.2 — Audit log ekranı
 
@@ -669,6 +680,7 @@ Onayımı bekle.
 - **Dosyalar:** `/api/v1/admin/plans`, `/api/v1/admin/subscriptions/{businessId}`, `jobs/subscription-status.job.ts` (gece), `SUBSCRIPTION_READ_ONLY` kontrolü (istek gönderme, sipariş onayı).
 - **Kabul:** US-055 AC1–AC5.
 - **Test:** Entegrasyon.
+- **Bölme önerisi:** F6.3a API + gece işi · F6.3b admin ekranları + toptancı "salt-okunur" şeridi.
 
 ### F6.4 — Perakendeci birleştirme
 
@@ -676,6 +688,7 @@ Onayımı bekle.
 - **Dosyalar:** `POST /api/v1/admin/buyers/merge`, birleştirme servisi (tek işlem; bağlantılar, siparişler, cari, kullanıcılar), admin ekranı.
 - **Kabul:** US-016 AC4; çakışan aktif bağlantıda (aynı satıcıyla iki aktif bağlantı) işlem reddedilir ve listelenir.
 - **Test:** Entegrasyon.
+- **Bölme önerisi:** plan büyürse F6.4a API · F6.4b admin ekranı.
 
 ### F6.5 — Gerçek SMS sağlayıcısı
 
@@ -686,9 +699,11 @@ Onayımı bekle.
 
 ### F6.6 — Çevirilerin tamamlanması
 
-- **Belgeler:** NFR-70, US-058.
+- **Belgeler:** NFR-70, US-058 (AC2 dahil).
 - **Çıktı:** az, ru, tr eksik anahtar raporu boş; bildirim ve PDF şablonları 3 dilde.
+- **Kabul:** admin çeviri ekranı (`/api/v1/admin/translations`), değişiklik ≤ 5 dk yansır.
 - **Test:** CI'da eksik anahtar kontrolü (az, ru, tr).
+- **Bölme önerisi:** F6.6a CI kontrolü + admin çeviri ekranı · F6.6b onaylı çeviri içeriği (yalnız seed).
 
 ### F6.7 — Production ortamı, gözlem ve alarmlar
 
@@ -696,6 +711,7 @@ Onayımı bekle.
 - **Dosyalar:** `infra/{docker-compose.prod.yml, Caddyfile, bootstrap.sh, deploy.sh, rollback.sh}`, `.github/workflows/deploy.yml`, `api/cli.ts` (runbook komutları), `ops_metrics` + toplayıcı iş, `/api/internal/metrics`, log arşiv işi, Sentry, uptime izleyici, Lightsail alarmları.
 - **Kabul:** `main` → staging otomatik; etiket → production manuel onay; AL-01–AL-17 tanımlı ve en az AL-01, AL-06, AL-09 bilinçli hata ile tetiklendi; runbook betik adları belgeyle aynı.
 - **Test:** Dağıtım ve geri dönüş provası (RB-03).
+- **Bölme önerisi:** F6.7a infra dosyaları + staging/prod dağıtım hattı · F6.7b metrikler, Sentry, uptime, alarmlar, log arşivi.
 
 ### F6.8 — Güvenlik gözden geçirmesi
 
@@ -703,6 +719,7 @@ Onayımı bekle.
 - **Çıktı:** `docs/reports/security-review-<tarih>.md`: TM-01–TM-32 önlemlerinin durumu, ASVS L1 kontrol listesi, bulgular ve düzeltme PR'ları.
 - **Kabul:** Kritik ve yüksek bulgu kalmadı.
 - **Test:** İzolasyon paketi tam; elle kontroller.
+- **Bölme önerisi:** F6.8 rapor (belge) · F6.8a… bulgu düzeltmeleri (F5 güvenlik notları ve Next.js yükseltmesi dahil).
 
 ### F6.9 — Yük testi
 
@@ -729,12 +746,14 @@ Onayımı bekle.
 - **Belgeler:** US-018.
 - **Dosyalar:** `impersonation_sessions`, `/api/v1/admin/impersonations`, salt-okunur guard, "Destek görünümü" şeridi.
 - **Kabul:** US-018 AC1–AC3.
+- **Durum:** Faz 2'ye ertelendi (S9 = A, 2026-12-27).
 
 ### F6.13 — (Could) Temsilcinin müşteri adına sipariş girmesi
 
 - **Belgeler:** US-061 (açık soru çözülmeli), `feature.rep_orders_on_behalf`.
 - **Dosyalar:** temsilci sepeti, `orders.created_by_seller_user_id`, itiraz penceresi.
 - **Kabul:** US-061 AC1–AC2.
+- **Durum:** Faz 2'ye ertelendi (S9 = A, 2026-12-27).
 
 ---
 

@@ -46,3 +46,33 @@ OTP kodu HMAC ile saklanır, hız sınırı/kilit Redis'te (Redis yoksa `503 SMS
 **Şube onayı (F4.2a):** kapsam tek yardımcı `covers(tenant, izin, şube)` (`all` her şube; `branch` yalnız kendi şubesi, şubesi boşsa hiçbiri). Onay bekleyen sepete yalnız onaylayıcı yazar (K2); approve gönderimle aynı `sendTx`; alıcılar `approverIdsTx` (`memberships` + `role_permissions`).
 
 **F4 sepet sözleşmeleri (F4.1a):** sepete fiyat yazılmaz; fiyat her okumada `BROWSE_PRICE_PORT` ile satır miktarıyla (kademe). `last_seen_unit_price` yalnız `priceChanged` işareti (PUT'ta yenilenir). Tutar yardımcıları `orders/order-totals.ts` + `cart/cart-totals.ts` (satır 2 hane; KDV dahil/hariç; `belowMinimum` KDV dahil toplam, `exceedsCreditLimit(total, limit, committed)` F4.3a açık siparişleri `committed` ile ekler). Yuvarlama `roundCartQty` (`@b2b/shared`). Şube kapsamı: `cart.edit` `all` değilse yalnız kendi şubesi (404). Ayar `cart.max_items`.
+
+## F5 teslimat ve cari sözleşmeleri
+
+**F5.1a:** kilit sipariş → teslimat; iki durum aynı işlemde (`delivery → inventory` yok). Uygun kargocu = aktif üye + `delivery.update_own`. `orders` teslimat/itiraz tablolarını yalnız `orders/delivery-read.ts`'te okur.
+
+**F5.2a:** teslimat iptali yalnız `OrdersService.cancel` → `ORDER_DELIVERY_CANCEL_PORT` (stok → teslimat → sipariş). `SettingsService.get`, `FilesService.readyFile`/`objectReadUrl` kendi bağlantısını açar: `withTenantTx` içinde çağrılmaz (test havuzu kilitlenir). Ham konum log/outbox/audit'e girmez.
+
+**F5.6a cari:** yazım yalnız `LedgerService.postTx` (satıcı bağlamı + `created_by`; `payment` yalnız `posted` ödemeden, `postPaymentTx`); `app_user` UPDATE yetkisi yok → `FOR UPDATE` yok, yarış benzersiz dizinle. Karşı taraf adı/saat dilimi DEFINER `ledger_counterparties`; temsilci = çiftin son bağlantısındaki `sales_rep`.
+
+**F5.3a:** onay ve otomatik onay siparişin **alıcı** bağlamında tek yol (`DeliveryConfirmationService.confirmTx`; otomatikte kullanıcı boş); borç `postOrderDeliveredTx` (bekçi tutarı siparişe kilitler, ertelenmiş kısıt borçsuz `delivered`'ı reddeder, toplam 0 hariç). DB süreyi `now()` ile denetler (testte fikstür ~50 sa geride). İtiraz açıklaması ve çözüm notu log/outbox/audit'e girmez. **F5.4:** sipariş toplamı tek kaynak `@b2b/shared` `orderTotals` = SQL `order_totals_from_items`; borç vadesi DB'de `ledger_order_due_date`; alıcı bağlamında toptancı personeline bildirim yalnız DEFINER `delivery_notify_seller_staff`.
+
+**F5.7a tahsilat:** yazım yalnız `PaymentsService` (`create`, `review`, kapıda `postDoorCashTx` teslim işleminin içinde); kapsam `all` → `posted` + aynı işlemde cari alacağı, `assigned` → `pending_review`; inceleyen ≠ giren (DB 42501). Ertelenmiş kısıtlar: `posted` ⇒ tam `payment` kaydı, `delivery_id` ⇒ `courier_cash`. Nakit yalnız kendi kargocunun `/delivered` yolunda (dış kargoda 422). Yanlış ödeme `adjustment` ile düzeltilir. Not log/outbox/audit'e girmez.
+
+**F5.8 ekstre:** hesap tek kaynak `LedgerService.statementSourceTx` (`/ledger/entries` ile aynı; satıcının günü); içerik özeti üretim saatsiz; dosya `statement` amacıyla, belgeye bağlanırken amaç = tür, sahip = yazan, bir dosya tek belge (`documents_file_uq`).
+
+**F5.2b kuyruk** (`offline-queue.ts`): önce diske, sonra gönderim; anahtar + an bir kez; foto `fileId` kayıtta; çıkışta silinir.
+
+## F3 ve F4 ayrıntıları (2026-12-27)
+
+`ai-context.md`'den birebir taşındı.
+
+**F4 kalıcı sözleşmeler (F5 bunlara dayanır; ayrıntı [arşivde](ai-context-archive-decisions.md#f4-sepet-ve-sipariş-sözleşmeleri)):**
+
+- **Gönderim** (`POST /cart/submit`, F4.3a): tek `withTenantTx`; kapsam → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → toptancı grupları (sorunlu satır `skippedItems`, sepette kalır) → şube onayı gerekiyorsa `pending_approval` (F4.2a; onaylayıcının kendi gönderimi doğrudan) → `OrdersService.createFromCartTx`.
+- **Sipariş:** durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `order_items.unit_price` = son fiyat; `delivery_snapshot` 🔒 (gönderenin adı/telefonu). Stok `StockService.reserveTx/releaseTx/shipTx` (varsayılan depo). `business_has_history` / `dormant_eligible` `orders`'ı sayar; kredi uyarısı `OPEN_ORDER_STATUSES` ekler.
+- **Sepet:** fiyat sepete yazılmaz, her okumada `BROWSE_PRICE_PORT` ile; tutar `orders/order-totals.ts` + `cart/cart-totals.ts`; yuvarlama `roundCartQty`; şube kapsamı tek yardımcı `covers(tenant, izin, şube)`.
+
+- **Bağlantı/F2 kancaları:** `requireVoen()` (businesses) sepet gönderiminde çağrılır (US-006 AC4/AC5); `requiresBranchApproval` (eşiğe eşit = onaysız) sepet onayında; `CONNECTION_CANCELLED_HANDLERS` = sepet + sipariş (F4.5, `ConnectionCancelledHandlersModule`); iki yetenekli uç `@RequirePermission(kod, ...alsoAllowed)` (yeteneğe uyan kodlardan biri yeter); `PRICE_LIST_ASSIGNMENT_PORT`; bağlantı koşulları `PATCH /connections/{id}/terms`.
+- **Plan hakları:** `feature.branch_pricing` vb. `EntitlementService` ile; kota/eşik `SettingsService` ile, sabit yazılmaz.
+- **Ambalaj/birim:** `toBaseQty`, `checkOrderQuantity` (`packaging-rules.ts`, `@b2b/shared`) F4'te sepet/sipariş doğrulamasında kullanılır.

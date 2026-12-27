@@ -115,3 +115,12 @@ Bu dosya `ai-context.md` §4'ün eski, ayrıntılı hâlidir (2026-12-04'te sık
 | F5.6c | #133: mobil "Borcum" `/ledger`, `/ledger/[id]` (salt okunur) |
 | F5.7a | #134: tahsilat (0061): `/payments` (+ `/review`), kapıda nakit `/delivered` `cashCollected`, `/courier-cash` (+ `/hand-over`) |
 | F5.7b | #135: web `/seller/payments`, `/seller/courier-cash`, cari "Tahsilat gir"; mobil kapıda nakit, `/my-cash`, `/collect-payment`; `GET /courier-cash/mine`; E2E-08 kısmi |
+| F5.8 | #136: ekstre (0062): `POST /statements` (`documents.generate` + `ledger.view` kapsamı), `type = statement`; iptal bandı; web "Ekstre (PDF)"; E2E-08 tamam |
+
+ai-context.md §4'ün F5 özet satırları (2026-12-27'de tek satıra indirilmeden önce, birebir):
+
+| Faz | PR | Ne geldi |
+| --- | --- | --- |
+| F5.1–F5.5 | #122–#127, #129–#131 | teslimat (0055–0057): kargocu atama, yola çıktım, kanıt + deneme, dış kargo; teslim onayı/itiraz + otomatik onay (0059), itiraz çözümü (0060); web + mobil ekranlar ([arşiv](ai-context-archive-steps.md)) |
+| F5.6–F5.7 | #128, #132–#135 | cari (0058; `/ledger/*`, açılış/düzeltme), web + mobil cari; tahsilat (0061; `/payments`, kapıda nakit, `/courier-cash`) + ekranları ([arşiv](ai-context-archive-steps.md)) |
+| F5.8 | 🔄 | ekstre (0062): `POST /statements` (`documents.generate` + `ledger.view` kapsamı), `type = statement`; iptal bandı; web "Ekstre (PDF)"; E2E-08 tamam |
