@@ -1,8 +1,8 @@
 # AI bağlam özeti
 
-Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
+Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) okur. Bu dosya bir **özettir** (≤ 12 KB); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-26 (F5.8 ekstre PDF).
+Son güncelleme: 2026-12-27 (F6.0: F5 kapanışı).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -16,7 +16,7 @@ Son güncelleme: 2026-12-26 (F5.8 ekstre PDF).
 
 ## 2. Klasör yapısı
 
-`apps/api/{drizzle (0000–0054), db/bootstrap, src/{core, infrastructure, modules}}` · `apps/web/src/{app/[locale]/(auth|admin|seller|buyer), features, lib}` · `apps/mobile/{app, src/{features,lib}}` · `packages/{shared, api-client, ui, config}`. Modüller: access, app-config, billing, businesses, catalog, connections, directory, documents, files, i18n, identity, imports, inventory, notifications, onboarding, orders, platform-admin, pricing, settings, dev (yalnız local/test/staging). Hedef yapı: [coding-guidelines](07-ai-development/coding-guidelines.md) §1.
+`apps/api/{drizzle (0000–0062), db/bootstrap, src/{core, infrastructure, modules}}` · `apps/web/src/{app/[locale]/(auth|admin|seller|buyer), features, lib}` · `apps/mobile/{app, src/{features,lib}}` · `packages/{shared, api-client, ui, config}`. Modüller: access, app-config, billing, businesses, catalog, connections, directory, documents, files, i18n, identity, imports, inventory, notifications, onboarding, orders, platform-admin, pricing, settings, dev (yalnız local/test/staging). Hedef yapı: [coding-guidelines](07-ai-development/coding-guidelines.md) §1.
 
 ## 3. Ortak kurallar
 
@@ -49,48 +49,33 @@ Son güncelleme: 2026-12-26 (F5.8 ekstre PDF).
 | F3 | #74–#104 | birim kataloğu; kategori/marka; ürün, varyant, ambalaj, görsel; fiyat listeleri + `PriceResolver`; müşteri/kademe/şube fiyatı; Excel içe aktarma; stok modları + hareketler + Excel stok; perakendeci ürün listesi + arama; barkod; favoriler |
 | F4 | #106–#120 | şube sepeti + şube onayı; sipariş çekirdeği ve sepet bölünmesi; toptancı onay/red/hazırlık + stok rezervasyonu; sipariş listesi/detayı (web + mobil); iptaller + bağlantı iptali kancaları; sipariş PDF belgesi (`documents`); tekrar sipariş |
 | F4.9 | #121 | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
-| F5.1–F5.5 | #122–#127, #129–#131 | teslimat (0055–0057): kargocu atama, yola çıktım, kanıt + deneme, dış kargo; teslim onayı/itiraz + otomatik onay (0059), itiraz çözümü (0060); web + mobil ekranlar ([arşiv](ai-context-archive-steps.md)) |
-| F5.6–F5.7 | #128, #132–#135 | cari (0058; `/ledger/*`, açılış/düzeltme), web + mobil cari; tahsilat (0061; `/payments`, kapıda nakit, `/courier-cash`) + ekranları ([arşiv](ai-context-archive-steps.md)) |
-| F5.8 | 🔄 | ekstre (0062): `POST /statements` (`documents.generate` + `ledger.view` kapsamı), `type = statement`; iptal bandı; web "Ekstre (PDF)"; E2E-08 tamam |
+| F5 | #122–#136 | teslimat (0055–0057), teslim onayı/itiraz + otomatik onay (0059, 0060), cari (0058), tahsilat + kapıda nakit (0061), ekstre PDF (0062), web + mobil ekranlar; **F5.9 ertelendi** ([arşiv](ai-context-archive-steps.md)) |
 
-Son migration `0062`. **F1–F4 tamam**, F5 sürüyor ([spesifikasyon](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı).
+Son migration `0062`. **F1–F5 tamam** (F5.9 ertelendi, F0.1 bekleniyor). Sıra: F6 ([spesifikasyon](tasks/F6-faz-spesifikasyonu.md), S1–S9 = A).
 
-**F5.1a:** kilit sipariş → teslimat; iki durum aynı işlemde (`delivery → inventory` yok). Uygun kargocu = aktif üye + `delivery.update_own`. `orders` teslimat/itiraz tablolarını yalnız `orders/delivery-read.ts`'te okur.
+**F5 kalıcı sözleşmeler (F6 bunlara dayanır; ayrıntı [arşivde](ai-context-archive-decisions.md#f5-teslimat-ve-cari-sözleşmeleri)):**
 
-**F5.2a:** teslimat iptali yalnız `OrdersService.cancel` → `ORDER_DELIVERY_CANCEL_PORT` (stok → teslimat → sipariş). `SettingsService.get`, `FilesService.readyFile`/`objectReadUrl` kendi bağlantısını açar: `withTenantTx` içinde çağrılmaz (test havuzu kilitlenir). Ham konum log/outbox/audit'e girmez.
+- **Yazım yolları:** cari yalnız `LedgerService.postTx` (`ledger_entries` UPDATE yok); tahsilat yalnız `PaymentsService`; teslim onayı/otomatik onay yalnız `DeliveryConfirmationService.confirmTx` (alıcı bağlamı); teslimat iptali yalnız `OrdersService.cancel` → `ORDER_DELIVERY_CANCEL_PORT`. Sipariş toplamı tek kaynak `@b2b/shared` `orderTotals` = SQL `order_totals_from_items`.
+- **DEFINER'lar:** `ledger_counterparties`, `delivery_notify_seller_staff`, `document_statement_parties`; bağlamsız okuma/yazma bunlarla.
+- **`withTenantTx` içinde** `SettingsService.get`, `FilesService.readyFile`/`objectReadUrl` çağrılmaz (kendi bağlantısını açar; test havuzu kilitlenir).
+- **Gizlilik:** ham konum, itiraz/çözüm/ödeme notu log, outbox ve audit'e girmez.
+- **Borç/ekstre:** borç `postOrderDeliveredTx`; vade DB'de `ledger_order_due_date`; ekstre hesabı `LedgerService.statementSourceTx`.
 
-**F5.6a cari:** yazım yalnız `LedgerService.postTx` (satıcı bağlamı + `created_by`; `payment` yalnız `posted` ödemeden, `postPaymentTx`); `app_user` UPDATE yetkisi yok → `FOR UPDATE` yok, yarış benzersiz dizinle. Karşı taraf adı/saat dilimi DEFINER `ledger_counterparties`; temsilci = çiftin son bağlantısındaki `sales_rep`.
+**F4 kalıcı sözleşmeler** (ayrıntı [arşivde](ai-context-archive-decisions.md#f4-sepet-ve-sipariş-sözleşmeleri)): sepet gönderimi tek `withTenantTx` (`POST /cart/submit`); sipariş durumu yalnız `OrderStateMachine.assertTransition` + `order_status_history`; stok `StockService.reserveTx/releaseTx/shipTx`; fiyat sepete yazılmaz (`BROWSE_PRICE_PORT`); şube kapsamı `covers(tenant, izin, şube)`.
 
-**F5.3a:** onay ve otomatik onay siparişin **alıcı** bağlamında tek yol (`DeliveryConfirmationService.confirmTx`; otomatikte kullanıcı boş); borç `postOrderDeliveredTx` (bekçi tutarı siparişe kilitler, ertelenmiş kısıt borçsuz `delivered`'ı reddeder, toplam 0 hariç). DB süreyi `now()` ile denetler (testte fikstür ~50 sa geride). İtiraz açıklaması ve çözüm notu log/outbox/audit'e girmez. **F5.4:** sipariş toplamı tek kaynak `@b2b/shared` `orderTotals` = SQL `order_totals_from_items`; borç vadesi DB'de `ledger_order_due_date`; alıcı bağlamında toptancı personeline bildirim yalnız DEFINER `delivery_notify_seller_staff`.
-
-**F5.7a tahsilat:** yazım yalnız `PaymentsService` (`create`, `review`, kapıda `postDoorCashTx` teslim işleminin içinde); kapsam `all` → `posted` + aynı işlemde cari alacağı, `assigned` → `pending_review`; inceleyen ≠ giren (DB 42501). Ertelenmiş kısıtlar: `posted` ⇒ tam `payment` kaydı, `delivery_id` ⇒ `courier_cash`. Nakit yalnız kendi kargocunun `/delivered` yolunda (dış kargoda 422). Yanlış ödeme `adjustment` ile düzeltilir. Not log/outbox/audit'e girmez.
-
-**F5.8 ekstre:** hesap tek kaynak `LedgerService.statementSourceTx` (`/ledger/entries` ile aynı; satıcının günü); içerik özeti üretim saatsiz; dosya `statement` amacıyla, belgeye bağlanırken amaç = tür, sahip = yazan, bir dosya tek belge (`documents_file_uq`).
-
-**F5.2b kuyruk** (`offline-queue.ts`): önce diske, sonra gönderim; anahtar + an bir kez; foto `fileId` kayıtta; çıkışta silinir.
-
-**F4 kalıcı sözleşmeler (F5 bunlara dayanır; ayrıntı [arşivde](ai-context-archive-decisions.md#f4-sepet-ve-sipariş-sözleşmeleri)):**
-
-- **Gönderim** (`POST /cart/submit`, F4.3a): tek `withTenantTx`; kapsam → VÖEN (`422 VOEN_REQUIRED`) → şube adresi (`422 BRANCH_ADDRESS_REQUIRED`) → sepet `FOR UPDATE` → toptancı grupları (sorunlu satır `skippedItems`, sepette kalır) → şube onayı gerekiyorsa `pending_approval` (F4.2a; onaylayıcının kendi gönderimi doğrudan) → `OrdersService.createFromCartTx`.
-- **Sipariş:** durum yalnız `OrderStateMachine.assertTransition(from, to, actor)`; her geçiş `order_status_history` + outbox. `order_items.unit_price` = son fiyat; `delivery_snapshot` 🔒 (gönderenin adı/telefonu). Stok `StockService.reserveTx/releaseTx/shipTx` (varsayılan depo). `business_has_history` / `dormant_eligible` `orders`'ı sayar; kredi uyarısı `OPEN_ORDER_STATUSES` ekler.
-- **Sepet:** fiyat sepete yazılmaz, her okumada `BROWSE_PRICE_PORT` ile; tutar `orders/order-totals.ts` + `cart/cart-totals.ts`; yuvarlama `roundCartQty`; şube kapsamı tek yardımcı `covers(tenant, izin, şube)`.
-
-## 5. F3'ten kalıcı sözleşmeler (F4–F5 bunlara dayanır)
+## 5. F3'ten kalıcı sözleşmeler (ayrıntı: [arşiv](ai-context-archive-decisions.md#f3-ve-f4-ayrıntıları-2026-12-27))
 
 - **Fiyat:** tek hesap yeri `PriceResolver` (`pricing/price-resolver.ts`, P1–P11): liste → müşteri/şube fiyatı → kademe → şube indirimi (en büyük yüzde, toplanmaz); her adım 4 hane yarım yukarı. Girdiler yalnız DEFINER `buyer_price_inputs` ile (müşteri fiyatı yalnız çağıranın). İstemciden fiyat/toplam alınmaz. `GET /prices/explain` aktif bağlantıda.
-- **Ambalaj/birim:** `toBaseQty`, `checkOrderQuantity` (`packaging-rules.ts`, `@b2b/shared`) F4'te sepet/sipariş doğrulamasında kullanılır.
 - **Stok:** yalnız `stock_movements` ile değişir (tetikleyici `stock_movements_apply`); `stock`/hareket UPDATE-DELETE yok; modlar `none | availability | quantity` (ADR-0018); `variantBlockedByStock` / `stockDisplay` kuralı `@b2b/shared` (F4.1 sepet engeli); hareket `Idempotency-Key` ister; kilit sırası depo `FOR SHARE` → varyant `FOR NO KEY UPDATE`.
 - **Perakendeci görünürlüğü:** tek tanım `browse_visible_variants` (app_user'a kapalı): aktif bağlantı + aktif onaylı satıcı + aktif ürün/varyant + aktif kategori zinciri + bölge veya etkin liste. Satıcı tablolarına yalnız DEFINER (`buyer_browse_sellers`, `buyer_visible_products`). Her varyant en küçük satış biriminde listelenir.
 - **Arama:** Meilisearch yalnız **aday** bulur; adaylar DB'de süzülür; indeks hatası `503 SEARCH_UNAVAILABLE`; ilk dağıtımda `pnpm search:reindex` (RB-05).
 - **Excel içe aktarma:** `import_jobs` durum makinesi; yalnız işi açan onaylar; 500'lük parti + satır başına savepoint; SKU harf duyarsız; 30 gün sonra silinir.
 - **Arşiv:** arşivlenen perakendecinin müşteri fiyatı, şube indirimi, favorisi silinir (R40 tetikleyicileri); bağlantı bitince özel fiyat ve favori kalır ama görünmez.
-- **Bağlantı/F2 kancaları:** `requireVoen()` (businesses) sepet gönderiminde çağrılır (US-006 AC4/AC5); `requiresBranchApproval` (eşiğe eşit = onaysız) sepet onayında; `CONNECTION_CANCELLED_HANDLERS` = sepet + sipariş (F4.5, `ConnectionCancelledHandlersModule`); iki yetenekli uç `@RequirePermission(kod, ...alsoAllowed)` (yeteneğe uyan kodlardan biri yeter); `PRICE_LIST_ASSIGNMENT_PORT`; bağlantı koşulları `PATCH /connections/{id}/terms`.
-- **Plan hakları:** `feature.branch_pricing` vb. `EntitlementService` ile; kota/eşik `SettingsService` ile, sabit yazılmaz.
 
 ## 6. Açık riskler ve borçlar
 
-- **Çeviriler (az/ru/tr) onay bekliyor** (F2.17, F3.5–F4.4a metinleri); gerçek cihaz push F6 (EAS); mobil ekranlar Expo Go'da elle denenmedi (mobil E2E elle kontrol listesi).
+- **Çeviriler (az/ru/tr) onay bekliyor** (F2–F5 metinleri; F6.6'da); gerçek cihaz push F6 (EAS); mobil ekranlar Expo Go'da elle denenmedi.
 - `archive.point_1` metni seed'de `DO NOTHING` (var olan veritabanında elle güncellenir).
 - Zip bombası denetimi bildirilen boyuta güveniyor; xlsx yükseltmede `xlsx-reader.test.ts` koşulmalı; Next.js sürüm yükseltmesi ayrı adım; `require_admin_2fa` plan/işletmede kapatılabiliyor (uyarı).
 
-Kayıt: `CHANGELOG.md`. Sıra ve bağımlılıklar: faz spesifikasyonları (`docs/tasks/F1-…` – `F4-faz-spesifikasyonu.md`).
+Kayıt: `CHANGELOG.md`. Sıra ve bağımlılıklar: faz spesifikasyonları (`docs/tasks/F1-…` – `F6-faz-spesifikasyonu.md`).

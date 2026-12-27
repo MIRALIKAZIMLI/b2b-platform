@@ -134,8 +134,8 @@ Backlog, uygulama planındaki adımların tek listesidir. **ID**, görev kartın
 | F6.9 | Staging yük testi | NFR-01–21 | M | F6.7 |
 | F6.10 | Yedek geri yükleme testi ve runbook provası | NFR-36 | S | F6.7 |
 | F6.11 | Mobil TestFlight ve Play iç test yayını | C-07 | S | F6.8 |
-| F6.12 | (Could) Loglu kullanıcı taklidi | US-018 | S | F6.2 |
-| F6.13 | (Could) Satış temsilcisinin müşteri adına sipariş girmesi | US-061 | M | F4.3 |
+| F6.12 | (Could) Loglu kullanıcı taklidi — Faz 2 (S9 = A) | US-018 | S | F6.2 |
+| F6.13 | (Could) Satış temsilcisinin müşteri adına sipariş girmesi — Faz 2 (S9 = A) | US-061 | M | F4.3 |
 
 ## F7 — Pilot
 

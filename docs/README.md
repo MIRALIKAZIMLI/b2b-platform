@@ -115,14 +115,14 @@ Teknik yaklaşım: TypeScript modüler monolit (NestJS + Next.js + Expo), Postgr
 
 | Belge | İçerik |
 | --- | --- |
-| `product-report.md` | Sistem Analiz Raporu v4 (onaylanmış). Ekran listeleri, dashboard içerikleri, birim ve ambalaj ayrıntıları bu rapordadır. **Kurulum adımı:** raporu doküman menüsünden Markdown olarak dışa aktarıp `docs/product-report.md` adıyla bu klasöre ekleyin; diğer belgeler bu adla bağlantı verir. |
+| [`productreport.md`](productreport.md) | Sistem Analiz Raporu v4 (onaylanmış). Ekran listeleri, dashboard içerikleri, birim ve ambalaj ayrıntıları bu rapordadır. |
 
 ## Kimlik şemaları
 
 | Önek | Anlam | Tanımlandığı yer |
 | --- | --- | --- |
 | K1–K11 | İş kuralları | prd.md §2 |
-| D1–D25 | Analiz raporundaki karar numaraları | product-report.md |
+| D1–D25 | Analiz raporundaki karar numaraları | productreport.md |
 | P-01–P-10 | Personalar | prd.md §3 |
 | F-01–F-52 | Özellikler | prd.md §4 |
 | US-001–US-061 | User story'ler | user-stories.md |

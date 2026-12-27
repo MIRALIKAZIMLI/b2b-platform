@@ -6,7 +6,7 @@
 | Sürüm | 1.0 |
 | Tarih | 2026-10-24 |
 | Sahip | Platform kurucusu (tek kişi; ürün, mimari ve geliştirme sorumlusu) |
-| Kaynak belge | `docs/product-report.md` (Sistem Analiz Raporu v4, onaylanmış) |
+| Kaynak belge | `docs/productreport.md` (Sistem Analiz Raporu v4, onaylanmış) |
 
 ## 1. Problem
 

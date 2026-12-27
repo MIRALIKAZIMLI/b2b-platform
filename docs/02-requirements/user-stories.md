@@ -641,6 +641,8 @@ Bir toptancı admini olarak mevcut Excel listemi içe aktarmak istiyorum; böyle
 
 ⚠️ AÇIK SORU: Bu story MVP'ye dahil mi? Dahilse şube onayının bu siparişlerde atlanıp atlanmayacağı da netleşmelidir.
 
+📌 KARAR (2026-12-27): MVP'ye dahil değil; Faz 2'de ele alınır (F6 spes S9 = A).
+
 ---
 
 ## EP-10 Teslimat
