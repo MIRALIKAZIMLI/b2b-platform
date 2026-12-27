@@ -216,7 +216,7 @@ function LoadedOrder({
   const canCarrierDeliver = carrierDeliveredAllowed(side, order, permissions);
   const carrierDelivered = useCarrierDelivered(businessId);
   const [markingDelivered, setMarkingDelivered] = useState(false);
-  const canDocument = orderDocumentVisible(order.status, permissions);
+  const canDocument = orderDocumentVisible(order.status, permissions, order.approvedAt);
   const canReorder = reorderVisible(side, permissions);
   const courierAction = canAssignCourier(side, order, permissions);
   const [assigning, setAssigning] = useState(false);

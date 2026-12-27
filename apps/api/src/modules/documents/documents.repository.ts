@@ -1,10 +1,10 @@
-// Belge okumaları ve yazmaları (F4.7). `documents` P tablosu RLS'iyle (taraf sınırı); işletme içi
+// Belge okumaları ve yazmaları (F4.7; F5.8 ekstre). `documents` P tablosu RLS'iyle (taraf sınırı); işletme içi
 // kapsam `orderScopeConditions` ile (sipariş kapsamda değilse belge de yok → `404`). Taraf ünvanı,
 // VÖEN ve dosya nesnesi yalnız DEFINER `document_order_parties` / `document_file_ref` ile (0054).
 // Satır başına sorgu yok: sipariş + satırlar (birim kısaltması birleştirilerek) + taraflar.
 import { Injectable } from '@nestjs/common';
 import type { DocumentFailureCode, DocumentStatus, OrderStatus } from '@b2b/shared';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../core/db';
 import { orderItems, orders, type OrderScope, orderScopeConditions } from '../orders';
 import { documents } from './documents.schema';
@@ -13,10 +13,13 @@ import type {
   OrderDocumentSourceItem,
   OrderDocumentSourceOrder,
 } from './order-document.model';
+import type { StatementParties } from './statement.model';
 
 export interface DocumentOrderRow extends OrderDocumentSourceOrder {
   readonly id: string;
   readonly status: OrderStatus;
+  /** F5.8 (#119): iptal edilen siparişin belgesi yalnız önce onaylanmışsa. */
+  readonly approvedAt: Date | null;
   readonly sellerId: string;
   readonly buyerId: string;
   readonly languageCode: string;
@@ -24,7 +27,12 @@ export interface DocumentOrderRow extends OrderDocumentSourceOrder {
 
 export interface DocumentRow {
   readonly id: string;
-  readonly orderId: string;
+  readonly type: DocumentType;
+  /** Ekstrede `null`. */
+  readonly orderId: string | null;
+  /** Ekstre dönemi (`YYYY-MM-DD`); sipariş belgesinde `null`. */
+  readonly periodFrom: string | null;
+  readonly periodTo: string | null;
   readonly sellerId: string;
   readonly buyerId: string;
   readonly languageCode: string;
@@ -34,9 +42,14 @@ export interface DocumentRow {
   readonly failureCode: DocumentFailureCode | null;
 }
 
+export type DocumentType = 'order_document' | 'statement';
+
 const documentColumns = {
   id: documents.id,
-  orderId: sql<string>`${documents.orderId}`,
+  type: sql<DocumentType>`${documents.type}`,
+  orderId: documents.orderId,
+  periodFrom: sql<string | null>`to_char(${documents.periodFrom}, 'YYYY-MM-DD')`,
+  periodTo: sql<string | null>`to_char(${documents.periodTo}, 'YYYY-MM-DD')`,
   sellerId: documents.sellerId,
   buyerId: documents.buyerId,
   languageCode: documents.languageCode,
@@ -60,6 +73,7 @@ const orderColumns = {
   vatTotal: orders.vatTotal,
   total: orders.total,
   submittedAt: orders.submittedAt,
+  approvedAt: orders.approvedAt,
   branchName: sql<string>`${orders.deliverySnapshot}->>'branchName'`,
   addressLine: sql<string>`coalesce(${orders.deliverySnapshot}->>'addressLine', '')`,
 };
@@ -178,7 +192,7 @@ export class DocumentsRepository {
     return rows.length > 0;
   }
 
-  /** Belge ve siparişi kapsamda mı (API `GET /documents/{id}`). */
+  /** Sipariş belgesi ve siparişi kapsamda mı (API `GET /documents/{id}`). */
   async findInScopeTx(
     tx: Tx,
     documentId: string,
@@ -237,6 +251,108 @@ export class DocumentsRepository {
       .where(and(eq(documents.id, documentId), eq(documents.status, 'pending')))
       .returning({ id: documents.id });
     return rows.length > 0;
+  }
+
+  // ------------------------------------------------------------ ekstre (F5.8, US-052)
+
+  /** İki tarafın ünvanı + VÖEN'i + satıcı saat dilimi (DEFINER; çift değilse `undefined`). */
+  async statementPartiesTx(
+    tx: Tx,
+    sellerId: string,
+    buyerId: string,
+  ): Promise<StatementParties | undefined> {
+    const result = await tx.execute<{
+      seller_legal_name: string;
+      seller_voen: string | null;
+      seller_timezone: string;
+      buyer_legal_name: string;
+      buyer_voen: string | null;
+    }>(sql`select * from document_statement_parties(${sellerId}::uuid, ${buyerId}::uuid)`);
+    const row = result.rows[0];
+    if (row === undefined) return undefined;
+    return {
+      sellerLegalName: row.seller_legal_name,
+      sellerVoen: row.seller_voen,
+      sellerTimezone: row.seller_timezone,
+      buyerLegalName: row.buyer_legal_name,
+      buyerVoen: row.buyer_voen,
+    };
+  }
+
+  /** Cari satırlarındaki siparişlerin numarası (RLS: iki taraf da siparişi görür). */
+  async orderNumbersTx(tx: Tx, orderIds: readonly string[]): Promise<Map<string, string>> {
+    if (orderIds.length === 0) return new Map();
+    const rows = await tx
+      .select({ id: orders.id, number: orders.number })
+      .from(orders)
+      .where(inArray(orders.id, [...orderIds]));
+    return new Map(rows.map((row) => [row.id, row.number]));
+  }
+
+  /** Yeni `pending` ekstre; aynı içerik başka istekle eklenmişse `false` (benzersiz dizin). */
+  async insertStatementTx(
+    tx: Tx,
+    input: {
+      readonly id: string;
+      readonly sellerId: string;
+      readonly buyerId: string;
+      readonly from: string;
+      readonly to: string;
+      readonly languageCode: string;
+      readonly contentHash: string;
+      readonly userId: string;
+      readonly now: Date;
+    },
+  ): Promise<boolean> {
+    const rows = await tx
+      .insert(documents)
+      .values({
+        id: input.id,
+        sellerId: input.sellerId,
+        buyerId: input.buyerId,
+        type: 'statement',
+        orderId: null,
+        periodFrom: input.from,
+        periodTo: input.to,
+        languageCode: input.languageCode,
+        contentHash: input.contentHash,
+        status: 'pending',
+        requestedByUserId: input.userId,
+        createdAt: input.now,
+        updatedAt: input.now,
+      })
+      .onConflictDoNothing()
+      .returning({ id: documents.id });
+    return rows.length > 0;
+  }
+
+  async findStatementByContentTx(
+    tx: Tx,
+    input: {
+      readonly sellerId: string;
+      readonly buyerId: string;
+      readonly from: string;
+      readonly to: string;
+      readonly languageCode: string;
+      readonly contentHash: string;
+    },
+  ): Promise<DocumentRow | undefined> {
+    const rows = await tx
+      .select(documentColumns)
+      .from(documents)
+      .where(
+        and(
+          eq(documents.type, 'statement'),
+          eq(documents.sellerId, input.sellerId),
+          eq(documents.buyerId, input.buyerId),
+          eq(documents.periodFrom, input.from),
+          eq(documents.periodTo, input.to),
+          eq(documents.languageCode, input.languageCode),
+          eq(documents.contentHash, input.contentHash),
+        ),
+      )
+      .limit(1);
+    return rows[0];
   }
 
   /** Hazır belgenin dosya nesnesi (DEFINER; karşı tarafın dosyası dahil). */

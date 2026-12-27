@@ -4723,6 +4723,11 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
     ru: 'Задержки повторного формирования документа (сек)',
     tr: 'Belge üretimi yeniden deneme beklemeleri (sn)',
   },
+  'adminSettings.key.documents.statement_max_days': {
+    az: 'Ekstrenin ən uzun dövrü (gün)',
+    ru: 'Максимальный период выписки (дни)',
+    tr: 'Ekstrenin en uzun dönemi (gün)',
+  },
   'adminSettings.key.files.image_max_megapixels': {
     az: 'Şəkil üçün maksimum piksel (milyon)',
     ru: 'Макс. число пикселей изображения (млн)',
@@ -10797,6 +10802,34 @@ export const UI_MESSAGES: Readonly<Record<string, ErrorMessageText>> = {
   'ledger.detail.from': { az: 'Başlanğıc', ru: 'С', tr: 'Başlangıç' },
   'ledger.detail.to': { az: 'Son', ru: 'По', tr: 'Bitiş' },
   'ledger.detail.all_time': { az: 'Bütün dövr', ru: 'За всё время', tr: 'Tüm dönem' },
+  // F5.8 (US-052 AC1): cari detayında "Ekstre" düğmesi. Taslak AI; az/ru/tr onayı bekliyor.
+  'ledger.statement.button': { az: 'Ekstre (PDF)', ru: 'Выписка (PDF)', tr: 'Ekstre (PDF)' },
+  'ledger.statement.preparing': { az: 'Hazırlanır…', ru: 'Готовится…', tr: 'Hazırlanıyor…' },
+  'ledger.statement.needs_range': {
+    az: 'Ekstre üçün tarix aralığı seçin.',
+    ru: 'Для выписки выберите период.',
+    tr: 'Ekstre için tarih aralığı seçin.',
+  },
+  'ledger.statement.error.range': {
+    az: 'Tarix aralığı çox uzundur və ya səhvdir. Daha qısa aralıq seçin.',
+    ru: 'Период слишком длинный или указан неверно. Выберите более короткий период.',
+    tr: 'Tarih aralığı çok uzun ya da hatalı. Daha kısa bir aralık seçin.',
+  },
+  'ledger.statement.error.no_access': {
+    az: 'Ekstre almaq icazəniz yoxdur.',
+    ru: 'У вас нет права получать выписку.',
+    tr: 'Ekstre alma izniniz yok.',
+  },
+  'ledger.statement.error.not_found': {
+    az: 'Bu tərəf üçün ekstre tapılmadı.',
+    ru: 'Выписка по этому контрагенту недоступна.',
+    tr: 'Bu taraf için ekstre bulunamadı.',
+  },
+  'ledger.statement.error.failed': {
+    az: 'Ekstre hazırlanmadı. Bir az sonra yenidən cəhd edin.',
+    ru: 'Не удалось сформировать выписку. Повторите попытку чуть позже.',
+    tr: 'Ekstre hazırlanamadı. Biraz sonra yeniden deneyin.',
+  },
   'ledger.detail.carry': {
     az: 'Devir (əvvəlki qalıq)',
     ru: 'Перенос (остаток на начало)',

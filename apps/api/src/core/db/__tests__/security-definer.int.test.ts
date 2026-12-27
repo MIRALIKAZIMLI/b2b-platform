@@ -71,6 +71,8 @@ const EXPECTED_FUNCTIONS = [
   // F4.7 (US-044): belge dosyası nesnesi ve taraf ünvanı/VÖEN'i (yalnız siparişin tarafı).
   'document_file_ref',
   'document_order_parties',
+  // F5.8 (US-052): ekstredeki iki tarafın ünvanı/VÖEN'i (yalnız çiftin tarafı, bağlantı kaydı varsa).
+  'document_statement_parties',
   'dormant_advance',
   'dormant_archive',
   'dormant_recipients',

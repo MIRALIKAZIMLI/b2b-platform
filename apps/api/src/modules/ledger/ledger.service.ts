@@ -43,6 +43,24 @@ import {
   pgErrorOf,
 } from './ledger.repository';
 
+/** F5.8 ekstre kaynağı (tutarlar metin, 2 ondalık; `postedAt` ISO UTC). */
+export interface LedgerStatementSource {
+  readonly sellerTimezone: string;
+  readonly carry: readonly { readonly currency: string; readonly amount: string }[];
+  readonly entries: readonly {
+    readonly id: string;
+    readonly currency: string;
+    readonly type: LedgerEntryType;
+    readonly debit: string;
+    readonly credit: string;
+    readonly orderId: string | null;
+    readonly reversesEntryId: string | null;
+    readonly note: string | null;
+    readonly postedAt: string;
+    readonly runningBalance: string;
+  }[];
+}
+
 /** `numeric(14,2)` üst sınırı (Mimar notu 1: taşma 422, 500 değil). */
 const MAX_AMOUNT = fromDecimalString('999999999999.99');
 
@@ -411,6 +429,79 @@ export class LedgerService {
         nextCursor: rows.length > query.limit ? (page[page.length - 1]?.id ?? null) : null,
       };
     });
+  }
+
+  /**
+   * F5.8 (US-052, Mimar E1/C1): ekstre kaynağı. `/ledger/entries` ile aynı hesap (satıcının günü,
+   * devir + yürüyen bakiye), sayfasız. Kapsam denetimi çağıranda (`statementCounterpartyVisibleTx`);
+   * burada yalnız RLS ve çift. Karşı taraf okunamazsa `undefined`.
+   */
+  async statementSourceTx(
+    tx: Tx,
+    input: {
+      readonly businessId: string;
+      readonly side: LedgerSideView;
+      readonly counterpartyId: string;
+      readonly from: string;
+      readonly to: string;
+    },
+  ): Promise<LedgerStatementSource | undefined> {
+    const [counterparty] = await this.repository.counterpartiesTx(tx, [input.counterpartyId]);
+    if (counterparty === undefined) return undefined;
+    const timezone = counterparty.sellerTimezone;
+    const filter = { from: input.from, to: input.to, limit: null };
+    const carry = await this.repository.carryTx(
+      tx,
+      input.businessId,
+      input.side,
+      input.counterpartyId,
+      timezone,
+      filter,
+    );
+    const entries = await this.repository.entriesTx(
+      tx,
+      input.businessId,
+      input.side,
+      input.counterpartyId,
+      timezone,
+      filter,
+    );
+    return {
+      sellerTimezone: timezone,
+      carry: carry.map((row) => ({ currency: row.currencyCode, amount: money(row.amount) })),
+      entries: entries.map((row) => ({
+        id: row.id,
+        currency: row.currencyCode,
+        type: row.type,
+        debit: row.debit,
+        credit: row.credit,
+        orderId: row.orderId,
+        reversesEntryId: row.reversesEntryId,
+        note: row.note,
+        postedAt: row.postedAt,
+        runningBalance: money(row.runningBalance),
+      })),
+    };
+  }
+
+  /**
+   * F5.8 (Mimar E6): ekstre isteyen `ledger.view` kapsamında bu karşı tarafı görüyor mu. İzin yoksa
+   * `403`; kapsam dışı veya bağlantısız çift `false` (çağıran `404`).
+   */
+  async statementCounterpartyVisibleTx(
+    tx: Tx,
+    tenant: TenantContext,
+    counterpartyId: string,
+  ): Promise<{ readonly visible: boolean; readonly side: LedgerSideView }> {
+    const scope = ledgerScope(tenant);
+    if (scope.kind === 'none') throw new DomainError('PERMISSION_DENIED');
+    const visible = await this.repository.counterpartyVisibleTx(
+      tx,
+      tenant.businessId,
+      scope,
+      counterpartyId,
+    );
+    return { visible, side: scope.side };
   }
 
   /** `POST /ledger/opening-balances` (S5 = A; K1 = A vade isteğe bağlı; K2 = A bildirim). */

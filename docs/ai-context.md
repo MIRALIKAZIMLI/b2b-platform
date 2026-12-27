@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) dosyasını okur. Bu dosya bir **özettir** (≤ 15 KB, H12); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-26 (F5.7b tahsilat ekranları).
+Son güncelleme: 2026-12-26 (F5.8 ekstre PDF).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -50,13 +50,10 @@ Son güncelleme: 2026-12-26 (F5.7b tahsilat ekranları).
 | F4 | #106–#120 | şube sepeti + şube onayı; sipariş çekirdeği ve sepet bölünmesi; toptancı onay/red/hazırlık + stok rezervasyonu; sipariş listesi/detayı (web + mobil); iptaller + bağlantı iptali kancaları; sipariş PDF belgesi (`documents`); tekrar sipariş |
 | F4.9 | #121 | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
 | F5.1–F5.5 | #122–#127, #129–#131 | teslimat (0055–0057): kargocu atama, yola çıktım, kanıt + deneme, dış kargo; teslim onayı/itiraz + otomatik onay (0059), itiraz çözümü (0060); web + mobil ekranlar ([arşiv](ai-context-archive-steps.md)) |
-| F5.6a | #128 | cari (0058): `ledger_entries` yalnız ekleme; `LedgerService.postTx/reverseTx`; `/ledger/balances`, `/ledger/entries`; açılış + düzeltme (`ledger.adjust`) |
-| F5.6b | #132 | web cari `/seller/ledger` (+ açılış/düzeltme), `/buyer/ledger`; `ledger-view.ts` |
-| F5.6c | #133 | mobil "Borcum" `/ledger`, `/ledger/[id]` (salt okunur) |
-| F5.7a | #134 | tahsilat (0061): `/payments` (+ `/review`), kapıda nakit `/delivered` `cashCollected`, `/courier-cash` (+ `/hand-over`) |
-| F5.7b | 🔄 | web `/seller/payments`, `/seller/courier-cash`, cari "Tahsilat gir"; mobil kapıda nakit, `/my-cash`, `/collect-payment`; `GET /courier-cash/mine`; E2E-08 kısmi |
+| F5.6–F5.7 | #128, #132–#135 | cari (0058; `/ledger/*`, açılış/düzeltme), web + mobil cari; tahsilat (0061; `/payments`, kapıda nakit, `/courier-cash`) + ekranları ([arşiv](ai-context-archive-steps.md)) |
+| F5.8 | 🔄 | ekstre (0062): `POST /statements` (`documents.generate` + `ledger.view` kapsamı), `type = statement`; iptal bandı; web "Ekstre (PDF)"; E2E-08 tamam |
 
-Son migration `0061`. **F1–F4 tamam**, F5 sürüyor ([spesifikasyon](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı).
+Son migration `0062`. **F1–F4 tamam**, F5 sürüyor ([spesifikasyon](tasks/F5-faz-spesifikasyonu.md), S1–S9 kararlı).
 
 **F5.1a:** kilit sipariş → teslimat; iki durum aynı işlemde (`delivery → inventory` yok). Uygun kargocu = aktif üye + `delivery.update_own`. `orders` teslimat/itiraz tablolarını yalnız `orders/delivery-read.ts`'te okur.
 
@@ -67,6 +64,8 @@ Son migration `0061`. **F1–F4 tamam**, F5 sürüyor ([spesifikasyon](tasks/F5-
 **F5.3a:** onay ve otomatik onay siparişin **alıcı** bağlamında tek yol (`DeliveryConfirmationService.confirmTx`; otomatikte kullanıcı boş); borç `postOrderDeliveredTx` (bekçi tutarı siparişe kilitler, ertelenmiş kısıt borçsuz `delivered`'ı reddeder, toplam 0 hariç). DB süreyi `now()` ile denetler (testte fikstür ~50 sa geride). İtiraz açıklaması ve çözüm notu log/outbox/audit'e girmez. **F5.4:** sipariş toplamı tek kaynak `@b2b/shared` `orderTotals` = SQL `order_totals_from_items`; borç vadesi DB'de `ledger_order_due_date`; alıcı bağlamında toptancı personeline bildirim yalnız DEFINER `delivery_notify_seller_staff`.
 
 **F5.7a tahsilat:** yazım yalnız `PaymentsService` (`create`, `review`, kapıda `postDoorCashTx` teslim işleminin içinde); kapsam `all` → `posted` + aynı işlemde cari alacağı, `assigned` → `pending_review`; inceleyen ≠ giren (DB 42501). Ertelenmiş kısıtlar: `posted` ⇒ tam `payment` kaydı, `delivery_id` ⇒ `courier_cash`. Nakit yalnız kendi kargocunun `/delivered` yolunda (dış kargoda 422). Yanlış ödeme `adjustment` ile düzeltilir. Not log/outbox/audit'e girmez.
+
+**F5.8 ekstre:** hesap tek kaynak `LedgerService.statementSourceTx` (`/ledger/entries` ile aynı; satıcının günü); içerik özeti üretim saatsiz; dosya `statement` amacıyla, belgeye bağlanırken amaç = tür, sahip = yazan, bir dosya tek belge (`documents_file_uq`).
 
 **F5.2b kuyruk** (`offline-queue.ts`): önce diske, sonra gönderim; anahtar + an bir kez; foto `fileId` kayıtta; çıkışta silinir.
 

@@ -5,6 +5,7 @@ export { type DoorCashInput, PaymentsService } from './payments.service';
 export {
   type LedgerPostInput,
   LedgerService,
+  type LedgerStatementSource,
   type OrderDeliveredPostInput,
 } from './ledger.service';
 export type { LedgerEntryRow } from './ledger.repository';

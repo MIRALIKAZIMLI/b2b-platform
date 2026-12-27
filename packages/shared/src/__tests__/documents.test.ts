@@ -6,7 +6,12 @@ import {
   type DocumentRefView,
   documentErrorKey,
   orderDocumentAllowed,
+  orderDocumentVisible,
   runDocumentRequest,
+  statementButtonState,
+  statementErrorKey,
+  statementRangeDays,
+  statementRequestSchema,
 } from '../documents';
 
 const pending: DocumentRefView = { id: 'd1', status: 'pending', downloadUrl: null };
@@ -95,5 +100,71 @@ describe('F4.7 sipariş belgesi (istemci)', () => {
     });
     expect(outcome).toEqual({ kind: 'aborted' });
     expect(poll).not.toHaveBeenCalled();
+  });
+});
+
+describe('F5.8 ekstre ve iptal bandı (istemci)', () => {
+  it('F5.8-AC119 iptal edilen sipariş yalnız önce onaylanmışsa belge alır (Mimar C4)', () => {
+    expect(orderDocumentAllowed('cancelled')).toBe(false);
+    expect(orderDocumentAllowed('cancelled', null)).toBe(false);
+    expect(orderDocumentAllowed('cancelled', '2026-12-20T08:00:00Z')).toBe(true);
+    const can = [{ code: 'documents.generate' }];
+    expect(orderDocumentVisible('cancelled', can, '2026-12-20T08:00:00Z')).toBe(true);
+    expect(orderDocumentVisible('cancelled', [], '2026-12-20T08:00:00Z')).toBe(false);
+  });
+
+  it('US-052-AC1 gövde: from ≤ to, tarih biçimi, fazladan alan yok; gün sayısı iki uç dahil', () => {
+    const id = '0193f8a2-0000-7000-8000-000000000001';
+    expect(
+      statementRequestSchema.safeParse({ counterpartyId: id, from: '2026-12-01', to: '2026-12-01' })
+        .success,
+    ).toBe(true);
+    expect(
+      statementRequestSchema.safeParse({ counterpartyId: id, from: '2026-12-02', to: '2026-12-01' })
+        .success,
+    ).toBe(false);
+    expect(
+      statementRequestSchema.safeParse({ counterpartyId: id, from: '2026-12', to: '2026-12-01' })
+        .success,
+    ).toBe(false);
+    expect(
+      statementRequestSchema.safeParse({
+        counterpartyId: id,
+        from: '2026-12-01',
+        to: '2026-12-01',
+        sellerId: id,
+      }).success,
+    ).toBe(false);
+    expect(statementRangeDays('2026-12-01', '2026-12-01')).toBe(1);
+    expect(statementRangeDays('2025-12-25', '2026-12-25')).toBe(366);
+    expect(statementRangeDays('2024-02-28', '2024-03-01')).toBe(3);
+  });
+
+  it('US-052-AC1 "Ekstre" düğmesi (Mimar E6): documents.generate + ledger.view; aralık seçili değilse pasif', () => {
+    const both = [{ code: 'documents.generate' }, { code: 'ledger.view' }];
+    const range = { from: '2026-12-01', to: '2026-12-25' };
+    expect(statementButtonState(both, range)).toBe('ready');
+    expect(statementButtonState([{ code: 'ledger.view' }], range)).toBe('hidden');
+    expect(statementButtonState([{ code: 'documents.generate' }], range)).toBe('hidden');
+    expect(statementButtonState(both, { from: '', to: '' })).toBe('needs_range');
+    expect(statementButtonState(both, { from: '2026-12-26', to: '2026-12-25' })).toBe(
+      'needs_range',
+    );
+  });
+
+  it('US-052-AC1 ekstre hata kodu → tek çeviri anahtarı; yoklama akışı ekstre anahtarını kullanır', async () => {
+    expect(statementErrorKey('VALIDATION_FAILED')).toBe('ledger.statement.error.range');
+    expect(statementErrorKey('PERMISSION_DENIED')).toBe('ledger.statement.error.no_access');
+    expect(statementErrorKey('NOT_FOUND')).toBe('ledger.statement.error.not_found');
+    expect(statementErrorKey(undefined)).toBe('ledger.statement.error.failed');
+    const c = clock();
+    const outcome = await runDocumentRequest({
+      request: () => Promise.reject(Object.assign(new Error('x'), { code: 'VALIDATION_FAILED' })),
+      poll: () => Promise.resolve(pending),
+      sleep: c.sleep,
+      now: c.now,
+      errorKey: statementErrorKey,
+    });
+    expect(outcome).toEqual({ kind: 'error', messageKey: 'ledger.statement.error.range' });
   });
 });

@@ -19,8 +19,11 @@ import {
 import type { DocumentMessageKey } from '../i18n';
 import { lineAmounts, moneyText } from '../orders';
 
-/** Yerleşim veya alan değişirse artar: eski özetli belge yeniden kullanılmaz. */
-export const ORDER_DOCUMENT_MODEL_VERSION = 1;
+/**
+ * Yerleşim veya alan değişirse artar: eski özetli belge yeniden kullanılmaz. 2 = F5.8 iptal bandı
+ * (`cancelled`, #119).
+ */
+export const ORDER_DOCUMENT_MODEL_VERSION = 2;
 
 export interface OrderDocumentSourceOrder {
   readonly number: string;
@@ -76,6 +79,8 @@ export interface OrderDocumentModel {
   readonly labels: Readonly<Record<DocumentMessageKey, string>>;
   readonly number: string;
   readonly date: string;
+  /** F5.8 (#119, Mimar E3): onaylanıp sonra iptal edilen sipariş; PDF'te "iptal edildi" bandı. */
+  readonly cancelled: boolean;
   readonly seller: { readonly legalName: string; readonly voen: string | null };
   readonly buyer: { readonly legalName: string; readonly voen: string | null };
   readonly branchName: string;
@@ -127,7 +132,7 @@ export function documentDate(at: Date, timeZone: string): string {
 }
 
 /** `2027-03-01` → `01.03.2027`. */
-function isoDateText(value: string): string {
+export function isoDateText(value: string): string {
   const [year, month, day] = value.split('-');
   return `${day ?? ''}.${month ?? ''}.${year ?? ''}`;
 }
@@ -138,6 +143,7 @@ export function buildOrderDocumentModel(input: {
   readonly order: OrderDocumentSourceOrder;
   readonly items: readonly OrderDocumentSourceItem[];
   readonly parties: OrderDocumentParties;
+  readonly cancelled?: boolean;
 }): OrderDocumentModel {
   const { language, order, parties } = input;
   const lines: OrderDocumentLine[] = [];
@@ -173,6 +179,7 @@ export function buildOrderDocumentModel(input: {
     labels: input.labels,
     number: order.number,
     date: documentDate(order.submittedAt, parties.sellerTimezone),
+    cancelled: input.cancelled === true,
     seller: { legalName: parties.sellerLegalName, voen: parties.sellerVoen },
     buyer: { legalName: parties.buyerLegalName, voen: parties.buyerVoen },
     branchName: order.branchName,

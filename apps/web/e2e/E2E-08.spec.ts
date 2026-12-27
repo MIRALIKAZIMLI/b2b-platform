@@ -1,8 +1,11 @@
-// E2E-08 (web, F5.7b; kısmi) — tahsilat girilir → bakiye sıfırlanır. Ekstre PDF adımı F5.8'de eklenir.
+// E2E-08 (web, F5.7b + F5.8) — tahsilat girilir → bakiye sıfırlanır → ekstre PDF istenir.
 // Toptancının açılış borcu (50) API ile girilir. Muhasebe (İşletme Admini) cari detayından 30 tahsilat
 // girer (çift tıklama tek kayıt), bakiye 20 olur. Satış temsilcisi aynı müşteriye 20 girer: "muhasebe
 // onayına gider", bakiye değişmez. Muhasebe "Tahsilatlar"da temsilcinin adıyla kaydı görür, onaylar;
-// bakiye iki tarafta 0. Kargocu nakdi listesi (boş) açılır. SHOTS verilirse ekran görüntüsü.
+// bakiye iki tarafta 0. Kargocu nakdi listesi (boş) açılır. F5.8: muhasebe ve perakendeci cari
+// detayından "Ekstre (PDF)" ister → `POST /statements` 202 ve "Hazırlanır…"; "Bütün dövr" seçiliyken
+// düğme pasif; temsilcide (documents.generate yok) düğme yok. E2E ortamında worker yok (Mimar E4):
+// PDF içeriği statement.int testinde doğrulanır. SHOTS verilirse ekran görüntüsü.
 import { expect, type Page, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import {
@@ -48,7 +51,7 @@ async function enterPayment(page: Page, amount: string, expectReview: boolean): 
   await expect(dialog).toHaveCount(0);
 }
 
-test('E2E-08 US-051-AC1 US-051-AC4 F5.7b-AC1 F5.7b-AC3 F5.7b-AC5: tahsilat → bakiye düşer; temsilci tahsilatı onayla → iki tarafta bakiye 0', async ({
+test('E2E-08 US-051-AC1 US-051-AC4 F5.7b-AC1 F5.7b-AC3 F5.7b-AC5 US-052-AC1: tahsilat → bakiye düşer; temsilci tahsilatı onayla → iki tarafta bakiye 0 → ekstre PDF istenir', async ({
   browser,
 }) => {
   const id = randomUUID().replaceAll('-', '').slice(0, 6);
@@ -94,6 +97,8 @@ test('E2E-08 US-051-AC1 US-051-AC4 F5.7b-AC1 F5.7b-AC3 F5.7b-AC5: tahsilat → b
   await expect(repPage.getByTestId('ledger-detail-balance')).toHaveText(/20[.,]00/);
   await enterPayment(repPage, '20', true);
   await expect(repPage.getByTestId('ledger-detail-balance')).toHaveText(/20[.,]00/);
+  // F5.8 (Mimar E6): temsilcide documents.generate yok → "Ekstre" düğmesi yok.
+  await expect(repPage.getByTestId('ledger-statement')).toHaveCount(0);
   // Temsilcinin onay düğmesi yok (ledger.payment.review yok).
   await repPage.goto('/az/seller/payments');
   await repPage.getByTestId('payments-tab-pending_review').click();
@@ -133,6 +138,38 @@ test('E2E-08 US-051-AC1 US-051-AC4 F5.7b-AC1 F5.7b-AC3 F5.7b-AC5: tahsilat → b
   const buyerBalance = await ledgerBalances(buyerPage, buyerId);
   expect(buyerBalance).toEqual([expect.objectContaining({ currency: 'AZN', balance: '0.00' })]);
   await shot(buyerPage, '3-borcum-sifir');
+
+  // F5.8 (US-052 AC1): muhasebe ekstre ister (varsayılan son 90 gün) → 202, "Hazırlanır…".
+  await sellerPage.goto(`/az/seller/ledger/${buyerId}`);
+  const statementButton = sellerPage.getByTestId('ledger-statement');
+  await expect(statementButton).toHaveText('Ekstre (PDF)');
+  const [statementResponse] = await Promise.all([
+    sellerPage.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/v1/statements') && response.request().method() === 'POST',
+    ),
+    statementButton.click(),
+  ]);
+  expect(statementResponse.status()).toBe(202);
+  expect(await statementResponse.json()).toMatchObject({ status: 'pending', downloadUrl: null });
+  await expect(statementButton).toHaveText('Hazırlanır…');
+  await shot(sellerPage, '4-ekstre-hazirlanir');
+  // "Bütün dövr": aralık yok → düğme pasif + ipucu.
+  await sellerPage.goto(`/az/seller/ledger/${buyerId}`);
+  await sellerPage.getByTestId('ledger-range-all').click();
+  await expect(sellerPage.getByTestId('ledger-statement')).toBeDisabled();
+  await expect(sellerPage.getByText('Ekstre üçün tarix aralığı seçin.')).toBeVisible();
+
+  // Perakendeci admini de kendi tarafından ekstre ister.
+  await buyerPage.goto(`/az/buyer/ledger/${sellerId}`);
+  const [buyerStatement] = await Promise.all([
+    buyerPage.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/v1/statements') && response.request().method() === 'POST',
+    ),
+    buyerPage.getByTestId('ledger-statement').click(),
+  ]);
+  expect(buyerStatement.status()).toBe(202);
 
   // Kargocu nakdi listesi (bu senaryoda kapıda tahsilat yok → boş durum).
   await sellerPage.goto('/az/seller/courier-cash');

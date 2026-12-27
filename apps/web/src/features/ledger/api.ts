@@ -148,3 +148,16 @@ export function usePostAdjustment(businessId: string | undefined) {
     onSettled: refresh,
   });
 }
+
+/** F5.8 (US-052 AC1): ekstre iste (`202` üretiliyor, `200` hazır); durum `fetchDocument` ile. */
+export async function requestStatement(
+  businessId: string | undefined,
+  body: { counterpartyId: string; from: string; to: string },
+): Promise<components['schemas']['DocumentRef']> {
+  const { data, error, response } = await webApi.client.POST('/api/v1/statements', {
+    params: { header: { 'X-Business-Id': businessId ?? '' } },
+    body,
+  });
+  if (data === undefined) throw new ApiError(error, response.status);
+  return data;
+}
