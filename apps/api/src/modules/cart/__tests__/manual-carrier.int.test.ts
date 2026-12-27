@@ -205,6 +205,26 @@ describe('F5.5 manuel dış kargo (entegrasyon)', () => {
     expect(await o.status(placed)).toBe('shipped');
   });
 
+  it('F6.2-AC5 Teslim edildi aynı işlemde audit delivery.carrier_delivered yazar (after yalnız sipariş; US-057 AC1)', async () => {
+    const { placed, deliveryId } = await shipped();
+    const res = await carrierDeliveredAs(placed, deliveryId);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const rows = await businessRows<Record<string, unknown>>(
+      placed.seller.businessId,
+      `select actor_type, actor_user_id, business_id, after from audit_logs
+        where action = 'delivery.carrier_delivered' and target_id = $1`,
+      [deliveryId],
+    );
+    expect(rows).toEqual([
+      {
+        actor_type: 'user',
+        actor_user_id: placed.seller.admin.userId,
+        business_id: placed.seller.businessId,
+        after: { orderId: placed.orderId },
+      },
+    ]);
+  });
+
   it('US-049-AC2 Teslim edildi: kanıt seller_delivered, delivered_pending_confirmation, auto_confirm_at = sunucu zamanı + ayar, şube onaylayıcılarına order.delivered_pending', async () => {
     const { placed, deliveryId } = await shipped();
     const approver = await addMember(placed.who.buyer.businessId, 'buyer_business_admin');

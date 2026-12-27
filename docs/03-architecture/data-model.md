@@ -169,7 +169,11 @@ F2.16'dan beri zamanlanmış işler her başarılı çalışmada bir satır yaza
 | ip | inet | null | |
 | request_id | text | null | |
 
-İndeks: `(business_id, occurred_at DESC)`, `(target_type, target_id)`. Saklama 2 yıl (NFR-52); uygulama rolünün `UPDATE`/`DELETE` izni yoktur.
+İndeks: `(business_id, occurred_at DESC)`, `(target_type, target_id)`, `(occurred_at DESC, id DESC)` (F6.2, platform ekranı). Saklama 2 yıl (NFR-52); uygulama rolünün `SELECT`/`UPDATE`/`DELETE` izni yoktur (yalnız `INSERT`).
+
+**Okuma (F6.2, `0063_audit_read.sql`; US-057 AC2).** Yalnız migrator sahipli iki `SECURITY DEFINER` fonksiyonla; `app_user`'a yalnız `EXECUTE`, tabloya `SELECT` açılmaz. İkisi de `occurred_at desc, id desc` sıralı, `(occurred_at, id)` imleçli, `limit` en çok 101; süzgeç işlem listesi, aktör kullanıcısı ve zorunlu `[from, to]` aralığı (uygulamada en çok `audit.max_range_days`). `ip` hiçbir zaman dönmez.
+- `audit_log_page(...)`: işletme **yalnız** `app.business_id`'den (parametre yok); bağlamsız veya `app.is_platform` ise `42501`. `business_id` boş kayıtlar dönmez. Aktör adı (`users.full_name`) yalnız aktör bu işletmede herhangi durumda üyelik satırına sahipse; `platform` aktöründe kullanıcı kimliği, ad, `before` ve `after` null (admin gerekçesi ve iç notu perakendeciye gösterilmez, Mimar Q1).
+- `audit_log_platform_page(p_business, ...)`: yalnız `app.is_platform = 'true'`, `app.user_id` dolu, `app.business_id` boş ve çağıran aktif `super_admin` / `operations` / `support` ise (aksi `42501`); tüm işletmeler (platform geneli kayıtlar dahil), isteğe bağlı işletme süzgeci, aktör adı ve `businesses.legal_name`.
 
 ### 4.2 `identity`
 

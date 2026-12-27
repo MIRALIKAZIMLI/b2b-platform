@@ -9162,30 +9162,90 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Audit log (işletme admini kendi işletmesi; platform tümü) (US-057) */
+        /**
+         * Audit log, kiracı (F6.2, US-057 AC2; `audit.view`)
+         * @description Yalnız `X-Business-Id` bağlamındaki işletmenin kayıtları; işletme parametre olarak verilemez (DEFINER `audit_log_page` işletmeyi bağlamdan alır). `business_id` boş (platform geneli) kayıtlar görünmez. Sıra `occurredAt desc, id desc`. Aralık: `to` yoksa şimdi, `from` yoksa `to − audit.max_range_days` (366); daha uzun aralık `422 VALIDATION_FAILED` (`reason: AUDIT_RANGE_TOO_LONG`). Aktör (M3): `user` aktörünün adı yalnız işletmenin (herhangi durumdaki) üyesiyse; `platform` aktöründe `userId`, `name`, `before`, `after` null (admin gerekçesi ve iç notu gösterilmez); `system` adsız. 🔒 alanlar `***`; IP dönmez. Yalnız okuma (US-057 AC3).
+         */
         get: {
             parameters: {
                 query?: {
-                    action?: string;
-                    from?: string;
+                    /** @description Virgülle ayrılmış işlem adları (tam eşleşme, en çok 20; `@b2b/shared` AUDIT_ACTIONS) */
+                    action?: components["parameters"]["AuditAction"];
+                    actorUserId?: components["parameters"]["AuditActorUserId"];
+                    from?: components["parameters"]["AuditFrom"];
+                    to?: components["parameters"]["AuditTo"];
                     cursor?: components["parameters"]["Cursor"];
                     limit?: components["parameters"]["Limit"];
                 };
-                header?: {
-                    "X-Business-Id"?: components["parameters"]["BusinessIdOptional"];
+                header: {
+                    "X-Business-Id": components["parameters"]["BusinessId"];
                 };
                 path?: never;
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Liste */
+                /** @description Sayfa */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AuditLogPage"];
+                    };
                 };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit log, platform (F6.2, US-057; platform rolü super_admin, operations, support)
+         * @description Tüm işletmeler (platform geneli kayıtlar dahil); `businessId` ile tek işletme. Aktör adı ve `businessName` dolu. Süzgeç, sıra ve aralık kiracı ucuyla aynı. 🔒 alanlar `***`; IP dönmez.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    businessId?: string;
+                    /** @description Virgülle ayrılmış işlem adları (tam eşleşme, en çok 20; `@b2b/shared` AUDIT_ACTIONS) */
+                    action?: components["parameters"]["AuditAction"];
+                    actorUserId?: components["parameters"]["AuditActorUserId"];
+                    from?: components["parameters"]["AuditFrom"];
+                    to?: components["parameters"]["AuditTo"];
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sayfa */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuditLogPage"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -9306,6 +9366,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Audit kaydı (F6.2). `ip` yanıtta yoktur; 🔒 alanlar `***`. */
+        AuditLogEntry: {
+            /** @description bigserial */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            actor: {
+                /** @enum {string} */
+                type: "user" | "system" | "platform";
+                /** Format: uuid */
+                userId: string | null;
+                /** @description İstemci null adı `user` için "Kullanıcı", `platform` için "Platform ekibi", `system` için "Sistem" gösterir (M3) */
+                name: string | null;
+            };
+            impersonated: boolean;
+            /** Format: uuid */
+            businessId: string | null;
+            /** @description Yalnız platform ucunda dolu */
+            businessName: string | null;
+            action: string;
+            targetType: string;
+            targetId: string;
+            /** @description Önceki değer (maskeli) */
+            before: unknown;
+            /** @description Yeni değer (maskeli) */
+            after: unknown;
+            requestId: string | null;
+        };
+        AuditLogPage: {
+            items: components["schemas"]["AuditLogEntry"][];
+            nextCursor: string | null;
+        };
         Error: {
             code: components["schemas"]["ErrorCode"];
             /** @description Accept-Language dilinde */
@@ -11220,6 +11312,11 @@ export interface components {
         IdempotencyKey: string;
         Id: string;
         Cursor: string;
+        /** @description Virgülle ayrılmış işlem adları (tam eşleşme, en çok 20; `@b2b/shared` AUDIT_ACTIONS) */
+        AuditAction: string;
+        AuditActorUserId: string;
+        AuditFrom: string;
+        AuditTo: string;
         Limit: number;
     };
     requestBodies: never;

@@ -268,3 +268,4 @@ Platform uçları `@RequirePlatformRole(...)` ile korunur; izin kodu kullanmaz. 
 | `GET`, `POST /api/v1/admin/catalog/job-titles`; `PATCH`, `DELETE .../job-titles/{id}` | `super_admin`, `content` | F2.9 V1 |
 | `GET /api/v1/admin/buyers`, `GET /api/v1/admin/buyers/{id}` | `super_admin`, `operations`, `support` | F2.18 (productreport "Platform rolleri": Operasyon = perakendeci yönetimi ve moderasyon; Destek = görüntüleme) |
 | `POST /api/v1/admin/buyers/{id}/verify`, `POST /api/v1/admin/businesses/{id}/status` | `super_admin`, `operations` | F2.18 (Destek değişiklik yapamaz) |
+| `GET /api/v1/admin/audit-logs` | `super_admin`, `operations`, `support` | F6.2 (US-057; Mimar M2, perakendeci okumasıyla aynı; `content` yok). DEFINER rolü ayrıca denetler |

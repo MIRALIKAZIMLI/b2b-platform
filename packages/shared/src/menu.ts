@@ -4,6 +4,7 @@
 // Öğe → izin eşlemesi c4-component §5 kodlarıyla (tip `@b2b/shared` PermissionCode). `anyOf` boşsa
 // öğe herkese açıktır (açılış sayfası = dashboard). Metin: `shell.menu.<key>` çeviri anahtarı.
 import { SETTINGS_ADMIN_ROLES } from './admin-settings';
+import { AUDIT_ADMIN_READ_ROLES } from './audit';
 import { BUYER_ADMIN_READ_ROLES } from './buyer-moderation';
 import type { PermissionCode } from './permissions';
 import type { PlatformRole } from './platform-roles';
@@ -118,6 +119,14 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
       path: 'activity-types',
       platformRoles: CATALOG_ADMIN_ROLES,
     },
+    // F6.2: tüm işletmelerin audit kaydı (US-057; M2), perakendeci yönetimi okumasıyla aynı roller.
+    {
+      key: 'audit',
+      anyOf: [],
+      ready: true,
+      path: 'audit',
+      platformRoles: AUDIT_ADMIN_READ_ROLES,
+    },
     // F2.19: sistem ayarları (US-017), yalnız süper admin (T1).
     {
       key: 'settings',
@@ -196,7 +205,8 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
     },
     soon('reports', ['reports.view']),
     { key: 'team', anyOf: ['team.manage'], ready: true, path: 'team' },
-    soon('audit', ['audit.view']),
+    // F6.2: audit log (US-057 AC2); yalnız web.
+    { key: 'audit', anyOf: ['audit.view'], ready: true, path: 'audit' },
     // F2.6: satıcı profili, depolar, hizmet bölgeleri (US-011).
     { key: 'settings', anyOf: ['business.manage'], ready: true, path: 'settings' },
   ],
@@ -224,7 +234,8 @@ export const MENUS: Readonly<Record<ShellArea, readonly MenuItem[]>> = {
     { key: 'team', anyOf: ['team.manage'], ready: true, path: 'team' },
     // F2.5b: şubeler ve onay kuralı (US-010); web + mobil.
     { key: 'branches', anyOf: ['business.manage'], ready: true, path: 'branches' },
-    soon('audit', ['audit.view']),
+    // F6.2: audit log (US-057 AC2); yalnız web.
+    { key: 'audit', anyOf: ['audit.view'], ready: true, path: 'audit' },
     // F2.4: işletme profili ve VÖEN (US-006); gizlilik ayarları F2.10'da aynı sayfaya eklenir.
     { key: 'profile', anyOf: ['business.manage'], ready: true, path: 'profile' },
   ],

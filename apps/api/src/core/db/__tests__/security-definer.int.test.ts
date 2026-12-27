@@ -13,6 +13,9 @@ interface FunctionRow {
 }
 
 const EXPECTED_FUNCTIONS = [
+  // F6.2 (US-057 AC2): audit okuma (kiracı bağlamdan, platform yalnız platform rolüyle).
+  'audit_log_page',
+  'audit_log_platform_page',
   'brand_request_create',
   'business_close_archived_connections',
   'business_purge',

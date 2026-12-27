@@ -248,6 +248,7 @@ Varsayılan değerler (alt ve üst sınır dahil; ADR-0009 §4, kayıt `packages
 | `catalog.image_retry_delays_minutes` | 1, 5, 15 (görsel küçültmede geçici depo hatasında yeniden deneme beklemeleri; liste bitince `failed`, F3.4b) | tamsayı listesi (artan, 1–5 eleman) | 1 | 1440 |
 | `documents.render_retry_delays_seconds` | 5, 10, 20, 40 (sipariş belgesi PDF üretiminde geçici hata sonrası yeniden deneme beklemeleri, saniye; liste bitince belge `failed`, F4.7) | tamsayı listesi (artan, 1–5 eleman) | 1 | 3600 |
 | `documents.statement_max_days` | 366 (bir ekstrenin en uzun dönemi, gün, iki uç dahil; aşarsa `422`, F5.8) | tamsayı | 31 | 1830 |
+| `audit.max_range_days` | 366 (audit log ekranında tek sorgunun en uzun aralığı, gün; aşarsa `422`, F6.2) | tamsayı | 1 | 3650 |
 | `catalog.new_product_days` | 30 (perakendeci ürün listesinde "yeni eklenenler" süzgeci, yayın tarihinden gün; F3.12a V9) | tamsayı | 1 | 365 |
 | `catalog.search_max_hits` | 1000 (perakendeci ürün aramasında bir sorgu için indeksten en çok sayfalanan aday; F3.12a2) | tamsayı | 100 | 1000 |
 | `catalog.search_reindex_hour_utc` | 2 (ürün arama indeksinin gece tam yeniden indekslendiği saat, UTC; worker açılışında okunur, ADR-0011, F3.12a2) | tamsayı | 0 | 23 |

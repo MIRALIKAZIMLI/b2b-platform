@@ -8,6 +8,7 @@ import { ERROR_MESSAGES } from './error-messages';
 import { DOCUMENT_MESSAGES, STATEMENT_MESSAGES } from './document-messages';
 import { IMPORT_MESSAGES } from './import-messages';
 import { PERMISSION_MESSAGES } from './permission-messages';
+import { AUDIT_MESSAGES } from './audit-messages';
 import { PILOT_REGIONS, type SeedRegionName } from './regions';
 import { SMS_MESSAGES } from './sms-messages';
 import { UI_MESSAGES } from './ui-messages';
@@ -74,6 +75,7 @@ async function insertAll(client: SeedClient): Promise<number> {
     ...Object.entries(SMS_MESSAGES),
     ...Object.entries(UI_MESSAGES),
     ...Object.entries(PERMISSION_MESSAGES),
+    ...Object.entries(AUDIT_MESSAGES),
     ...Object.entries(IMPORT_MESSAGES),
     ...Object.entries(DOCUMENT_MESSAGES),
     ...Object.entries(STATEMENT_MESSAGES),

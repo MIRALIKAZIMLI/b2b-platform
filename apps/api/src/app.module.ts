@@ -10,6 +10,7 @@ import type { ApiEnv } from '@b2b/shared';
 import type { DestinationStream } from 'pino';
 import { CoreModule } from './core/core.module';
 import { GlobalExceptionFilter } from './core/errors/exception.filter';
+import { AuditReadModule } from './core/audit/audit-read.module';
 import { HealthModule } from './core/health/health.module';
 import { IdempotencyModule } from './core/idempotency';
 import { OutboxModule } from './core/outbox';
@@ -70,6 +71,7 @@ export class AppModule implements NestModule {
         }),
         StorageModule.forRoot(env),
         HealthModule,
+        AuditReadModule,
         SettingsModule,
         AppConfigModule,
         I18nModule,

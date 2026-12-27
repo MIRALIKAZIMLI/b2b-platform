@@ -4761,10 +4761,54 @@ paths:
   /api/v1/audit-logs:
     get:
       tags: [admin]
-      summary: Audit log (işletme admini kendi işletmesi; platform tümü) (US-057)
-      parameters: [ { $ref: '#/components/parameters/BusinessIdOptional' }, { name: action, in: query, schema: { type: string } }, { name: from, in: query, schema: { type: string, format: date-time } }, { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
+      summary: "Audit log, kiracı (F6.2, US-057 AC2; `audit.view`)"
+      description: >
+        Yalnız `X-Business-Id` bağlamındaki işletmenin kayıtları; işletme parametre olarak verilemez
+        (DEFINER `audit_log_page` işletmeyi bağlamdan alır). `business_id` boş (platform geneli) kayıtlar
+        görünmez. Sıra `occurredAt desc, id desc`. Aralık: `to` yoksa şimdi, `from` yoksa
+        `to − audit.max_range_days` (366); daha uzun aralık `422 VALIDATION_FAILED`
+        (`reason: AUDIT_RANGE_TOO_LONG`). Aktör (M3): `user` aktörünün adı yalnız işletmenin (herhangi
+        durumdaki) üyesiyse; `platform` aktöründe `userId`, `name`, `before`, `after` null (admin gerekçesi
+        ve iç notu gösterilmez); `system` adsız. 🔒 alanlar `***`; IP dönmez. Yalnız okuma (US-057 AC3).
+      parameters:
+        - { $ref: '#/components/parameters/BusinessId' }
+        - { $ref: '#/components/parameters/AuditAction' }
+        - { $ref: '#/components/parameters/AuditActorUserId' }
+        - { $ref: '#/components/parameters/AuditFrom' }
+        - { $ref: '#/components/parameters/AuditTo' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
       responses:
-        '200': { description: Liste }
+        '200':
+          description: Sayfa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditLogPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [admin]
+      summary: "Audit log, platform (F6.2, US-057; platform rolü super_admin, operations, support)"
+      description: >
+        Tüm işletmeler (platform geneli kayıtlar dahil); `businessId` ile tek işletme. Aktör adı ve
+        `businessName` dolu. Süzgeç, sıra ve aralık kiracı ucuyla aynı. 🔒 alanlar `***`; IP dönmez.
+      parameters:
+        - { name: businessId, in: query, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/AuditAction' }
+        - { $ref: '#/components/parameters/AuditActorUserId' }
+        - { $ref: '#/components/parameters/AuditFrom' }
+        - { $ref: '#/components/parameters/AuditTo' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Sayfa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditLogPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   # ---------------------------------------------------------------- dev only
   /api/v1/dev/sms-outbox:
@@ -4853,6 +4897,23 @@ components:
       name: cursor
       in: query
       schema: { type: string }
+    AuditAction:
+      name: action
+      in: query
+      description: Virgülle ayrılmış işlem adları (tam eşleşme, en çok 20; `@b2b/shared` AUDIT_ACTIONS)
+      schema: { type: string }
+    AuditActorUserId:
+      name: actorUserId
+      in: query
+      schema: { type: string, format: uuid }
+    AuditFrom:
+      name: from
+      in: query
+      schema: { type: string, format: date-time }
+    AuditTo:
+      name: to
+      in: query
+      schema: { type: string, format: date-time }
     Limit:
       name: limit
       in: query
@@ -4872,6 +4933,35 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    AuditLogEntry:
+      type: object
+      description: Audit kaydı (F6.2). `ip` yanıtta yoktur; 🔒 alanlar `***`.
+      required: [id, occurredAt, actor, impersonated, businessId, businessName, action, targetType, targetId, before, after, requestId]
+      properties:
+        id: { type: string, description: bigserial, metin olarak }
+        occurredAt: { type: string, format: date-time }
+        actor:
+          type: object
+          required: [type, userId, name]
+          properties:
+            type: { type: string, enum: [user, system, platform] }
+            userId: { type: [string, 'null'], format: uuid }
+            name: { type: [string, 'null'], description: "İstemci null adı `user` için \"Kullanıcı\", `platform` için \"Platform ekibi\", `system` için \"Sistem\" gösterir (M3)" }
+        impersonated: { type: boolean }
+        businessId: { type: [string, 'null'], format: uuid }
+        businessName: { type: [string, 'null'], description: Yalnız platform ucunda dolu }
+        action: { type: string }
+        targetType: { type: string }
+        targetId: { type: string }
+        before: { description: Önceki değer (maskeli), herhangi JSON ya da null }
+        after: { description: Yeni değer (maskeli), herhangi JSON ya da null }
+        requestId: { type: [string, 'null'] }
+    AuditLogPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuditLogEntry' } }
+        nextCursor: { type: [string, 'null'] }
     Error:
       type: object
       required: [code, message, requestId]

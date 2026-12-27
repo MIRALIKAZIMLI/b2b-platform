@@ -109,7 +109,7 @@ describe('İzinden menü', () => {
 
   it('F2.1b-AC5: "Toptancılar" yalnız super_admin ve operations rolüne görünür (S1)', () => {
     // F2.2b: "Başvurular" aynı rollerle eklendi. F2.9b: katalog öğeleri süper admin + içerik (V1).
-    // F2.19: "Ayarlar" yalnız süper admin (T1). F3.2b-AC5: kategori, marka, faaliyet alanı
+    // F2.19: "Ayarlar" yalnız süper admin (T1). F6.2: "Audit" super_admin/operations/support. F3.2b-AC5: kategori, marka, faaliyet alanı
     // öğeleri F3.2a uçlarıyla aynı roller (süper admin + içerik); operasyon görmez.
     expect(keys('admin', [], 'super_admin')).toEqual([
       'dashboard',
@@ -122,6 +122,7 @@ describe('İzinden menü', () => {
       'categories',
       'brands',
       'activity_types',
+      'audit',
       'settings',
     ]);
     expect(visibleMenu('admin', [], 'operations').map((item) => item.key)).toEqual([
@@ -129,6 +130,7 @@ describe('İzinden menü', () => {
       'sellers',
       'seller_applications',
       'buyers',
+      'audit',
     ]);
     expect(visibleMenu('admin', [], 'content').map((item) => item.key)).toEqual([
       'dashboard',
@@ -139,10 +141,12 @@ describe('İzinden menü', () => {
       'brands',
       'activity_types',
     ]);
-    // F2.18b: destek yalnız perakendecileri görür (yazma düğmeleri ekranda gizli).
+    // F2.18b: destek yalnız perakendecileri görür (yazma düğmeleri ekranda gizli). F6.2 (M2):
+    // audit kaydı süper admin, operasyon ve destekte.
     expect(visibleMenu('admin', [], 'support').map((item) => item.key)).toEqual([
       'dashboard',
       'buyers',
+      'audit',
     ]);
     expect(visibleMenu('admin', [], null).map((item) => item.key)).toEqual(['dashboard']);
     expect(MENUS.admin.find((item) => item.key === 'activity_types')?.path).toBe('activity-types');

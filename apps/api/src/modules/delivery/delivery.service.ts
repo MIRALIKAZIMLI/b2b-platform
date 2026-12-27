@@ -215,8 +215,13 @@ export class DeliveryService {
    * ulaştığını kaydeder: yalnız `manual_carrier` + `in_transit` (aksi `409`); kapsam `delivery.assign`
    * (dışı `404`). Teslim anı sunucu `Clock`'u, konum yok. Sıra: kanıt `seller_delivered` → teslimat
    * `delivered_pending` → sipariş `delivered_pending_confirmation` + geçmiş + `order.delivered_pending`.
+   * F6.2 (US-057 AC1, #127): aynı işlemde audit `delivery.carrier_delivered` (after yalnız sipariş).
    */
-  async carrierDelivered(tenant: TenantContext, deliveryId: string): Promise<DeliveryView> {
+  async carrierDelivered(
+    tenant: TenantContext,
+    deliveryId: string,
+    context: AuditRequestContext,
+  ): Promise<DeliveryView> {
     const now = this.clock.now();
     // Ayar kendi bağlantısıyla okunur: işlem açılmadan önce (iç içe işlem yok).
     const windows = await this.confirmWindows(tenant, now);
@@ -257,6 +262,15 @@ export class DeliveryService {
         userId: tenant.userId,
         now,
         autoConfirmHours: windows.autoHours,
+      });
+      await this.audit.record(tx, {
+        actor: { type: 'user', userId: tenant.userId },
+        businessId: tenant.businessId,
+        action: 'delivery.carrier_delivered',
+        targetType: 'delivery',
+        targetId: deliveryId,
+        after: { orderId: order.id },
+        context,
       });
       return await this.viewTx(tx, tenant, deliveryId);
     });

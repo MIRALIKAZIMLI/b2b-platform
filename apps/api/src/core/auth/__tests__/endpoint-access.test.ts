@@ -101,6 +101,8 @@ const EXPECTED_PLATFORM: Record<string, readonly string[]> = {
   // F2.19 T1 (productreport "Platform rolleri": Süper Admin = ayarlar).
   'GET /api/v1/admin/settings': ['super_admin'],
   'PUT /api/v1/admin/settings': ['super_admin'],
+  // F6.2 (M2): platform audit okuması.
+  'GET /api/v1/admin/audit-logs': ['super_admin', 'operations', 'support'],
 };
 
 function join(...parts: (string | undefined)[]): string {
