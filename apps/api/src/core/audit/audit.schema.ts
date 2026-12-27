@@ -34,6 +34,8 @@ export const auditLogs = pgTable(
   },
   (table) => [
     index('audit_logs_business_occurred_idx').on(table.businessId, table.occurredAt.desc()),
+    // F6.2: platform ekranı (işletme süzgeçsiz) `occurred_at desc, id desc` imleciyle sayfalar.
+    index('audit_logs_occurred_idx').on(table.occurredAt.desc(), table.id.desc()),
     index('audit_logs_target_idx').on(table.targetType, table.targetId),
     check('audit_logs_actor_type_check', sql`${table.actorType} in ('user', 'system', 'platform')`),
   ],

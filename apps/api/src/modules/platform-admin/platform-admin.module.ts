@@ -8,6 +8,8 @@ import { CatalogModule } from '../catalog';
 import { ConnectionsModule } from '../connections';
 import { I18nModule } from '../i18n';
 import { SettingsModule } from '../settings';
+import { AuditAdminController } from './audit-admin.controller';
+import { AuditAdminService } from './audit-admin.service';
 import { BuyerArchiveService } from './buyer-archive.service';
 import { BuyersAdminController } from './buyers-admin.controller';
 import { BuyersAdminService } from './buyers-admin.service';
@@ -31,7 +33,7 @@ export interface PlatformAdminOptions {
 
 /**
  * Platform admin uçları (F2.1a: toptancı açma, aktivasyon daveti, plan listesi; F2.2: başvurular; F2.9: unvan ve rol
- * şablonu kataloğu; F2.18: perakendeci moderasyonu, askıya alma, "sil"; F2.19: ayarlar; F3.1: birim kataloğu; F3.2a: kategori, marka, faaliyet alanı). Platform bağlamı
+ * şablonu kataloğu; F2.18: perakendeci moderasyonu, askıya alma, "sil"; F2.19: ayarlar; F3.1: birim kataloğu; F3.2a: kategori, marka, faaliyet alanı; F6.2: audit okuması). Platform bağlamı
  * (`withPlatformTx`) yalnızca bu modülde açılır (c4 §3.7); uçlar `@RequirePlatformRole`.
  */
 @Module({})
@@ -58,6 +60,7 @@ export class PlatformAdminModule {
         TaxonomyAdminController,
         BuyersAdminController,
         SettingsAdminController,
+        AuditAdminController,
       ],
       providers: [
         SellersService,
@@ -68,6 +71,7 @@ export class PlatformAdminModule {
         BuyersAdminService,
         BuyerArchiveService,
         SettingsAdminService,
+        AuditAdminService,
         { provide: WEB_BASE_URL, useValue: options.webBaseUrl },
       ],
     };

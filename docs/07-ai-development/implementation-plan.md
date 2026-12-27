@@ -673,6 +673,7 @@ Faz spesifikasyonu [docs/tasks/F6-faz-spesifikasyonu.md](../tasks/F6-faz-spesifi
 - **Dosyalar:** `GET /api/v1/audit-logs`, web ekranı (işletme admini + platform).
 - **Kabul:** US-057 AC2.
 - **Test:** İzolasyon.
+- **Durum:** 🔄 F6.2 PR (migration 0063).
 
 ### F6.3 — Planlar, abonelikler, salt-okunur mod
 

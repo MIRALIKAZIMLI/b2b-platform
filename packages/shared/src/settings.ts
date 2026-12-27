@@ -104,6 +104,8 @@ export const SETTING_DEFINITIONS = {
   'documents.render_retry_delays_seconds': increasingIntListSetting([5, 10, 20, 40], 1, 3600),
   // F5.8 (US-052, Mimar C1): bir ekstrenin en uzun dönemi (gün, iki uç dahil); aşarsa 422.
   'documents.statement_max_days': intSetting(366, 31, 1830),
+  // F6.2 (US-057 AC2): audit log ekranında tek sorgunun en uzun aralığı (gün); aşarsa 422.
+  'audit.max_range_days': intSetting(366, 1, 3650),
   // F3.12a (V9): perakendeci listesinde "yeni eklenenler" süzgecinin gün sayısı (yayın tarihinden).
   'catalog.new_product_days': intSetting(30, 1, 365),
   // F3.12a2 (ADR-0011): ürün arama indeksi. Bir aramada indeksten en çok sayfalanan aday; gece tam

@@ -2,7 +2,7 @@
 
 Usta ve Müfettiş göreve başlarken önce bu dosyayı ve görev kartını okur. Müfettiş ayrıca [review-guide.md](07-ai-development/review-guide.md) okur. Bu dosya bir **özettir** (≤ 12 KB); ayrıntı bağlantılı belgededir, çelişkide belge geçerlidir. Her PR gerekiyorsa bu dosyayı günceller; uzun ayrıntı arşive gider, buraya bir satır ve bağlantı kalır.
 
-Son güncelleme: 2026-12-27 (F6.0: F5 kapanışı).
+Son güncelleme: 2026-12-27 (F6.2: audit log ekranı).
 
 **Arşiv (varsayılan okunmaz):** [ai-context-archive-steps.md](ai-context-archive-steps.md) (F0–F4 her adımın ayrıntısı) · [ai-context-archive-decisions.md](ai-context-archive-decisions.md) (kimlik, oturum, dosya, bildirim, davet vb. karar ayrıntıları).
 
@@ -32,7 +32,7 @@ Son güncelleme: 2026-12-27 (F6.0: F5 kapanışı).
 
 **Durumlar** yalnız `*StateMachine` ile ([state-machines.md](03-architecture/state-machines.md)). **Hata:** `DomainError(code)`, kod `@b2b/shared` `ErrorCode` + `openapi.yaml` + `http-map.ts` + çeviri birlikte. **Para** `numeric` + `decimal.js` (`core/money.ts`); **saat** `Clock`; **kimlik** `IdGenerator` (UUIDv7). **Idempotens:** `Idempotency-Key`, yalnız 2xx saklanır, eşzamanlı aynı anahtar `409 IDEMPOTENCY_CONFLICT`. **Outbox:** yük yalnız kimlik/kod/sayı; yeni olay = `event-registry.ts` + `notification-types.ts` + 3 dilde şablon seed'i; tüketici idempotent.
 
-**PII ve gizli bilgi:** OTP, JWT, anahtar, `person_data`, istek gövdesi loglanmaz; telefon `maskPhone`; audit 🔒 alanları `MASKED_AUDIT_FIELDS`; token yalnız SMS bağlantısında. Testlerde sır `randomBytes` ile üretilir. **i18n:** arayüz metni çeviri anahtarı (az, ru, tr), çeviriler taslak ve onay bekliyor; hata metni `errors.<KOD>`.
+**PII ve gizli bilgi:** OTP, JWT, anahtar, `person_data`, istek gövdesi loglanmaz; telefon `maskPhone`; audit 🔒 alanları `MASKED_AUDIT_FIELDS`, okuma yalnız DEFINER `audit_log_page` / `audit_log_platform_page` (F6.2); token yalnız SMS bağlantısında. Testlerde sır `randomBytes` ile üretilir. **i18n:** arayüz metni çeviri anahtarı (az, ru, tr), çeviriler taslak ve onay bekliyor; hata metni `errors.<KOD>`.
 
 **Kimlik, oturum, dosya, davet:** [arşivde](ai-context-archive-decisions.md) §"Kimlik ve oturum özeti".
 
@@ -51,7 +51,7 @@ Son güncelleme: 2026-12-27 (F6.0: F5 kapanışı).
 | F4.9 | #121 | CI `integration` 3 parçada (`integration (i/3)`), eşik birleşik raporda (`integration`); `randomTestPhone` tekrar etmez |
 | F5 | #122–#136 | teslimat (0055–0057), teslim onayı/itiraz + otomatik onay (0059, 0060), cari (0058), tahsilat + kapıda nakit (0061), ekstre PDF (0062), web + mobil ekranlar; **F5.9 ertelendi** ([arşiv](ai-context-archive-steps.md)) |
 
-Son migration `0062`. **F1–F5 tamam** (F5.9 ertelendi, F0.1 bekleniyor). Sıra: F6 ([spesifikasyon](tasks/F6-faz-spesifikasyonu.md), S1–S9 = A).
+Son migration `0063` (F6.2 audit okuma DEFINER'ları). **F1–F5 tamam** (F5.9 ertelendi, F0.1 bekleniyor). Sıra: F6 ([spesifikasyon](tasks/F6-faz-spesifikasyonu.md), S1–S9 = A).
 
 **F5 kalıcı sözleşmeler (F6 bunlara dayanır; ayrıntı [arşivde](ai-context-archive-decisions.md#f5-teslimat-ve-cari-sözleşmeleri)):**
 

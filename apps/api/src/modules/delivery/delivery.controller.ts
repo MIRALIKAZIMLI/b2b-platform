@@ -140,12 +140,17 @@ export class DeliveriesController {
     @CurrentTenant() tenant: TenantContext,
     @Param('id') id: string,
     @Body() body: unknown,
+    @Req() req: AuditHttpRequest,
   ): Promise<DeliveryView> {
     // F5.7a (Mimar C2): dış kargo yolu nakit almaz; kapıda tahsilat yalnız kendi kargocunun `/delivered`'ı.
     if (typeof body === 'object' && body !== null && 'cashCollected' in body) {
       throw new DomainError('VALIDATION_FAILED', { reason: 'CASH_COLLECTION_OWN_COURIER_ONLY' });
     }
-    return await this.deliveries.carrierDelivered(tenant, idSchema.parse(id));
+    return await this.deliveries.carrierDelivered(
+      tenant,
+      idSchema.parse(id),
+      requestAuditContext(req),
+    );
   }
 
   /** US-047 AC4: "Teslim edilemedi" (deneme kaydı; sipariş `shipped` kalır). */
