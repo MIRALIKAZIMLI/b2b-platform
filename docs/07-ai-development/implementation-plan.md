@@ -657,7 +657,7 @@ Faz spesifikasyonu [docs/tasks/F6-faz-spesifikasyonu.md](../tasks/F6-faz-spesifi
 - **Belgeler:** F5 kapanış raporu §4, F6 spesifikasyonu §8.
 - **Dosyalar:** yalnız belge (`implementation-plan.md`, `backlog.md`, `ai-context.md`, `user-stories.md` US-061 notu, F6 spesifikasyonunun kopyası).
 - **Kabul:** F6.0-AC1–AC5 (kart [docs/tasks/F6.0.md](../tasks/F6.0.md)).
-- **Durum:** 🔄 PR açık.
+- **Durum:** 🔄 #137.
 
 ### F6.1 — Rol bazlı dashboardlar
 
